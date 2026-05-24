@@ -44,24 +44,31 @@ def main():
             sys.exit(1)
         print(f'Using comparison samples for calibration ({cmp_ann})')
 
-        # Use mmengine to load and modify the model config
+        # Detect if this is a pose model (needs bbox_file)
         import mmengine
         cfg = mmengine.Config.fromfile(args.model_cfg)
-        val = cfg.val_dataloader.copy()
-        ds = val.dataset.copy()
-        ds.ann_file = cmp_ann
-        ds.data_prefix = dict(img='data/comparison_samples/')
-        ds.data_root = ''
-        val.dataset = ds
-        cfg.val_dataloader = val
-        if hasattr(cfg, 'test_dataloader'):
-            cfg.test_dataloader = val
-        cfg.data_root = ''
+        val = cfg.val_dataloader
+        ds = val.dataset
+        is_pose = hasattr(ds, 'bbox_file')
 
         model_cfg_path = os.path.join(args.work_dir, '_calib_model_cfg.py')
         with open(model_cfg_path, 'w') as f:
-            f.write(cfg.dump())
-        print(f'Wrote temp model config to {model_cfg_path}')
+            f.write(f"_base_ = ['{args.model_cfg}']\n")
+            f.write("data_root = ''\n")
+            f.write('val_dataloader = dict(\n')
+            f.write('    batch_size=1,\n')
+            f.write('    num_workers=2,\n')
+            f.write('    dataset=dict(\n')
+            f.write(f"        ann_file='{cmp_ann}',\n")
+            f.write(f"        data_prefix=dict(img='data/comparison_samples/'),\n")
+            f.write(f"        data_root=''")
+            if is_pose:
+                f.write(f",\n        bbox_file='data/comparison_samples/person_bboxes.json'")
+            f.write('),\n')
+            f.write('    persistent_workers=False,\n')
+            f.write('    sampler=dict(shuffle=False, type=\'DefaultSampler\'),\n')
+            f.write('    drop_last=False)\n')
+            f.write('test_dataloader = val_dataloader\n')
     else:
         print('Using full val_dataloader for calibration')
         model_cfg_path = args.model_cfg

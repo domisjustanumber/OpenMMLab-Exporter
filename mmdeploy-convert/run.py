@@ -294,14 +294,9 @@ def cmd_all(args):
         model=args.model, quant=args.quant, batch_size='1',
         force=args.force, continue_on_error=args.continue_on_error,
     )
-    eval_args = argparse.Namespace(
-        model=args.model, quant=args.quant,
-        full=args.full_eval, skip_pth=False,
-        threshold=1.0, ap_delta=0.02,
-        force=args.force, continue_on_error=args.continue_on_error,
-    )
 
-    cmd_calib(calib_args)
+    if 'int8' in args.quant:
+        cmd_calib(calib_args)
     cmd_convert(convert_args)
     if args.full_eval:
         cmd_eval(eval_args)
@@ -321,7 +316,7 @@ def main():
     p.add_argument('--continue-on-error', action='store_true')
 
     p = sub.add_parser('convert', help='Convert pth checkpoints to TensorRT engines')
-    p.add_argument('--quant', nargs='+', default=['int8'], choices=['fp32', 'fp16', 'int8'])
+    p.add_argument('--quant', nargs='+', default=['fp32'], choices=['fp32', 'fp16', 'int8'])
     p.add_argument('--model', nargs='+')
     p.add_argument('--batch-size', default='1')
     p.add_argument('--force', action='store_true')
@@ -329,7 +324,7 @@ def main():
 
     p = sub.add_parser('eval', help='Evaluate engines vs PyTorch checkpoints')
     p.add_argument('--model', nargs='+')
-    p.add_argument('--quant', nargs='+', default=['int8'])
+    p.add_argument('--quant', nargs='+', default=['fp32'], choices=['fp32', 'fp16', 'int8'])
     p.add_argument('--full', action='store_true')
     p.add_argument('--skip-pth', action='store_true')
     p.add_argument('--threshold', type=float, default=1.0)
@@ -338,7 +333,7 @@ def main():
     p.add_argument('--continue-on-error', action='store_true')
 
     p = sub.add_parser('all', help='End-to-end: calib -> convert [-> eval]')
-    p.add_argument('--quant', nargs='+', default=['int8'])
+    p.add_argument('--quant', nargs='+', default=['fp32'], choices=['fp32', 'fp16', 'int8'])
     p.add_argument('--model', nargs='+')
     p.add_argument('--use-comparison-samples', action='store_true',
                    help='Use comparison samples (200 images) instead of full COCO val2017 for calibration. '

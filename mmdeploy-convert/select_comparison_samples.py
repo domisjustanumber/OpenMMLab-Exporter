@@ -88,6 +88,17 @@ def main():
         json.dump(mini_coco, f)
     print(f'Wrote {len(mini_anns)} annotations to {mini_ann_path}')
 
+    BBOX_FILE = 'data/coco/person_detection_results/COCO_val2017_detections_AP_H_56_person.json'
+    if os.path.exists(BBOX_FILE):
+        with open(BBOX_FILE) as f:
+            bboxes = json.load(f)
+        selected_set = set(selected_ids)
+        mini_bboxes = [b for b in bboxes if b['image_id'] in selected_set]
+        bbox_path = os.path.join(OUT_DIR, 'person_bboxes.json')
+        with open(bbox_path, 'w') as f:
+            json.dump(mini_bboxes, f)
+        print(f'Wrote {len(mini_bboxes)} bbox entries to {bbox_path}')
+
     index = {
         'seed': SEED,
         'n_images': N_IMAGES,
