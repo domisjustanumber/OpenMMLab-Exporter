@@ -39,6 +39,7 @@ TOOL_MAP = {
 MODE_RESULT = {
     'quick-pth':    'quick_pth.json',
     'quick-engine': 'quick_engine.json',
+    'quick-onnx':   'quick_onnx.json',
     'full-pth':     'pth_results.pkl',
     'full-engine':  'engine_results.pkl',
 }
@@ -46,6 +47,7 @@ MODE_RESULT = {
 MODE_PERF = {
     'quick-pth':    'perf_quick_pth.json',
     'quick-engine': 'perf_quick_engine.json',
+    'quick-onnx':   'perf_quick_onnx.json',
     'full-pth':     'perf_full_pth.json',
     'full-engine':  'perf_full_engine.json',
 }
@@ -331,10 +333,88 @@ def _run_quick_engine(args, result_path, perf_path, system_info):
     _write_perf(perf_path, system_info, args.mode, processed, elapsed, args.batch_size, args.quant, True, vram_mb)
 
 
+def _run_quick_onnx(args, result_path, perf_path, system_info):
+    """Run per-image inference using mmdeploy's inference_model on an ONNX file."""
+    if not os.path.exists(COMPARISON_ANN):
+        print(f'ERROR: {COMPARISON_ANN} not found')
+        sys.exit(1)
+    if not os.path.exists(args.engine):
+        print(f'ERROR: ONNX file not found: {args.engine}')
+        sys.exit(1)
+
+    with open(COMPARISON_ANN) as f:
+        ann = json.load(f)
+    images = ann.get('images', [])
+    if not images:
+        print(f'ERROR: no images in {COMPARISON_ANN}')
+        sys.exit(1)
+
+    source = args.engine
+    num_images = len(images)
+
+    if _is_current(result_path, source) and not args.force:
+        print(f'Skipping quick-onnx (results current): {result_path}')
+        _write_perf(perf_path, system_info, args.mode, num_images, 0, args.batch_size, args.quant, True)
+        sys.exit(0)
+
+    from mmdeploy.apis import inference_model
+
+    results = {}
+    processed = 0
+    start = time.time()
+
+    for img_info in images:
+        fname = img_info.get('file_name', '')
+        img_path = os.path.join(COMPARISON_IMG, fname)
+        if not os.path.exists(img_path):
+            continue
+        try:
+            pred = inference_model(args.model_cfg, args.engine, img_path, device=args.device)
+            if hasattr(pred, 'pred_instances') and pred.pred_instances is not None:
+                pi = pred.pred_instances
+                if hasattr(pi, 'keypoints') and pi.keypoints is not None:
+                    results[fname] = [[float(v) for v in kp] for kp in pi.keypoints[0].tolist()]
+                elif hasattr(pi, 'bboxes') and pi.bboxes is not None:
+                    b = pi.bboxes.tolist()
+                    s = pi.scores.tolist() if hasattr(pi, 'scores') and pi.scores is not None else [1.0] * len(b)
+                    results[fname] = [[float(x) for x in bx] + [float(sc)] for bx, sc in zip(b, s)]
+                else:
+                    results[fname] = []
+            elif isinstance(pred, list):
+                items = []
+                for x in pred:
+                    if hasattr(x, 'pred_instances') and x.pred_instances is not None:
+                        pi = x.pred_instances
+                        if hasattr(pi, 'bboxes') and pi.bboxes is not None:
+                            b = pi.bboxes.tolist()
+                            s = pi.scores.tolist() if hasattr(pi, 'scores') and pi.scores is not None else [1.0] * len(b)
+                            items.extend([[float(n) for n in bx] + [float(sc)] for bx, sc in zip(b, s)])
+                results[fname] = items
+            else:
+                results[fname] = []
+            processed += 1
+        except Exception as e:
+            print(f'WARNING: ONNX inference failed for {fname}: {e}')
+
+    elapsed = time.time() - start
+
+    try:
+        import torch
+        vram_mb = int(torch.cuda.max_memory_allocated() / (1024 * 1024))
+    except Exception:
+        vram_mb = 0
+
+    with open(result_path, 'w') as f:
+        json.dump(results, f)
+    print(f'Saved {processed} predictions to {result_path}')
+
+    _write_perf(perf_path, system_info, args.mode, processed, elapsed, args.batch_size, args.quant, True, vram_mb)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--mode', required=True,
-                        choices=('quick-pth', 'quick-engine', 'full-pth', 'full-engine'))
+                        choices=('quick-pth', 'quick-engine', 'quick-onnx', 'full-pth', 'full-engine'))
     parser.add_argument('--model-cfg', required=True)
     parser.add_argument('--shape-config')
     parser.add_argument('--work-dir', required=True)
@@ -366,6 +446,13 @@ def main():
             print('ERROR: --engine required for quick-engine mode')
             sys.exit(1)
         _run_quick_engine(args, result_path, perf_path, system_info)
+        return
+
+    if args.mode == 'quick-onnx':
+        if not args.engine:
+            print('ERROR: --engine required for quick-onnx mode (path to .onnx file)')
+            sys.exit(1)
+        _run_quick_onnx(args, result_path, perf_path, system_info)
         return
 
     # full modes

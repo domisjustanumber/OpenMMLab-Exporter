@@ -2,12 +2,29 @@
 """Unified CLI for RTMDet/RTMW TensorRT pipeline. Replaces .ps1 orchestrators."""
 
 import sys, os, json, argparse, subprocess, time, shutil, glob
+from datetime import timedelta
 
 PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
 MODELS_PATH = os.path.join(PROJECT_DIR, 'models.json')
 OUTPUT_DIR = os.path.join(PROJECT_DIR, 'output')
 CALIB_CACHE_DIR = os.path.join(PROJECT_DIR, 'calib_cache')
 FAILURES = []
+
+# Mapping from model name → (onnx_path, deploy_dir) for reference ONNX evaluation
+REFERENCE_ONNX = {
+    'rtmdet_m':     ('reference_onnx/rtmdet_m_640x640/rtmdet_m_640-8xb32_coco-person.onnx',
+                     'reference_onnx/rtmdet_m_640x640'),
+    'rtmdet_nano':  ('reference_onnx/rtmdet_nano_320/rtmdet_nano_320-8xb32_coco-person.onnx',
+                     'reference_onnx/rtmdet_nano_320'),
+    'rtmw-m':       ('reference_onnx/rtmw-m_256x192/end2end.onnx',
+                     'reference_onnx/rtmw-m_256x192'),
+    'rtmw-l-256':   ('reference_onnx/rtmw-l_256x192/end2end.onnx',
+                     'reference_onnx/rtmw-l_256x192'),
+    'rtmw-l':       ('reference_onnx/rtmw-l_384x288/end2end.onnx',
+                     'reference_onnx/rtmw-l_384x288'),
+}
+
+JOB_START = time.time()
 
 
 def _bs_slug(bs):
@@ -301,6 +318,78 @@ def cmd_eval(args):
                         if not args.continue_on_error:
                             sys.exit(1)
 
+    # Reference ONNX evaluation (optional)
+    if args.reference_onnx:
+        print('\n=== Reference ONNX Evaluation ===')
+        ref_models = args.model if args.model else list(REFERENCE_ONNX.keys())
+        for name in ref_models:
+            if name not in REFERENCE_ONNX:
+                continue
+            onnx_path, deploy_dir = REFERENCE_ONNX[name]
+            onnx_full = os.path.join(PROJECT_DIR, onnx_path)
+            deploy_full = os.path.join(PROJECT_DIR, deploy_dir)
+            if not os.path.exists(onnx_full):
+                print(f'  Reference ONNX not found: {onnx_full}')
+                continue
+
+            ref_out = os.path.join(OUTPUT_DIR, 'reference_onnx', name)
+            os.makedirs(ref_out, exist_ok=True)
+
+            # Find model config and pth for this model
+            m = next((x for x in load_models() if x['name'] == name), None)
+            if not m:
+                print(f'  Model not in models.json: {name}')
+                continue
+
+            pth_path = os.path.join(PROJECT_DIR, 'pth', m['pth'])
+            model_cfg = os.path.join(PROJECT_DIR, 'model_cfgs', m['model'])
+
+            print(f'  Reference ONNX: {name}')
+
+            # Quick-pth baseline (for comparison)
+            if not args.skip_pth:
+                ret = _run([
+                    sys.executable, os.path.join(PROJECT_DIR, 'run_eval.py'),
+                    '--mode', 'quick-pth',
+                    '--model-cfg', model_cfg,
+                    '--checkpoint', pth_path,
+                    '--work-dir', ref_out,
+                    '--quant', 'fp32', '--device', 'cuda:0',
+                    *(['--force'] if args.force else []),
+                ])
+                if ret.returncode != 0:
+                    print(f'    quick-pth failed (exit {ret.returncode})')
+
+            # Quick-onnx evaluation
+            ret = _run([
+                sys.executable, os.path.join(PROJECT_DIR, 'run_eval.py'),
+                '--mode', 'quick-onnx',
+                '--model-cfg', model_cfg,
+                '--engine', onnx_full,
+                '--work-dir', ref_out,
+                '--quant', 'fp32', '--device', 'cuda:0',
+                *(['--force'] if args.force else []),
+            ])
+            if ret.returncode != 0:
+                print(f'    quick-onnx failed (exit {ret.returncode})')
+                continue
+
+            if not args.skip_pth:
+                ret = _run([
+                    sys.executable, os.path.join(PROJECT_DIR, 'diff_metrics.py'),
+                    '--mode', 'quick',
+                    '--pth', os.path.join(ref_out, 'quick_pth.json'),
+                    '--engine', os.path.join(ref_out, 'quick_onnx.json'),
+                    '--perf-pth', os.path.join(ref_out, 'perf_quick_pth.json'),
+                    '--perf-engine', os.path.join(ref_out, 'perf_quick_onnx.json'),
+                    '--threshold', str(args.threshold),
+                    '--report-dir', ref_out,
+                    '--report-name', 'report_onnx.md',
+                    '--model-name', f'{name} [REF ONNX]',
+                ])
+                if ret.returncode != 0:
+                    print(f'    diff_metrics failed (exit {ret.returncode})')
+
 
 def cmd_all(args):
     calib_args = argparse.Namespace(
@@ -323,6 +412,12 @@ def cmd_all(args):
     cmd_convert(convert_args)
     if args.full_eval:
         cmd_eval(eval_args)
+
+
+def cmd_summary(args):
+    """Build summary HTML from existing report files."""
+    from summary import build_summary
+    build_summary(OUTPUT_DIR, include_chart=args.chart)
 
 
 def main():
@@ -353,6 +448,8 @@ def main():
     p.add_argument('--batch-size', nargs='+', default=['1'])
     p.add_argument('--full', action='store_true')
     p.add_argument('--skip-pth', action='store_true')
+    p.add_argument('--reference-onnx', action='store_true',
+                   help='Evaluate reference ONNX models alongside TRT engines')
     p.add_argument('--threshold', type=float, default=1.0)
     p.add_argument('--ap-delta', type=float, default=0.02)
     p.add_argument('--force', action='store_true')
@@ -362,12 +459,13 @@ def main():
     p.add_argument('--quant', nargs='+', default=['fp32'], choices=['fp32', 'fp16', 'int8'])
     p.add_argument('--model', nargs='+')
     p.add_argument('--batch-size', nargs='+', default=['1'])
-    p.add_argument('--use-comparison-samples', action='store_true',
-                   help='Use comparison samples (200 images) instead of full COCO val2017 for calibration. '
-                        'Only recommended for pose and person-only detection models.')
+    p.add_argument('--use-comparison-samples', action='store_true')
     p.add_argument('--full-eval', action='store_true')
     p.add_argument('--force', action='store_true')
     p.add_argument('--continue-on-error', action='store_true')
+
+    p = sub.add_parser('summary', help='Generate per-run summary HTML from existing reports')
+    p.add_argument('--chart', action='store_true', help='Include interactive score-vs-FPS chart')
 
     args = parser.parse_args()
     if not args.command:
@@ -382,6 +480,14 @@ def main():
 
     globals()[f'cmd_{args.command}'](args)
     _fail_summary()
+    # Auto-generate summary on non-summary commands
+    if args.command != 'summary' and args.command != 'select':
+        elapsed = timedelta(seconds=int(time.time() - JOB_START))
+        print(f'\nTotal job time: {elapsed}')
+        print('Generating summary...')
+        from summary import build_summary
+        build_summary(OUTPUT_DIR)
+
 
 
 if __name__ == '__main__':
