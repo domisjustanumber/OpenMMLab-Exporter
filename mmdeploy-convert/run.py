@@ -1,0 +1,360 @@
+#!/usr/bin/env python3
+"""Unified CLI for RTMDet/RTMW TensorRT pipeline. Replaces .ps1 orchestrators."""
+
+import sys, os, json, argparse, subprocess, time, shutil, glob
+
+PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
+MODELS_PATH = os.path.join(PROJECT_DIR, 'models.json')
+OUTPUT_DIR = os.path.join(PROJECT_DIR, 'output')
+CALIB_CACHE_DIR = os.path.join(PROJECT_DIR, 'calib_cache')
+FAILURES = []
+
+
+def load_models():
+    with open(MODELS_PATH) as f:
+        return json.load(f)
+
+
+def _run(cmd, **kwargs):
+    result = subprocess.run(cmd, capture_output=False, **kwargs)
+    return result
+
+
+def _record_error(model, quant, step, error, out_name):
+    entry = {
+        'model': model, 'quant': quant, 'step': step,
+        'timestamp': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+        'error': str(error),
+    }
+    FAILURES.append(entry)
+    err_dir = os.path.join(OUTPUT_DIR, out_name)
+    os.makedirs(err_dir, exist_ok=True)
+    with open(os.path.join(err_dir, '.error.json'), 'w') as f:
+        json.dump(entry, f, indent=2)
+
+
+def _fail_summary():
+    if not FAILURES:
+        return
+    print('\n' + '=' * 60)
+    print('FAILURES')
+    print('=' * 60)
+    for f in FAILURES:
+        print(f'  {f["model"]:15s} [{f["quant"]:5s}]  {f["step"]:20s}  {f["error"]}')
+    print('-' * 60)
+    print(f'{len(FAILURES)} step(s) FAILED')
+    sys.exit(min(len(FAILURES), 255))
+
+
+def _find_sample_img():
+    base = os.path.join(PROJECT_DIR, 'data/coco/val2017')
+    candidates = sorted(glob.glob(os.path.join(base, '*.jpg')))
+    if candidates:
+        return candidates[0]
+    print(f'ERROR: no JPEGs found in {base}')
+    sys.exit(1)
+
+
+def cmd_select(args):
+    from select_comparison_samples import main as select_main
+    if args.force:
+        out_dir = os.path.join(PROJECT_DIR, 'data/comparison_samples')
+        if os.path.exists(out_dir):
+            shutil.rmtree(out_dir)
+            print(f'Removed existing {out_dir}')
+    try:
+        select_main()
+    except Exception as e:
+        print(f'ERROR: select failed: {e}')
+        sys.exit(1)
+
+
+def cmd_calib(args):
+    models = load_models()
+    for m in models:
+        if args.model and m['name'] not in args.model:
+            continue
+        out_name = m['out']
+        work_dir = os.path.join(OUTPUT_DIR, out_name)
+
+        if args.force:
+            cached = os.path.join(CALIB_CACHE_DIR, out_name, 'calib_data.h5')
+            if os.path.exists(cached):
+                os.remove(cached)
+                print(f'  Removed cached calib: {cached}')
+
+        os.makedirs(work_dir, exist_ok=True)
+
+        pth_path = os.path.join(PROJECT_DIR, 'pth', m['pth'])
+        if not os.path.exists(pth_path):
+            _record_error(m['name'], 'int8', 'calib', f'Checkpoint not found: {pth_path}', out_name)
+            if not args.continue_on_error:
+                sys.exit(1)
+            continue
+
+        shape_cfg = os.path.join(PROJECT_DIR, 'deploy_cfgs', m['shape'])
+        model_cfg = os.path.join(PROJECT_DIR, 'model_cfgs', m['model'])
+        sample_img = _find_sample_img()
+
+        cmd = [
+            sys.executable, os.path.join(PROJECT_DIR, 'generate_calib.py'),
+            '--shape-config', shape_cfg,
+            '--model-cfg', model_cfg,
+            '--checkpoint', pth_path,
+            '--sample-img', sample_img,
+            '--work-dir', os.path.join(OUTPUT_DIR, out_name),
+            '--device', 'cuda:0', '--log-level', 'INFO',
+            '--batch-size', '1',
+            '--cache-name', out_name,
+        ]
+        if args.use_comparison_samples:
+            cmd.append('--use-comparison-samples')
+
+        print(f'\n=== Calib: {m["name"]} ===')
+        ret = _run(cmd)
+        if ret.returncode != 0:
+            _record_error(m['name'], 'int8', 'calib', f'exit code {ret.returncode}', out_name)
+            if not args.continue_on_error:
+                sys.exit(1)
+
+
+def cmd_convert(args):
+    models = load_models()
+    for m in models:
+        if args.model and m['name'] not in args.model:
+            continue
+        for q in args.quant:
+            out_name = f"{m['out']}_{q}"
+            work_dir = os.path.join(OUTPUT_DIR, out_name)
+            if args.force and os.path.exists(work_dir):
+                shutil.rmtree(work_dir)
+                print(f'  Removed existing: {out_name}')
+            os.makedirs(work_dir, exist_ok=True)
+
+            pth_path = os.path.join(PROJECT_DIR, 'pth', m['pth'])
+            if not os.path.exists(pth_path):
+                _record_error(m['name'], q, 'convert', f'Checkpoint not found: {pth_path}', out_name)
+                if not args.continue_on_error:
+                    sys.exit(1)
+                continue
+
+            if q == 'int8':
+                cached_calib = os.path.join(CALIB_CACHE_DIR, m['out'], 'calib_data.h5')
+                if os.path.exists(cached_calib):
+                    shutil.copy2(cached_calib, os.path.join(work_dir, 'calib_data.h5'))
+                    print(f'  Using cached calib: {cached_calib}')
+                else:
+                    _record_error(m['name'], q, 'convert', f'No cached calib at {cached_calib}', out_name)
+                    if not args.continue_on_error:
+                        sys.exit(1)
+                    continue
+
+            shape_cfg = os.path.join(PROJECT_DIR, 'deploy_cfgs', m['shape'])
+            model_cfg = os.path.join(PROJECT_DIR, 'model_cfgs', m['model'])
+            sample_img = _find_sample_img()
+
+            cmd = [
+                sys.executable, os.path.join(PROJECT_DIR, 'run_deploy.py'),
+                '--quant', q,
+                '--batch-size', args.batch_size,
+                '--shape-config', shape_cfg,
+                '--model-cfg', model_cfg,
+                '--checkpoint', pth_path,
+                '--sample-img', sample_img,
+                '--work-dir', work_dir,
+                '--device', 'cuda:0', '--log-level', 'INFO',
+            ]
+
+            print(f'\n=== Convert: {m["name"]} [{q}] ===')
+            ret = _run(cmd)
+            if ret.returncode != 0:
+                _record_error(m['name'], q, 'convert', f'exit code {ret.returncode}', out_name)
+                if not args.continue_on_error:
+                    sys.exit(1)
+
+
+def cmd_eval(args):
+    models = load_models()
+    for m in models:
+        if args.model and m['name'] not in args.model:
+            continue
+        for q in args.quant:
+            out_name = f"{m['out']}_{q}"
+            work_dir = os.path.join(OUTPUT_DIR, out_name)
+            engine_path = os.path.join(work_dir, f"{m['out']}_{q}.engine")
+            model_cfg = os.path.join(PROJECT_DIR, 'model_cfgs', m['model'])
+            shape_cfg = os.path.join(PROJECT_DIR, 'deploy_cfgs', m['shape'])
+            pth_path = os.path.join(PROJECT_DIR, 'pth', m['pth'])
+
+            if not args.skip_pth:
+                ret = _run([
+                    sys.executable, os.path.join(PROJECT_DIR, 'run_eval.py'),
+                    '--mode', 'quick-pth',
+                    '--model-cfg', model_cfg,
+                    '--checkpoint', pth_path,
+                    '--work-dir', work_dir,
+                    '--quant', q, '--device', 'cuda:0',
+                    *(['--force'] if args.force else []),
+                ])
+                if ret.returncode != 0:
+                    _record_error(m['name'], q, 'eval-quick-pth', f'exit code {ret.returncode}', out_name)
+                    if not args.continue_on_error:
+                        sys.exit(1)
+
+            ret = _run([
+                sys.executable, os.path.join(PROJECT_DIR, 'run_eval.py'),
+                '--mode', 'quick-engine',
+                '--model-cfg', model_cfg,
+                '--engine', engine_path,
+                '--work-dir', work_dir,
+                '--quant', q, '--device', 'cuda:0',
+                *(['--force'] if args.force else []),
+            ])
+            if ret.returncode != 0:
+                _record_error(m['name'], q, 'eval-quick-engine', f'exit code {ret.returncode}', out_name)
+                if not args.continue_on_error:
+                    sys.exit(1)
+
+            if not args.skip_pth:
+                ret = _run([
+                    sys.executable, os.path.join(PROJECT_DIR, 'diff_metrics.py'),
+                    '--mode', 'quick',
+                    '--pth', os.path.join(work_dir, 'quick_pth.json'),
+                    '--engine', os.path.join(work_dir, 'quick_engine.json'),
+                    '--perf-pth', os.path.join(work_dir, 'perf_quick_pth.json'),
+                    '--perf-engine', os.path.join(work_dir, 'perf_quick_engine.json'),
+                    '--threshold', str(args.threshold),
+                    '--report-dir', work_dir,
+                    '--report-name', 'report_quick.md',
+                    '--model-name', f'{m["name"]} [{q}]',
+                ])
+                if ret.returncode != 0:
+                    _record_error(m['name'], q, 'eval-quick-compare', f'exit code {ret.returncode}', out_name)
+                    if not args.continue_on_error:
+                        sys.exit(1)
+
+            if args.full:
+                if not args.skip_pth:
+                    ret = _run([
+                        sys.executable, os.path.join(PROJECT_DIR, 'run_eval.py'),
+                        '--mode', 'full-pth',
+                        '--model-cfg', model_cfg,
+                        '--shape-config', shape_cfg,
+                        '--checkpoint', pth_path,
+                        '--work-dir', work_dir,
+                        '--quant', q, '--device', 'cuda:0',
+                        *(['--force'] if args.force else []),
+                    ])
+                    if ret.returncode != 0:
+                        _record_error(m['name'], q, 'eval-full-pth', f'exit code {ret.returncode}', out_name)
+                        if not args.continue_on_error:
+                            sys.exit(1)
+
+                ret = _run([
+                    sys.executable, os.path.join(PROJECT_DIR, 'run_eval.py'),
+                    '--mode', 'full-engine',
+                    '--model-cfg', model_cfg,
+                    '--shape-config', shape_cfg,
+                    '--engine', engine_path,
+                    '--work-dir', work_dir,
+                    '--quant', q, '--device', 'cuda:0',
+                    *(['--force'] if args.force else []),
+                ])
+                if ret.returncode != 0:
+                    _record_error(m['name'], q, 'eval-full-engine', f'exit code {ret.returncode}', out_name)
+                    if not args.continue_on_error:
+                        sys.exit(1)
+
+                if not args.skip_pth:
+                    ret = _run([
+                        sys.executable, os.path.join(PROJECT_DIR, 'diff_metrics.py'),
+                        '--mode', 'full',
+                        '--pth', os.path.join(work_dir, 'pth_results.pkl'),
+                        '--engine', os.path.join(work_dir, 'engine_results.pkl'),
+                        '--perf-pth', os.path.join(work_dir, 'perf_full_pth.json'),
+                        '--perf-engine', os.path.join(work_dir, 'perf_full_engine.json'),
+                        '--threshold', str(args.threshold),
+                        '--ap-delta', str(args.ap_delta),
+                        '--report-dir', work_dir,
+                        '--report-name', 'report_full.md',
+                        '--model-name', f'{m["name"]} [{q}]',
+                    ])
+                    if ret.returncode != 0:
+                        _record_error(m['name'], q, 'eval-full-compare', f'exit code {ret.returncode}', out_name)
+                        if not args.continue_on_error:
+                            sys.exit(1)
+
+
+def cmd_all(args):
+    calib_args = argparse.Namespace(
+        model=args.model, use_comparison_samples=args.use_comparison_samples,
+        force=args.force, continue_on_error=args.continue_on_error,
+    )
+    convert_args = argparse.Namespace(
+        model=args.model, quant=args.quant, batch_size='1',
+        force=args.force, continue_on_error=args.continue_on_error,
+    )
+    eval_args = argparse.Namespace(
+        model=args.model, quant=args.quant,
+        full=args.full_eval, skip_pth=False,
+        threshold=1.0, ap_delta=0.02,
+        force=args.force, continue_on_error=args.continue_on_error,
+    )
+
+    cmd_calib(calib_args)
+    cmd_convert(convert_args)
+    if args.full_eval:
+        cmd_eval(eval_args)
+
+
+def main():
+    parser = argparse.ArgumentParser(description='RTMDet/RTMW TensorRT pipeline')
+    sub = parser.add_subparsers(dest='command')
+
+    p = sub.add_parser('select', help='Select 200 comparison samples from COCO val2017')
+    p.add_argument('--force', action='store_true')
+
+    p = sub.add_parser('calib', help='Generate INT8 calibration data')
+    p.add_argument('--model', nargs='+', help='Model name(s) from models.json')
+    p.add_argument('--use-comparison-samples', action='store_true')
+    p.add_argument('--force', action='store_true')
+    p.add_argument('--continue-on-error', action='store_true')
+
+    p = sub.add_parser('convert', help='Convert pth checkpoints to TensorRT engines')
+    p.add_argument('--quant', nargs='+', default=['int8'], choices=['fp32', 'fp16', 'int8'])
+    p.add_argument('--model', nargs='+')
+    p.add_argument('--batch-size', default='1')
+    p.add_argument('--force', action='store_true')
+    p.add_argument('--continue-on-error', action='store_true')
+
+    p = sub.add_parser('eval', help='Evaluate engines vs PyTorch checkpoints')
+    p.add_argument('--model', nargs='+')
+    p.add_argument('--quant', nargs='+', default=['int8'])
+    p.add_argument('--full', action='store_true')
+    p.add_argument('--skip-pth', action='store_true')
+    p.add_argument('--threshold', type=float, default=1.0)
+    p.add_argument('--ap-delta', type=float, default=0.02)
+    p.add_argument('--force', action='store_true')
+    p.add_argument('--continue-on-error', action='store_true')
+
+    p = sub.add_parser('all', help='End-to-end: calib -> convert [-> eval]')
+    p.add_argument('--quant', nargs='+', default=['int8'])
+    p.add_argument('--model', nargs='+')
+    p.add_argument('--use-comparison-samples', action='store_true',
+                   help='Use comparison samples (200 images) instead of full COCO val2017 for calibration. '
+                        'Only recommended for pose and person-only detection models.')
+    p.add_argument('--full-eval', action='store_true')
+    p.add_argument('--force', action='store_true')
+    p.add_argument('--continue-on-error', action='store_true')
+
+    args = parser.parse_args()
+    if not args.command:
+        parser.print_help()
+        sys.exit(1)
+
+    globals()[f'cmd_{args.command}'](args)
+    _fail_summary()
+
+
+if __name__ == '__main__':
+    main()

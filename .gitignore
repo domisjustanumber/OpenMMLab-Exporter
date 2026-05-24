@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.pyc
+
+# Model checkpoints
+*.pth
+
+# TensorRT engines
+*.engine
+
+# ONNX models
+*.onnx
+
+# Archives
+*.zip
+*.tar.gz
+*.tgz
+
+# Calibration cache
+*.h5
+
+# Generated outputs
+mmdeploy-convert/output/
+
+# Full COCO dataset (5000 images + annotations — ~1GB, not tracked)
+mmdeploy-convert/data/coco/
+
+# Calibration cache directory
+mmdeploy-convert/calib_cache/
+
+# OS files
+Thumbs.db
+.DS_Store
