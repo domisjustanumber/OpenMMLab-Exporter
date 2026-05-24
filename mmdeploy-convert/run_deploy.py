@@ -2,6 +2,10 @@ import sys
 import os
 import argparse
 import shutil
+import json
+import subprocess
+import re
+import time
 
 BACKENDS = {
     'fp32': '/root/workspace/mmdeploy/configs/_base_/backends/tensorrt.py',
@@ -126,10 +130,45 @@ def main():
         f'--log-level {args.log_level}'
     )
     print(f'Running: {cmd}')
-    ret = os.system(cmd)
-    if ret != 0:
-        print(f'deploy.py failed with exit code {ret}')
-        sys.exit(ret)
+    start_time = time.time()
+    result = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+    elapsed = time.time() - start_time
+    print(result.stdout[-3000:] if len(result.stdout) > 3000 else result.stdout)
+    if result.stderr:
+        print(result.stderr[-1000:] if len(result.stderr) > 1000 else result.stderr)
+
+    # Parse pipeline stage timings from deploy.py output
+    stages = {}
+    stage_start = {}
+    for line in result.stdout.split('\n'):
+        # Extract mmengine timestamp and pipeline name
+        ts_match = re.match(r'^\d{2}/\d{2} (\d{2}:\d{2}:\d{2})', line)
+        m_start = re.search(r'Start pipeline ([^\s]+)', line)
+        m_finish = re.search(r'Finish pipeline ([^\s]+)', line)
+        if ts_match and m_start:
+            name = m_start.group(1).split('.')[-1]
+            stage_start[name] = ts_match.group(1)
+        elif ts_match and m_finish:
+            name = m_finish.group(1).split('.')[-1]
+            if name in stage_start:
+                # Parse HH:MM:SS to seconds
+                def to_secs(t):
+                    parts = [int(x) for x in t.split(':')]
+                    return parts[0] * 3600 + parts[1] * 60 + parts[2]
+                duration = to_secs(ts_match.group(1)) - to_secs(stage_start[name])
+                if duration >= 0:
+                    stages[name] = round(duration, 2)
+                del stage_start[name]
+    stages['total_wall_sec'] = round(elapsed, 2)
+
+    stages_path = os.path.join(args.work_dir, 'stages.json')
+    with open(stages_path, 'w') as f:
+        json.dump(stages, f, indent=2)
+    print(f'Wrote stage timings to {stages_path}')
+
+    if result.returncode != 0:
+        print(f'deploy.py failed with exit code {result.returncode}')
+        sys.exit(result.returncode)
 
     # Copy calib file from /tmp if we used create_calib
     if args.create_calib:

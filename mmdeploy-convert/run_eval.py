@@ -85,7 +85,7 @@ def _collect_system_info():
     return info
 
 
-def _write_perf(perf_path, info, mode, num_images, total_time, batch_spec, precision, results_exist):
+def _write_perf(perf_path, info, mode, num_images, total_time, batch_spec, precision, results_exist, vram_mb=0):
     try:
         parts = [int(x.strip()) for x in batch_spec.split(',')]
         opt_batch = parts[1] if len(parts) >= 2 else parts[0]
@@ -101,6 +101,7 @@ def _write_perf(perf_path, info, mode, num_images, total_time, batch_spec, preci
             'batch_size': opt_batch,
             'precision': precision,
             'results_exist': results_exist,
+            'vram_mb': vram_mb,
         }
     }
     os.makedirs(os.path.dirname(perf_path), exist_ok=True)
@@ -181,11 +182,17 @@ def _run_quick_pth(args, result_path, perf_path, system_info, is_pose):
 
     elapsed = time.time() - start
 
+    try:
+        import torch
+        vram_mb = int(torch.cuda.max_memory_allocated() / (1024 * 1024))
+    except Exception:
+        vram_mb = 0
+
     with open(result_path, 'w') as f:
         json.dump(results, f)
     print(f'Saved {len(results)} predictions to {result_path}')
 
-    _write_perf(perf_path, system_info, args.mode, len(results), elapsed, args.batch_size, args.quant, True)
+    _write_perf(perf_path, system_info, args.mode, len(results), elapsed, args.batch_size, args.quant, True, vram_mb)
 
 
 def _run_quick_engine(args, result_path, perf_path, system_info):
@@ -311,11 +318,17 @@ def _run_quick_engine(args, result_path, perf_path, system_info):
 
     elapsed = time.time() - start
 
+    try:
+        import torch
+        vram_mb = int(torch.cuda.max_memory_allocated() / (1024 * 1024))
+    except Exception:
+        vram_mb = 0
+
     with open(result_path, 'w') as f:
         json.dump(results, f)
     print(f'Saved {processed} predictions to {result_path}')
 
-    _write_perf(perf_path, system_info, args.mode, processed, elapsed, args.batch_size, args.quant, True)
+    _write_perf(perf_path, system_info, args.mode, processed, elapsed, args.batch_size, args.quant, True, vram_mb)
 
 
 def main():

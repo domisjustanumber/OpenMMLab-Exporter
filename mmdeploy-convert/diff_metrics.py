@@ -100,7 +100,33 @@ def main():
     r.w(f'| Images | {img_p} | {img_e} | — |')
     r.w(f'| Total time | {pp["total_time_sec"]} | {pe["total_time_sec"]} | {speedup} |')
     r.w(f'| Images/sec | {ips_p} | {ips_e} | {speedup} |')
+    vram_p = f'{perf_pth.get("eval", {}).get("vram_mb", 0)} MB' if perf_pth else '—'
+    vram_e = f'{perf_eng.get("eval", {}).get("vram_mb", 0)} MB' if perf_eng else '—'
+    r.w(f'| VRAM | {vram_p} | {vram_e} | — |')
     r.w()
+
+    # Build stage timings (from run_deploy.py's stages.json)
+    stages_path = os.path.join(args.report_dir, 'stages.json')
+    if os.path.exists(stages_path):
+        build_stages = load_json(stages_path)
+        if build_stages:
+            r.w('## Build Stages')
+            r.w(f'| Stage | Duration (s) |')
+            r.w('|-------|-------------|')
+            for name in ['pytorch2onnx', 'create_calib_input_data', 'to_backend', 'total_wall_sec']:
+                if name in build_stages:
+                    label = {'pytorch2onnx': 'pth → ONNX', 'create_calib_input_data': 'Calibration',
+                             'to_backend': 'ONNX → TRT', 'total_wall_sec': 'Total (wall clock)'}.get(name, name)
+                    r.w(f'| {label} | {build_stages[name]} |')
+            # Add validation time to the total
+            val_time = 0
+            if isinstance(perf_pth, dict) and isinstance(perf_eng, dict):
+                val_time = (perf_pth.get('eval', {}).get('total_time_sec', 0) or 0) + \
+                           (perf_eng.get('eval', {}).get('total_time_sec', 0) or 0)
+            total_prod = build_stages.get('total_wall_sec', 0) + val_time
+            if total_prod > 0:
+                r.w(f'| **Total time to produce** | **{total_prod:.1f}** |')
+            r.w()
 
     failed = False
     verdicts = []
@@ -254,6 +280,14 @@ def main():
                 status = 'FAIL'
                 ap_failed = True
             r.w(f'| {key} | {pth_val:.4f} | {eng_val:.4f} | {delta:+.4f} | {status} |')
+        # Combined AP+AR score
+        ap_key = next((k for k in metrics if 'AP' in k and 'AR' not in k), None)
+        ar_key = next((k for k in metrics if 'AR' in k and 'AP' not in k), None)
+        if ap_key and ar_key:
+            pth_combined = (metrics[ap_key] + metrics[ar_key]) / 2
+            eng_combined = (eng_data.get(ap_key, 0) + eng_data.get(ar_key, 0)) / 2
+            delta_combined = eng_combined - pth_combined
+            r.w(f'| Combined (AP+AR)/2 | {pth_combined:.4f} | {eng_combined:.4f} | {delta_combined:+.4f} | |')
         r.w()
 
         if ap_failed:
