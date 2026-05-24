@@ -12,6 +12,17 @@ All commands use the `rtmdet-cloud` Docker image. Append `--gpus all` for GPU ac
 # Build the image (comparison samples baked in, no select needed)
 docker build -t rtmdet-cloud mmdeploy-convert/
 
+# Mount output + reference ONNX for file extraction
+docker run --gpus all \
+    -v "$(pwd)/mmdeploy-convert/output:/data/output" \
+    -v "$(pwd)/mmdeploy-convert/reference_onnx:/data/reference_onnx" \
+    rtmdet-cloud convert --quant fp32
+
+# Or use --dev-output-dir to override output path
+docker run --gpus all \
+    -v "$(pwd)/my_results:/data/output" \
+    rtmdet-cloud convert --quant int8
+
 # Generate INT8 calibration data (one-time per model)
 docker run --gpus all rtmdet-cloud calib
 
@@ -26,9 +37,15 @@ docker run --gpus all rtmdet-cloud eval --model rtmdet_nano_320 --quant int8
 # Evaluate engines (full mode — 5000 COCO val2017)
 docker run --gpus all rtmdet-cloud eval --model rtmdet_nano_320 --quant int8 --full
 
+# Evaluate reference ONNX models (standalone full AP/AR)
+docker run --gpus all rtmdet-cloud eval --reference-onnx
+
 # End-to-end: calib → convert [→ eval]
 docker run --gpus all rtmdet-cloud all --quant int8
 docker run --gpus all rtmdet-cloud all --quant int8 --full-eval
+
+# Generate per-run summary HTML from existing reports
+docker run rtmdet-cloud summary --chart
 
 # Cross-cutting flags
 --force              # Overwrite existing outputs
@@ -64,8 +81,9 @@ PyTorch .pth  ──[Export to ONNX (FP32)]──>  ONNX .onnx  ──[TensorRT 
 | `select` | Generate 200 stratified comparison samples from COCO-WholeBody val2017 | `select_comparison_samples.py` |
 | `calib` | Generate INT8 calibration data | `generate_calib.py` → `run_deploy.py --create-calib` |
 | `convert` | Build ONNX + TensorRT engines at specified precision(s) | `run_deploy.py` → `mmdeploy/tools/deploy.py` |
-| `eval` | Evaluate built engines vs PyTorch checkpoints | `run_eval.py` → `diff_metrics.py` → `report.md` |
+| `eval` | Evaluate built engines vs PyTorch checkpoints (quick + full) | `run_eval.py` → `diff_metrics.py` → `report.md` |
 | `all` | End-to-end: calib → convert [+ eval if `--full-eval`] | Composes the above 3 |
+| `summary` | Generate per-run sortable HTML summary + chart from existing reports | `summary.py` |
 
 ### Key Concepts
 
@@ -147,11 +165,20 @@ Builds TensorRT engines at the requested precision levels. The ONNX export is al
 docker run --gpus all rtmdet-cloud convert --quant fp32
 docker run --gpus all rtmdet-cloud convert --quant int8
 
-# Multiple in one run
+# Multiple precisions in one run
 docker run --gpus all rtmdet-cloud convert --quant fp32 fp16 int8
 
 # Specific model
 docker run --gpus all rtmdet-cloud convert --model rtmdet_nano_320 --quant int8
+
+# Multiple batch sizes (separate engine per batch)
+docker run --gpus all rtmdet-cloud convert --batch-size 1 4
+
+# Dynamic batch range (min=1, opt=4, max=8)
+docker run --gpus all rtmdet-cloud convert --batch-size "1,4,8"
+
+# Mixed fixed + dynamic
+docker run --gpus all rtmdet-cloud convert --batch-size 1 "1,4,8"
 
 # Rebuild (overwrite existing)
 docker run --gpus all rtmdet-cloud convert --force
@@ -175,12 +202,14 @@ docker run --gpus all rtmdet-cloud convert --force
 | `<name>.engine` | TensorRT engine |
 | `deploy_cfg_<quant>.py` | Full merged deploy config used for this build |
 | `build_info.txt` | Summary: quantization, device, config paths |
+| `stages.json` | Pipeline stage timings: pytorch2onnx, calibration, to_backend, total |
 | `calib_data.h5` | Calibration data (INT8 only) |
-| `deploy.json` | Model metadata (task type, backend, precision) |
-| `detail.json` | Detailed conversion parameters |
-| `pipeline.json` | Full inference pipeline |
-| `output_pytorch.jpg` | PyTorch inference on sample image |
-| `output_tensorrt.jpg` | TensorRT inference on sample image |
+| `quick_pth.json` / `quick_engine.json` | Quick eval raw predictions |
+| `perf_quick_pth.json` / `perf_quick_engine.json` | Performance metrics + VRAM + system info |
+| `pth_results.pkl` / `engine_results.pkl` | Full eval COCO results (if `--full`) |
+| `perf_full_pth.json` / `perf_full_engine.json` | Full eval perf metrics (if `--full`) |
+| `report_quick.md` / `report_full.md` | Evaluation reports with pass/fail verdict |
+| `.error.json` | Error details if any step failed |
 
 ### 2.5 Evaluate Engines (`eval`)
 
@@ -217,6 +246,26 @@ docker run --gpus all rtmdet-cloud eval --model rtmdet_nano_320 --quant int8 --t
 2. Runs TensorRT inference → `quick_engine.json` (or `engine_results.pkl` for full) + `perf_*.json`.
 3. `diff_metrics.py` compares the two and writes `report_quick.md` (or `report_full.md`) with pass/fail verdict.
 
+#### Reference ONNX Evaluation (`--reference-onnx`)
+
+Compares self-built TensorRT engines against official ONNX models from the Cocktail14 table. Evaluates ONNX models via full standalone AP/AR on 5,000 val2017 images using `mmdeploy/tools/test.py` with ONNX Runtime backend. Results are standalone ONNX metrics — no PyTorch baseline comparison.
+
+```sh
+docker run --gpus all rtmdet-cloud eval --reference-onnx
+```
+
+Maps 5 models from `reference_onnx/`:
+
+| Model | ONNX File |
+|-------|-----------|
+| rtmdet_m | `rtmdet_m_640-8xb32_coco-person.onnx` |
+| rtmdet_nano | `rtmdet_nano_320-8xb32_coco-person.onnx` |
+| rtmw-m | `end2end.onnx` |
+| rtmw-l-256 | `end2end.onnx` |
+| rtmw-l | `end2end.onnx` |
+
+Results written to `output/reference_onnx/<model>/report_onnx.md`.
+
 ### 2.6 End-to-End (`all`)
 
 Combines calib + convert [+ eval] in a single invocation.
@@ -233,6 +282,23 @@ docker run --gpus all rtmdet-cloud all --quant fp32 fp16 int8 --full-eval
 ```
 
 `--full-eval` is the only eval control on the `all` subcommand. When set, eval runs in full mode (both quick + 5000-image). Without it, eval is skipped entirely.
+
+### 2.7 Per-Run Summary (`summary`)
+
+Generates a sortable HTML summary from all existing `report_*.md` files in the output directory.
+
+```sh
+docker run rtmdet-cloud summary
+docker run rtmdet-cloud summary --chart
+```
+
+**Output:** `output/summary.html` containing:
+- **Sortable tables** — by score (descending) and FPS (descending)
+- **Best model recommendations** per model type (pose vs detection)
+- **Total job run time**
+- **Interactive Chart.js scatter plot** (with `--chart`) — FPS vs Score per model, clickable to per-model reports
+
+The summary is also auto-generated after every `convert`, `eval`, or `all` run.
 
 ### 2.8 Calibration & Evaluation Best Practices
 
@@ -283,7 +349,11 @@ The default `calib` and `convert` commands already use the full COCO val2017 dat
 | `--force` | select, calib, convert, eval, all | Delete existing output before re-running |
 | `--continue-on-error` | calib, convert, eval, all | Log per-model failure, continue to next, print summary at end |
 | `--model <name> ...` | calib, convert, eval, all | Filter to specific model(s) from `models.json` |
-| `--quant <type> ...` | convert, eval, all | Precision(s) to build/ evaluate (default: int8) |
+| `--quant <type> ...` | convert, eval, all | Precision(s) to build/evaluate (default: fp32) |
+| `--batch-size <spec> ...` | convert, eval, all | Batch size(s): `N` (fixed) or `"min,opt,max"` (dynamic). Default: `1` |
+| `--dev-output-dir <path>` | all | Override output directory (mounts to `/data/output` in Docker) |
+| `--reference-onnx` | eval | Evaluate reference ONNX models via full standalone AP/AR |
+| `--chart` | summary | Include interactive score-vs-FPS chart |
 
 ---
 
@@ -406,8 +476,22 @@ No mmdeploy or TensorRT custom plugins are required — the standard ONNX operat
 | Quick (pose) | Per-keypoint Euclidean pixel deviation | 1.0 pixel default (`--threshold`) |
 | Quick (detection) | Bounding box IoU between pth vs engine | 1.0 pixel default (`--threshold`) |
 | Full (pose + detection) | COCO AP/AR at IoU=0.5:0.95 | 0.02 AP delta default (`--ap-delta`) |
+| Full (combined) | (AP + AR) / 2 | Included in report for side-by-side comparison |
 
-### 5.5 Dependencies
+### 5.5 Build Stage Timing
+
+`run_deploy.py` parses deploy.py pipeline output and writes `stages.json` with per-stage durations:
+
+| Stage | Key | Description |
+|-------|-----|-------------|
+| pth → ONNX | `pytorch2onnx` | PyTorch model export |
+| Calibration | `create_calib_input_data` | INT8 activation histogram collection (INT8 only) |
+| ONNX → TRT | `to_backend` | TensorRT engine build |
+| Total | `total_wall_sec` | Wall-clock time from deploy.py start to finish |
+
+The `report.md` includes a "Total time to produce" row combining build + validation times.
+
+### 5.6 Dependencies
 
 | Component | Version | Purpose |
 |-----------|---------|---------|
@@ -429,12 +513,11 @@ mmdeploy-convert/
 ├── Dockerfile                     # 7-layer Docker image definition
 ├── run.py                         # Unified Python CLI (container entrypoint)
 ├── run_deploy.py                  # Deploy config composer + deploy.py runner
-├── run_eval.py                    # Evaluation runner (4 modes)
+├── run_eval.py                    # Evaluation runner (5 modes including quick-onnx)
 ├── generate_calib.py              # Calibration wrapper
 ├── select_comparison_samples.py   # Stratified sampling
 ├── diff_metrics.py                # Compare pth vs engine → report.md
-├── build_engine.py                # Standalone ONNX→TensorRT builder (utility)
-├── shrink_calib.py                # Reduce calib_data.h5 size (utility)
+├── summary.py                     # Per-run HTML summary + chart
 ├── models.json                    # Model registry (11 entries)
 │
 ├── pth/                           # 16 PyTorch checkpoints (~3.2 GB)
@@ -446,11 +529,16 @@ mmdeploy-convert/
 │   │   ├── val2017/               # 5,000 COCO val JPEGs (~1 GB)
 │   │   ├── annotations/           # COCO + WholeBody annotation JSONs
 │   │   └── person_detection_results/
-│   └── comparison_samples/        # 200 JPEGs + annotations.json
-├── reference_onnx/                # Reference ONNX models (for comparison)
+│   └── comparison_samples/        # 200 JPEGs + annotations.json + person_bboxes.json
+├── reference_onnx/                # 5 reference ONNX models (for comparison)
 └── output/                        # Generated engines, ONNX, metadata
-    ├── rtmdet_nano_320_fp32/
-    ├── rtmdet_nano_320_fp16/
-    ├── rtmdet_nano_320_int8/
-    └── ...
+    ├── <model>_<quant>_b<batch>/
+    │   ├── <name>.engine / <name>.onnx
+    │   ├── stages.json / build_info.txt
+    │   ├── quick_pth.json / quick_engine.json
+    │   ├── perf_*.json
+    │   ├── pth_results.pkl / engine_results.pkl
+    │   └── report_quick.md / report_full.md
+    ├── reference_onnx/<model>/report_onnx.md
+    └── summary.html
 ```
