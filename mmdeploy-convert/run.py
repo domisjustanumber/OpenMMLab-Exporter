@@ -318,16 +318,15 @@ def cmd_eval(args):
                         if not args.continue_on_error:
                             sys.exit(1)
 
-    # Reference ONNX evaluation (optional)
+    # Reference ONNX evaluation (optional) — full standalone AP/AR eval
     if args.reference_onnx:
-        print('\n=== Reference ONNX Evaluation ===')
+        print('\n=== Reference ONNX Evaluation (full AP/AR) ===')
         ref_models = args.model if args.model else list(REFERENCE_ONNX.keys())
         for name in ref_models:
             if name not in REFERENCE_ONNX:
                 continue
             onnx_path, deploy_dir = REFERENCE_ONNX[name]
             onnx_full = os.path.join(PROJECT_DIR, onnx_path)
-            deploy_full = os.path.join(PROJECT_DIR, deploy_dir)
             if not os.path.exists(onnx_full):
                 print(f'  Reference ONNX not found: {onnx_full}')
                 continue
@@ -335,60 +334,70 @@ def cmd_eval(args):
             ref_out = os.path.join(OUTPUT_DIR, 'reference_onnx', name)
             os.makedirs(ref_out, exist_ok=True)
 
-            # Find model config and pth for this model
             m = next((x for x in load_models() if x['name'] == name), None)
             if not m:
                 print(f'  Model not in models.json: {name}')
                 continue
 
-            pth_path = os.path.join(PROJECT_DIR, 'pth', m['pth'])
             model_cfg = os.path.join(PROJECT_DIR, 'model_cfgs', m['model'])
+            shape_cfg = os.path.join(PROJECT_DIR, 'deploy_cfgs', m['shape'])
 
-            print(f'  Reference ONNX: {name}')
-
-            # Quick-pth baseline (for comparison)
-            if not args.skip_pth:
-                ret = _run([
-                    sys.executable, os.path.join(PROJECT_DIR, 'run_eval.py'),
-                    '--mode', 'quick-pth',
-                    '--model-cfg', model_cfg,
-                    '--checkpoint', pth_path,
-                    '--work-dir', ref_out,
-                    '--quant', 'fp32', '--device', 'cuda:0',
-                    *(['--force'] if args.force else []),
-                ])
-                if ret.returncode != 0:
-                    print(f'    quick-pth failed (exit {ret.returncode})')
-
-            # Quick-onnx evaluation
-            ret = _run([
-                sys.executable, os.path.join(PROJECT_DIR, 'run_eval.py'),
-                '--mode', 'quick-onnx',
-                '--model-cfg', model_cfg,
-                '--engine', onnx_full,
-                '--work-dir', ref_out,
-                '--quant', 'fp32', '--device', 'cuda:0',
-                *(['--force'] if args.force else []),
-            ])
+            print(f'  Reference ONNX full eval: {name}')
+            # Build temp deploy config with onnxruntime backend + shape config
+            script = (
+                f'import mmengine, sys, os\n'
+                f'backend = mmengine.Config.fromfile("/root/workspace/mmdeploy/configs/_base_/backends/onnxruntime.py")\n'
+                f'shape = mmengine.Config.fromfile("{shape_cfg}")\n'
+                f'merged = mmengine.Config(backend.to_dict())\n'
+                f'merged.merge_from_dict(shape.to_dict())\n'
+                f'temp = os.path.join("{ref_out}", "_onnx_eval_cfg.py")\n'
+                f'merged.dump(temp)\n'
+                f'print(temp)\n'
+            )
+            ret = _run([sys.executable, '-c', script])
             if ret.returncode != 0:
-                print(f'    quick-onnx failed (exit {ret.returncode})')
+                print(f'    Failed to create deploy config')
                 continue
 
-            if not args.skip_pth:
-                ret = _run([
-                    sys.executable, os.path.join(PROJECT_DIR, 'diff_metrics.py'),
-                    '--mode', 'quick',
-                    '--pth', os.path.join(ref_out, 'quick_pth.json'),
-                    '--engine', os.path.join(ref_out, 'quick_onnx.json'),
-                    '--perf-pth', os.path.join(ref_out, 'perf_quick_pth.json'),
-                    '--perf-engine', os.path.join(ref_out, 'perf_quick_onnx.json'),
-                    '--threshold', str(args.threshold),
-                    '--report-dir', ref_out,
-                    '--report-name', 'report_onnx.md',
-                    '--model-name', f'{name} [REF ONNX]',
-                ])
-                if ret.returncode != 0:
-                    print(f'    diff_metrics failed (exit {ret.returncode})')
+            # Run full evaluation via mmdeploy test.py
+            test_cfg = os.path.join(ref_out, '_onnx_eval_cfg.py')
+            ret = _run([
+                sys.executable, '/root/workspace/mmdeploy/tools/test.py',
+                test_cfg, model_cfg,
+                '--model', onnx_full,
+                '--device', 'cuda:0',
+                '--out', os.path.join(ref_out, 'onnx_results.pkl'),
+            ])
+            if ret.returncode != 0:
+                print(f'    Full eval failed (exit {ret.returncode})')
+                continue
+
+            # Generate standalone report from ONNX results
+            script = (
+                f'import pickle, os, json\n'
+                f'pkl = os.path.join("{ref_out}", "onnx_results.pkl")\n'
+                f'if not os.path.exists(pkl):\n'
+                f'    print("No results file"); sys.exit(1)\n'
+                f'with open(pkl, "rb") as f: data = pickle.load(f)\n'
+                f'lines = [f"# {name} [REF ONNX]", ""]\n'
+                f'lines.append("## COCO Metrics")\n'
+                f'lines.append("| Metric | Value |")\n'
+                f'lines.append("|--------|-------|")\n'
+                f'if isinstance(data, dict):\n'
+                f'    for k, v in sorted(data.items()):\n'
+                f'        if isinstance(v, (int, float)) and not k.startswith("_"):\n'
+                f'            lines.append(f"| {{k}} | {{v:.4f}} |")\n'
+                f'    ap_key = next((k for k in data if "AP" in k and "AR" not in k), None)\n'
+                f'    ar_key = next((k for k in data if "AR" in k and "AP" not in k), None)\n'
+                f'    if ap_key and ar_key:\n'
+                f'        combined = (data[ap_key] + data[ar_key]) / 2\n'
+                f'        lines.append(f"| Combined (AP+AR)/2 | {{combined:.4f}} |")\n'
+                f'report_path = os.path.join("{ref_out}", "report_onnx.md")\n'
+                f'with open(report_path, "w") as f: f.write(chr(10).join(lines) + chr(10))\n'
+                f'print(f"Report written to {{report_path}}")\n'
+            )
+            ret = _run([sys.executable, '-c', script])
+            print(f'    Report generated' if ret.returncode == 0 else f'    Report generation failed')
 
 
 def cmd_all(args):
