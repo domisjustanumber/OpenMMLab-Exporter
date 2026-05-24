@@ -412,6 +412,7 @@ def cmd_all(args):
     eval_args = argparse.Namespace(
         model=args.model, quant=args.quant, batch_size=args.batch_size,
         full=args.full_eval, skip_pth=False,
+        reference_onnx=args.reference_onnx,
         threshold=1.0, ap_delta=0.02,
         force=args.force, continue_on_error=args.continue_on_error,
     )
@@ -419,7 +420,7 @@ def cmd_all(args):
     if 'int8' in args.quant:
         cmd_calib(calib_args)
     cmd_convert(convert_args)
-    if args.full_eval:
+    if args.full_eval or args.reference_onnx:
         cmd_eval(eval_args)
 
 
@@ -470,6 +471,8 @@ def main():
     p.add_argument('--batch-size', nargs='+', default=['1'])
     p.add_argument('--use-comparison-samples', action='store_true')
     p.add_argument('--full-eval', action='store_true')
+    p.add_argument('--reference-onnx', action='store_true',
+                   help='Evaluate reference ONNX models alongside conversion')
     p.add_argument('--force', action='store_true')
     p.add_argument('--continue-on-error', action='store_true')
 
