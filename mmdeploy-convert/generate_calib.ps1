@@ -38,9 +38,9 @@ foreach ($m in $models) {
     $shapeCfg = "/data/deploy_cfgs/$($m.shape)"
     $modelCfg = "/data/model_cfgs/$($m.model)"
     $checkpoint = "/data/pth/$($m.pth)"
-    $outDir = "$($m.out)$verSuffix"
+    $outDir = "$($m.out)_int8$verSuffix"
     $workDir = "/data/output/$outDir"
-    $cacheName = "$($m.out)$verSuffix"
+    $cacheName = "$($m.out)_int8$verSuffix"
 
     Write-Host "`n========================================"
     Write-Host "Generating calib for $($m.name) -> $outDir"

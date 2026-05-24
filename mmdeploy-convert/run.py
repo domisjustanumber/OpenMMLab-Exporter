@@ -74,7 +74,7 @@ def cmd_calib(args):
     for m in models:
         if args.model and m['name'] not in args.model:
             continue
-        out_name = m['out']
+        out_name = f"{m['out']}_int8"
         work_dir = os.path.join(OUTPUT_DIR, out_name)
 
         if args.force:
@@ -102,7 +102,7 @@ def cmd_calib(args):
             '--model-cfg', model_cfg,
             '--checkpoint', pth_path,
             '--sample-img', sample_img,
-            '--work-dir', os.path.join(OUTPUT_DIR, out_name),
+            '--work-dir', work_dir,
             '--device', 'cuda:0', '--log-level', 'INFO',
             '--batch-size', '1',
             '--cache-name', out_name,
@@ -139,7 +139,7 @@ def cmd_convert(args):
                 continue
 
             if q == 'int8':
-                cached_calib = os.path.join(CALIB_CACHE_DIR, m['out'], 'calib_data.h5')
+                cached_calib = os.path.join(CALIB_CACHE_DIR, f"{m['out']}_int8", 'calib_data.h5')
                 if os.path.exists(cached_calib):
                     shutil.copy2(cached_calib, os.path.join(work_dir, 'calib_data.h5'))
                     print(f'  Using cached calib: {cached_calib}')

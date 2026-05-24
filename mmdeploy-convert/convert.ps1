@@ -41,7 +41,7 @@ foreach ($m in $models) {
         New-Item -ItemType Directory -Path $outHostDir -Force | Out-Null
 
         if ($q -eq "int8") {
-            $calibModelName = "$($m.out)$verSuffix"
+            $calibModelName = "$($m.out)_int8$verSuffix"
             $cachedCalib = Join-Path $HOST_CALIB_CACHE $calibModelName "calib_data.h5"
             $targetCalib = Join-Path $outHostDir "calib_data.h5"
             if (Test-Path -LiteralPath $cachedCalib) {
