@@ -36,21 +36,20 @@ All checkpoints from [download.openmmlab.com](https://download.openmmlab.com) as
 
 Person-only checkpoints (rtmdet_nano, rtmdet_m person) served from the [mmpose](https://github.com/open-mmlab/mmpose) domain
 
-**Pose (8 files total — 6 downloadable, 2 removed from server):**
+**Pose (8 files):**
 
-6 RTMW models from [download.openmmlab.com/mmpose/v1/projects/rtmw/](https://download.openmmlab.com/mmpose/v1/projects/rtmw/) per the [Cocktail14 model table in the RTMPose GitHub Readme](https://github.com/open-mmlab/mmpose/blob/main/projects/rtmpose/README.md).  
-The 2 RTMPose backbone checkpoints use different paths (rtmposev1/); rtmpose-x variants have been **removed** from the download server.
+All from [download.openmmlab.com](https://download.openmmlab.com) per the [Cocktail14 model table in the RTMPose GitHub Readme](https://github.com/open-mmlab/mmpose/blob/main/projects/rtmpose/README.md). The 5 RTMW models use `projects/rtmw/`; the 2 RTMPose backbone checkpoints use `projects/rtmposev1/` and `projects/rtmw/` respectively.
 
-| File | Download | Status |
-|------|----------|--------|
-| `rtmw-dw-l-m_simcc-cocktail14_270e-256x192-20231122.pth` | [download](https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-dw-l-m_simcc-cocktail14_270e-256x192-20231122.pth) | ✅ |
-| `rtmw-dw-x-l_simcc-cocktail14_270e-256x192-20231122.pth` | [download](https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-dw-x-l_simcc-cocktail14_270e-256x192-20231122.pth) | ✅ |
-| `rtmw-x_simcc-cocktail14_pt-ucoco_270e-256x192-13a2546d_20231208.pth` | [download](https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-x_simcc-cocktail14_pt-ucoco_270e-256x192-13a2546d_20231208.pth) | ✅ |
-| `rtmw-dw-x-l_simcc-cocktail14_270e-384x288-20231122.pth` | [download](https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-dw-x-l_simcc-cocktail14_270e-384x288-20231122.pth) | ✅ |
-| `rtmw-x_simcc-cocktail14_pt-ucoco_270e-384x288-f840f204_20231122.pth` | [download](https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-x_simcc-cocktail14_pt-ucoco_270e-384x288-f840f204_20231122.pth) | ✅ |
-| `rtmpose-m_simcc-ucoco_dw-ucoco_270e-256x192-c8b76419_20230728.pth` | [download](https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-m_simcc-ucoco_dw-ucoco_270e-256x192-c8b76419_20230728.pth) | ✅ (path fixed: rtmposev1/) |
-| `rtmpose-x_simcc-ucoco_pt-aic-coco_270e-256x192-05f5bcb7_20230822.pth` | ❌ removed from server | ❌ |
-| `rtmpose-x_simcc-ucoco_pt-aic-coco_270e-384x288-f5b50679_20230822.pth` | ❌ removed from server | ❌ |
+| File | Download |
+|------|----------|
+| `rtmw-dw-l-m_simcc-cocktail14_270e-256x192-20231122.pth` | [download](https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-dw-l-m_simcc-cocktail14_270e-256x192-20231122.pth) |
+| `rtmw-dw-x-l_simcc-cocktail14_270e-256x192-20231122.pth` | [download](https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-dw-x-l_simcc-cocktail14_270e-256x192-20231122.pth) |
+| `rtmw-x_simcc-cocktail14_pt-ucoco_270e-256x192-13a2546d_20231208.pth` | [download](https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-x_simcc-cocktail14_pt-ucoco_270e-256x192-13a2546d_20231208.pth) |
+| `rtmw-dw-x-l_simcc-cocktail14_270e-384x288-20231122.pth` | [download](https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-dw-x-l_simcc-cocktail14_270e-384x288-20231122.pth) |
+| `rtmw-x_simcc-cocktail14_pt-ucoco_270e-384x288-f840f204_20231122.pth` | [download](https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-x_simcc-cocktail14_pt-ucoco_270e-384x288-f840f204_20231122.pth) |
+| `rtmpose-m_simcc-ucoco_dw-ucoco_270e-256x192-c8b76419_20230728.pth` | [download](https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-m_simcc-ucoco_dw-ucoco_270e-256x192-c8b76419_20230728.pth) |
+| `rtmpose-x_simcc-ucoco_pt-aic-coco_270e-256x192-05f5bcb7_20230822.pth` | [download](https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmpose-x_simcc-ucoco_pt-aic-coco_270e-256x192-05f5bcb7_20230822.pth) |
+| `rtmpose-x_simcc-ucoco_pt-aic-coco_270e-384x288-f5b50679_20230822.pth` | [download](https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmpose-x_simcc-ucoco_pt-aic-coco_270e-384x288-f5b50679_20230822.pth) |
 
 ### Reference ONNXs (`reference_onnx/`)
 
@@ -72,9 +71,9 @@ Note the deploee site doesn't allow direct linking - you will need to visit thos
 |------|--------|
 | `val2017/` (5000 JPEGs) | [cocodataset.org](https://images.cocodataset.org/zips/val2017.zip) |
 | `annotations/instances_val2017.json` | [cocodataset.org](https://images.cocodataset.org/annotations/annotations_trainval2017.zip) |
-| `annotations/coco_wholebody_val_v1.0.json` | [COCO-WholeBody GitHub](https://github.com/jin-s13/COCO-WholeBody/raw/main/annotations/coco_wholebody_val_v1.0.json) — try URL first; fallback: [OneDrive](https://connecthkuhk-my.sharepoint.com/:u:/g/personal/js20_connect_hku_hk/EQuxJ51ZSXVPv6EeGnLT65YBvkaVQLAMRYW6pnk6sobfPA?e=jjV2u4) or [OpenXLab](https://openxlab.org.cn/datasets/OpenDataLab/COCO-WholeBody) |
-| `person_detection_results/COCO_val2017_detections_AP_H_56_person.json` | ❌ removed from OpenMMLab — [OneDrive](https://connecthkuhk-my.sharepoint.com/:u:/g/personal/js20_connect_hku_hk/EQuxJ51ZSXVPv6EeGnLT65YBvkaVQLAMRYW6pnk6sobfPA?e=jjV2u4) / [Google Drive](https://drive.google.com/file/d/1N6VgwKnj8DeyGXCvp1eYgNbRmw6jdfrb/view?usp=sharing) |
-| `person_detection_results/COCO_test-dev2017_detections_AP_H_609_person.json` | ❌ removed from OpenMMLab — [OneDrive](https://connecthkuhk-my.sharepoint.com/:u:/g/personal/js20_connect_hku_hk/ERBZUC6kSKlOjeO6MpVdZFYBKJD2LY5J4mgiQuhkGE3F3g?e=O7y4yh) / [Google Drive](https://drive.google.com/file/d/1N6VgwKnj8DeyGXCvp1eYgNbRmw6jdfrb/view?usp=sharing) |
+| `annotations/coco_wholebody_val_v1.0.json` | [COCO-WholeBody GitHub](https://github.com/jin-s13/COCO-WholeBody/raw/main/annotations/coco_wholebody_val_v1.0.json) — may be 404; see the [COCO-WholeBody repo](https://github.com/jin-s13/COCO-WholeBody) for current source |
+| `person_detection_results/COCO_val2017_detections_AP_H_56_person.json` | [OpenMMLab mmpose](https://download.openmmlab.com/mmpose/v1/projects/rtmpose/COCO_val2017_detections_AP_H_56_person.json) |
+| `person_detection_results/COCO_test-dev2017_detections_AP_H_609_person.json` | [OpenMMLab mmpose](https://download.openmmlab.com/mmpose/v1/projects/rtmpose/COCO_test-dev2017_detections_AP_H_609_person.json) |
 
 ### Docker base image
 
@@ -195,8 +194,8 @@ Note: `rtmdet_m_8xb32-300e_coco` (legacy 80-class) is not referenced by convert.
 | RTMW-l 384×288 model | `rtmw-dw-x-l_simcc-cocktail14_270e-384x288-20231122.pth` | 219.6 MB |
 | RTMW-x 384×288 model | `rtmw-x_simcc-cocktail14_pt-ucoco_270e-384x288-f840f204_20231122.pth` | 352.6 MB |
 | RTMW-m backbone (dw-ucoco) | `rtmpose-m_simcc-ucoco_dw-ucoco_270e-256x192-c8b76419_20230728.pth` | 68.7 MB |
-| RTMW-x 256 backbone | `rtmpose-x_simcc-ucoco_pt-aic-coco_270e-256x192-05f5bcb7_20230822.pth` | 216.2 MB — ⚠️ removed from server |
-| RTMW-x 384 backbone | `rtmpose-x_simcc-ucoco_pt-aic-coco_270e-384x288-f5b50679_20230822.pth` | 216.7 MB — ⚠️ removed from server |
+| RTMW-x 256 backbone | `rtmpose-x_simcc-ucoco_pt-aic-coco_270e-256x192-05f5bcb7_20230822.pth` | 216.2 MB |
+| RTMW-x 384 backbone | `rtmpose-x_simcc-ucoco_pt-aic-coco_270e-384x288-f5b50679_20230822.pth` | 216.7 MB |
 
 The backbone `.pth` files are pretrained CSPNeXt weights referenced by `init_cfg.checkpoint` in the model configs. See [Download Sources](#download-sources) for URLs.
 
@@ -226,9 +225,9 @@ Note: RTMW-x models have no ONNX downloads in the Cocktail14 table. RTMW folders
 |------|----------|------|--------|
 | `data/coco/val2017/` | 5,000 JPEG images | ~1 GB | [download](https://images.cocodataset.org/zips/val2017.zip) |
 | `data/coco/annotations/instances_val2017.json` | COCO detection annotations | 19.1 MB | [download](https://images.cocodataset.org/annotations/annotations_trainval2017.zip) |
-| `data/coco/annotations/coco_wholebody_val_v1.0.json` | COCO-WholeBody 133-keypoint val annotations | 126.8 MB | [try GitHub raw](https://github.com/jin-s13/COCO-WholeBody/raw/main/annotations/coco_wholebody_val_v1.0.json) — fallback: [OneDrive](https://connecthkuhk-my.sharepoint.com/:u:/g/personal/js20_connect_hku_hk/EQuxJ51ZSXVPv6EeGnLT65YBvkaVQLAMRYW6pnk6sobfPA?e=jjV2u4) |
-| `data/coco/person_detection_results/COCO_val2017_detections_AP_H_56_person.json` | Pre-computed person bboxes for val2017 | 15.6 MB | ❌ removed — [OneDrive](https://connecthkuhk-my.sharepoint.com/:u:/g/personal/js20_connect_hku_hk/EQuxJ51ZSXVPv6EeGnLT65YBvkaVQLAMRYW6pnk6sobfPA?e=jjV2u4) |
-| `data/coco/person_detection_results/COCO_test-dev2017_detections_AP_H_609_person.json` | Pre-computed person bboxes for test-dev2017 | 78.2 MB | ❌ removed — [OneDrive](https://connecthkuhk-my.sharepoint.com/:u:/g/personal/js20_connect_hku_hk/ERBZUC6kSKlOjeO6MpVdZFYBKJD2LY5J4mgiQuhkGE3F3g?e=O7y4yh) |
+| `data/coco/annotations/coco_wholebody_val_v1.0.json` | COCO-WholeBody 133-keypoint val annotations | 126.8 MB | [try GitHub raw](https://github.com/jin-s13/COCO-WholeBody/raw/main/annotations/coco_wholebody_val_v1.0.json) — may 404; see the [COCO-WholeBody repo](https://github.com/jin-s13/COCO-WholeBody) |
+| `data/coco/person_detection_results/COCO_val2017_detections_AP_H_56_person.json` | Pre-computed person bboxes for val2017 | 15.6 MB | [download](https://download.openmmlab.com/mmpose/v1/projects/rtmpose/COCO_val2017_detections_AP_H_56_person.json) |
+| `data/coco/person_detection_results/COCO_test-dev2017_detections_AP_H_609_person.json` | Pre-computed person bboxes for test-dev2017 | 78.2 MB | [download](https://download.openmmlab.com/mmpose/v1/projects/rtmpose/COCO_test-dev2017_detections_AP_H_609_person.json) |
 
 ### Comparison samples (eval quick mode)
 

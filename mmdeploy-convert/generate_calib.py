@@ -40,26 +40,28 @@ def main():
     if args.use_comparison_samples:
         cmp_ann = 'data/comparison_samples/annotations.json'
         if not os.path.exists(cmp_ann):
-            print(f'ERROR: {cmp_ann} not found — run: docker run rtmdet-cloud select')
+            print(f'ERROR: {cmp_ann} not found — run select_comparison_samples.ps1 first')
             sys.exit(1)
-
-        cfg_name = os.path.basename(args.model_cfg)
-        if re.match(r'rtmdet_.+\.py$', cfg_name) and 'coco-person' not in cfg_name:
-            print(f'WARNING: {cfg_name} is an 80-class detection model, but comparison_samples/'
-                  ' contains only person annotations. Calibration will use only images with'
-                  ' person annotations, producing a biased subset. Consider omitting'
-                  ' --use-comparison-samples for this model, or switch to the default'
-                  ' full val2017 dataloader.')
-
         print(f'Using comparison samples for calibration ({cmp_ann})')
+
+        # Use mmengine to load and modify the model config
+        import mmengine
+        cfg = mmengine.Config.fromfile(args.model_cfg)
+        val = cfg.val_dataloader.copy()
+        ds = val.dataset.copy()
+        ds.ann_file = cmp_ann
+        ds.data_prefix = dict(img='data/comparison_samples/')
+        ds.data_root = ''
+        val.dataset = ds
+        cfg.val_dataloader = val
+        if hasattr(cfg, 'test_dataloader'):
+            cfg.test_dataloader = val
+        cfg.data_root = ''
 
         model_cfg_path = os.path.join(args.work_dir, '_calib_model_cfg.py')
         with open(model_cfg_path, 'w') as f:
-            f.write(f"_base_ = ['{args.model_cfg}']\n")
-            f.write("data_root = ''\n")
-            f.write('test_dataloader = dict(\n')
-            f.write(f"    dataset=dict(ann_file='{cmp_ann}',\n")
-            f.write(f"    data_prefix=dict(img='data/comparison_samples/')))\n")
+            f.write(cfg.dump())
+        print(f'Wrote temp model config to {model_cfg_path}')
     else:
         print('Using full val_dataloader for calibration')
         model_cfg_path = args.model_cfg

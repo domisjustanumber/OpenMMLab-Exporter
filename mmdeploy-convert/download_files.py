@@ -28,9 +28,6 @@ CHECKPOINTS = {
     "rtmw-dw-x-l_simcc-cocktail14_270e-384x288-20231122.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-dw-x-l_simcc-cocktail14_270e-384x288-20231122.pth",
     "rtmw-x_simcc-cocktail14_pt-ucoco_270e-384x288-f840f204_20231122.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-x_simcc-cocktail14_pt-ucoco_270e-384x288-f840f204_20231122.pth",
     "rtmpose-m_simcc-ucoco_dw-ucoco_270e-256x192-c8b76419_20230728.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-m_simcc-ucoco_dw-ucoco_270e-256x192-c8b76419_20230728.pth",
-}
-
-REMOVED_CHECKPOINTS = {
     "rtmpose-x_simcc-ucoco_pt-aic-coco_270e-256x192-05f5bcb7_20230822.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmpose-x_simcc-ucoco_pt-aic-coco_270e-256x192-05f5bcb7_20230822.pth",
     "rtmpose-x_simcc-ucoco_pt-aic-coco_270e-384x288-f5b50679_20230822.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmpose-x_simcc-ucoco_pt-aic-coco_270e-384x288-f5b50679_20230822.pth",
 }
@@ -40,30 +37,24 @@ COCO_FILES = {
     "annotations_trainval2017.zip": ("https://images.cocodataset.org/annotations/annotations_trainval2017.zip", True),
 }
 
-REFERENCE_ONNX_INFO = """\
+REFERENCE_ONNX_ZIPS = {
+    "rtmw-dw-m-s_simcc-cocktail14_270e-256x192_20231122.zip": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/onnx_sdk/rtmw-dw-m-s_simcc-cocktail14_270e-256x192_20231122.zip",
+    "rtmw-dw-x-l_simcc-cocktail14_270e-256x192_20231122.zip": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/onnx_sdk/rtmw-dw-x-l_simcc-cocktail14_270e-256x192_20231122.zip",
+    "rtmw-dw-x-l_simcc-cocktail14_270e-384x288_20231122.zip": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/onnx_sdk/rtmw-dw-x-l_simcc-cocktail14_270e-384x288_20231122.zip",
+}
+
+MANUAL_DOWNLOAD_INFO = """\
 --- Files requiring manual download ---
 
 1. Reference ONNX files (from OpenMMLab deployment platform):
    rtmdet_nano_320 person  → https://platform.openmmlab.com/deploee/onnx-detail?search=rtmdet%20person%20static
    rtmdet_m_640 person     → https://platform.openmmlab.com/deploee/onnx-detail?search=rtmdet%20person%20static
-   RTMW-m    256×192       → https://github.com/open-mmlab/mmpose/blob/main/projects/rtmpose/README.md
-   RTMW-l    256×192       → (same Cocktail14 README)
-   RTMW-l    384×288       → (same Cocktail14 README)
-   Place into:  reference_onnx/{rtmdet_nano_320,rtmdet_m_640x640,rtmw-m_256x192,rtmw-l_256x192,rtmw-l_384x288}/
+   Place into:  reference_onnx/{rtmdet_nano_320,rtmdet_m_640x640}/
 
-2. Removed checkpoints (rtmpose-x 256 & 384):
-   These were hosted at projects/rtmw/ but have been removed from the server.
-   Copy from: \\\\server\\share\\pth\\ or existing local installation.
-   Place into:  pth/
-
-3. COCO-WholeBody annotation (if GitHub raw fails):
-   Download from: https://openxlab.org.cn/datasets/OpenDataLab/COCO-WholeBody
-   Or OneDrive:  https://connecthkuhk-my.sharepoint.com/:u:/g/personal/js20_connect_hku_hk/EQuxJ51ZSXVPv6EeGnLT65YBvkaVQLAMRYW6pnk6sobfPA?e=jjV2u4
+2. COCO-WholeBody annotation (if GitHub raw fails):
+   See the COCO-WholeBody project for download sources:
+   https://github.com/jin-s13/COCO-WholeBody
    Place into:  data/coco/annotations/coco_wholebody_val_v1.0.json
-
-4. Person detection results (COCO_val2017_detections_AP_H_56_person.json):
-   Hosted on OneDrive/Google Drive per mmpose docs.
-   Place into:  data/coco/person_detection_results/
 """
 
 
@@ -103,21 +94,13 @@ def extract_zip(zip_path, extract_to, member=None):
 
 
 def download_checkpoints(force=False):
-    total = len(CHECKPOINTS) + len(REMOVED_CHECKPOINTS)
-    print(f"\n=== Checkpoints ({total} files, {len(CHECKPOINTS)} downloadable + {len(REMOVED_CHECKPOINTS)} removed) ===")
+    print(f"\n=== Checkpoints ({len(CHECKPOINTS)} files) ===")
     PTH_DIR.mkdir(parents=True, exist_ok=True)
     ok = 0
     for name, url in CHECKPOINTS.items():
         if download_file(url, PTH_DIR / name, force):
             ok += 1
-    print(f"  Done: {ok}/{len(CHECKPOINTS)} downloadable checkpoints downloaded")
-    if REMOVED_CHECKPOINTS:
-        print(f"\n  WARNING: {len(REMOVED_CHECKPOINTS)} checkpoints have been REMOVED from the server:")
-        for name in REMOVED_CHECKPOINTS:
-            print(f"    - {name}")
-        print("  These must be sourced from local backups or existing installations.")
-        print("  Place them manually in:")
-        print(f"    {PTH_DIR}/")
+    print(f"  Done: {ok}/{len(CHECKPOINTS)} checkpoints downloaded")
 
 
 def download_coco(force=False):
@@ -143,9 +126,8 @@ def download_coco(force=False):
     wb_url = "https://github.com/jin-s13/COCO-WholeBody/raw/main/annotations/coco_wholebody_val_v1.0.json"
     wb_dest = ANNOTATIONS_DIR / "coco_wholebody_val_v1.0.json"
     if not download_file(wb_url, wb_dest, force):
-        print("  GitHub raw URL failed. Try manually:")
-        print("    OneDrive: https://connecthkuhk-my.sharepoint.com/:u:/g/personal/js20_connect_hku_hk/EQuxJ51ZSXVPv6EeGnLT65YBvkaVQLAMRYW6pnk6sobfPA?e=jjV2u4")
-        print("    OpenXLab: https://openxlab.org.cn/datasets/OpenDataLab/COCO-WholeBody")
+        print("  GitHub raw URL failed. See the COCO-WholeBody project for download sources:")
+        print("    https://github.com/jin-s13/COCO-WholeBody")
 
     print("  Cleaning up zip files ...")
     if val_zip.exists():
@@ -158,15 +140,27 @@ def download_coco(force=False):
 
     print(f"\n=== Person detection results (2 files) ===")
     PERSON_DET_DIR.mkdir(parents=True, exist_ok=True)
-    print("  NOT AVAILABLE for direct download.")
-    print("  These files are hosted on OneDrive/Google Drive per mmpose docs.")
-    print("  Download manually from the HRNet repo and place in:")
-    print(f"    {PERSON_DET_DIR}/")
-    print("  Sources:")
-    print("    - https://github.com/HRNet/HigherHRNet-Human-Pose-Estimation")
-    print("    - https://connecthkuhk-my.sharepoint.com/:u:/g/personal/js20_connect_hku_hk/EQuxJ51ZSXVPv6EeGnLT65YBvkaVQLAMRYW6pnk6sobfPA?e=jjV2u4")
+    person_det_urls = {
+        "COCO_val2017_detections_AP_H_56_person.json": "https://download.openmmlab.com/mmpose/v1/projects/rtmpose/COCO_val2017_detections_AP_H_56_person.json",
+        "COCO_test-dev2017_detections_AP_H_609_person.json": "https://download.openmmlab.com/mmpose/v1/projects/rtmpose/COCO_test-dev2017_detections_AP_H_609_person.json",
+    }
+    for name, url in person_det_urls.items():
+        download_file(url, PERSON_DET_DIR / name, force)
 
     print("  COCO dataset download complete")
+
+
+def download_reference_onnx_zips(force=False):
+    print(f"\n=== Reference ONNX SDK zips from mmpose ({len(REFERENCE_ONNX_ZIPS)} files) ===")
+    REF_ONNX_DIR = SCRIPT_DIR / "reference_onnx"
+    REF_ONNX_DIR.mkdir(parents=True, exist_ok=True)
+    ok = 0
+    for name, url in REFERENCE_ONNX_ZIPS.items():
+        if download_file(url, REF_ONNX_DIR / name, force):
+            ok += 1
+    print(f"  Done: {ok}/{len(REFERENCE_ONNX_ZIPS)} ONNX SDK zips downloaded")
+    if ok > 0:
+        print("  Extract each ZIP into its model subdirectory (e.g. reference_onnx/rtmw-m_256x192/)")
 
 
 def main():
