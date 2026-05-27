@@ -20,7 +20,13 @@ __pycache__/
 *.h5
 
 # Generated outputs
-mmdeploy-convert/output/
+output/
+
+# Playwright artifacts
+.playwright-mcp/
+
+# Logs
+*.log
 
 # Full COCO dataset (5000 images + annotations — ~1GB, not tracked)
 mmdeploy-convert/data/coco/
