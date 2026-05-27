@@ -24,6 +24,7 @@ output/
 
 # Playwright artifacts
 .playwright-mcp/
+temp/
 
 # Logs
 *.log
