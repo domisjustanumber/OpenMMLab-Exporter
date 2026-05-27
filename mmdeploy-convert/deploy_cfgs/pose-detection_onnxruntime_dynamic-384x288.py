@@ -1,0 +1,11 @@
+_base_ = [
+    '/root/workspace/mmdeploy/configs/mmpose/pose-detection_static.py',
+]
+onnx_config = dict(
+    input_shape=[288, 384],
+    output_names=['simcc_x', 'simcc_y'],
+    dynamic_axes={
+        'input': {0: 'batch_size'},
+        'simcc_x': {0: 'batch_size'},
+        'simcc_y': {0: 'batch_size'},
+    })

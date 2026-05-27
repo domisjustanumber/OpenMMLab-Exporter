@@ -12,6 +12,9 @@ $GPU_DEVICE = "cuda:0"
 $HOST_PROJECT = $PROJECT_DIR
 $HOST_CALIB_CACHE = Join-Path $PROJECT_DIR "calib_cache"
 
+. (Join-Path $PSScriptRoot "docker-tz.ps1")
+$DockerTzArgs = Get-DockerRunTimezoneArgs
+
 $verSuffix = if ($Version) { "_$Version" } else { "" }
 
 New-Item -ItemType Directory -Path $HOST_CALIB_CACHE -Force | Out-Null
@@ -47,7 +50,8 @@ foreach ($m in $models) {
     Write-Host "========================================"
 
     $dockerArgs = @(
-        "run", "--gpus", "all", "--rm",
+        "run", "--gpus", "all", "--rm"
+    ) + $DockerTzArgs + @(
         "-v", "${HOST_PROJECT}:/data",
         "-w", "/data",
         $DOCKER_IMAGE,

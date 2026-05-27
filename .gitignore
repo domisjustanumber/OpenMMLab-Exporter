@@ -19,7 +19,8 @@ __pycache__/
 # Calibration cache
 *.h5
 
-# Generated outputs
+# Generated outputs (both root and mmdeploy-convert)
+output/
 mmdeploy-convert/output/
 
 # Full COCO dataset (5000 images + annotations — ~1GB, not tracked)
@@ -27,6 +28,17 @@ mmdeploy-convert/data/coco/
 
 # Calibration cache directory
 mmdeploy-convert/calib_cache/
+
+# Playwright artifacts (screenshots, console logs, page snapshots)
+temp/playwright/
+.playwright-mcp/
+
+# Log files
+*.log
+
+# Editor config — track extensions.json for team recommendations,
+# but ignore personal user settings
+.vscode/settings.json
 
 # OS files
 Thumbs.db

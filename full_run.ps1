@@ -9,8 +9,12 @@ param(
 )
 
 $ProjectRoot = $PSScriptRoot
-$OutputDir = Join-Path $ProjectRoot "mmdeploy-convert\output"
+$ConvertDir = Join-Path $ProjectRoot "mmdeploy-convert"
+$OutputDir = Join-Path $ProjectRoot "output"
+$RefOnnxDir = Join-Path $ConvertDir "reference_onnx"
 $LogPath = Join-Path $ProjectRoot $LogFile
+. (Join-Path $ConvertDir "docker-tz.ps1")
+$DockerTz = Get-DockerTimezone
 
 $timestamp = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
 "========================================" | Out-File $LogPath
@@ -27,7 +31,7 @@ function Write-Log {
 
 if (-not $SkipBuild) {
     Write-Log "Building Docker image: $ImageName"
-    docker build -t $ImageName "$ProjectRoot\mmdeploy-convert" *>&1 | Tee-Object -FilePath "$env:TEMP\docker_build.log"
+    docker build -t $ImageName $ConvertDir *>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath "$env:TEMP\docker_build.log"
     if ($LASTEXITCODE -ne 0) {
         Write-Log "ERROR: Docker build failed (exit $LASTEXITCODE)"
         exit $LASTEXITCODE
@@ -42,14 +46,19 @@ if ($BuildOnly) {
 
 Write-Log "Starting pipeline: convert + full eval + reference ONNX"
 Write-Log "Output: $OutputDir"
+Write-Log "Container timezone: $DockerTz (override with `$env:TZ)"
 Write-Log ""
 
-$runArgs = @("run", "--gpus", "all", "--rm", "-v", "${OutputDir}:/data/output")
-Write-Log "Command: docker $($runArgs -join ' ') $ImageName all --quant $($Quant -join ' ') --full-eval --reference-onnx --continue-on-error"
+$runArgs = @(
+    "run", "--gpus", "all", "--rm",
+    "-e", "TZ=$DockerTz",
+    "-v", "${OutputDir}:/data/output",
+    "-v", "${RefOnnxDir}:/data/reference_onnx"
+)
+Write-Log "Command: docker $($runArgs -join ' ') $ImageName --dev-output-dir /data/output all --quant $($Quant -join ' ') --full-eval --reference-onnx"
+Write-Log "(continue-on-error is default; failures -> output/run_errors.jsonl, output/failures_summary.json)"
 
-& docker @runArgs $ImageName all --quant $Quant --full-eval --reference-onnx --continue-on-error *>&1 | ForEach-Object {
-    $_ | Tee-Object -FilePath $LogPath -Append
-}
+& docker @runArgs $ImageName --dev-output-dir /data/output all --quant $Quant --full-eval --reference-onnx *>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $LogPath -Append
 $exitCode = $LASTEXITCODE
 
 $endStamp = Get-Date -Format "yyyy-MM-dd HH:mm:ss"

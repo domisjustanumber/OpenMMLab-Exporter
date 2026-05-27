@@ -1,0 +1,7 @@
+{
+  "languages": ["python"],
+  "watch": true,
+  "watch_debounce_ms": 2000,
+  "max_folder_files": 5000,
+  "freshness_mode": "relaxed"
+}

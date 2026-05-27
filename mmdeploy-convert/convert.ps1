@@ -18,6 +18,9 @@ $HOST_PROJECT = $PROJECT_DIR
 $HOST_OUTPUT = Join-Path $PROJECT_DIR "output"
 $HOST_CALIB_CACHE = Join-Path $PROJECT_DIR "calib_cache"
 
+. (Join-Path $PSScriptRoot "docker-tz.ps1")
+$DockerTz = Get-DockerTimezone
+
 $verSuffix = if ($Version) { "_$Version" } else { "" }
 
 New-Item -ItemType Directory -Path $HOST_OUTPUT -Force | Out-Null
@@ -55,6 +58,7 @@ foreach ($m in $models) {
         }
 
         docker run --gpus all --rm `
+            -e "TZ=$DockerTz" `
             -v "${HOST_PROJECT}:/data" `
             -w /data `
             $DOCKER_IMAGE `

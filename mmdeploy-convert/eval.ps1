@@ -23,6 +23,10 @@ $GPU_DEVICE = "cuda:0"
 $HOST_PROJECT = $PROJECT_DIR
 $HOST_OUTPUT = Join-Path $PROJECT_DIR "output"
 
+. (Join-Path $PSScriptRoot "docker-tz.ps1")
+$DockerTzArgs = Get-DockerRunTimezoneArgs
+$DockerTz = Get-DockerTimezone
+
 $verSuffix = if ($Version) { "_$Version" } else { "" }
 
 $modelMap = Get-Content "$PROJECT_DIR\models.json" | ConvertFrom-Json
@@ -90,6 +94,7 @@ if ($errors.Count -gt 0) {
 }
 
 Write-Host "=== Model Evaluation ==="
+Write-Host "Container timezone: $DockerTz"
 Write-Host "Models: $($Models -join ', ')"
 Write-Host "Quant:  $($Quant -join ', ')"
 Write-Host "Phase 1: Quick (200 images)"
@@ -117,7 +122,8 @@ foreach ($name in $Models) {
 
         if (-not $SkipPth) {
             $dockerArgs = @(
-                "run", "--gpus", "all", "--rm",
+                "run", "--gpus", "all", "--rm"
+            ) + $DockerTzArgs + @(
                 "-v", "${HOST_PROJECT}:/data",
                 "-w", "/data",
                 $DOCKER_IMAGE,
@@ -140,7 +146,8 @@ foreach ($name in $Models) {
         }
 
         $dockerArgs = @(
-            "run", "--gpus", "all", "--rm",
+            "run", "--gpus", "all", "--rm"
+        ) + $DockerTzArgs + @(
             "-v", "${HOST_PROJECT}:/data",
             "-w", "/data",
             $DOCKER_IMAGE,
@@ -167,7 +174,7 @@ foreach ($name in $Models) {
             $perfE = "$workDir/perf_quick_engine.json"
 
             & docker @(
-                "run", "--rm",
+                @("run", "--rm") + $DockerTzArgs + @(
                 "-v", "${HOST_PROJECT}:/data",
                 "-w", "/data",
                 $DOCKER_IMAGE,
@@ -179,9 +186,9 @@ foreach ($name in $Models) {
                 "--perf-engine", $perfE,
                 "--threshold", $Threshold,
                 "--report-dir", $workDir,
-                "--report-name", "report_quick.md",
+                "--report-name", "report_quick.json",
                 "--model-name", "$name [$q]"
-            )
+            ))
             if ($LASTEXITCODE -ne 0) {
                 $quickFails += "$name [$q] quick compare"
                 $exitCode = 1
@@ -212,7 +219,8 @@ if ($Full) {
 
             if (-not $SkipPth) {
                 $dockerArgs = @(
-                    "run", "--gpus", "all", "--rm",
+                    "run", "--gpus", "all", "--rm"
+                ) + $DockerTzArgs + @(
                     "-v", "${HOST_PROJECT}:/data",
                     "-w", "/data",
                     $DOCKER_IMAGE,
@@ -236,7 +244,8 @@ if ($Full) {
             }
 
             $dockerArgs = @(
-                "run", "--gpus", "all", "--rm",
+                "run", "--gpus", "all", "--rm"
+            ) + $DockerTzArgs + @(
                 "-v", "${HOST_PROJECT}:/data",
                 "-w", "/data",
                 $DOCKER_IMAGE,
@@ -260,7 +269,7 @@ if ($Full) {
 
             if (-not $SkipPth) {
                 & docker @(
-                    "run", "--rm",
+                    @("run", "--rm") + $DockerTzArgs + @(
                     "-v", "${HOST_PROJECT}:/data",
                     "-w", "/data",
                     $DOCKER_IMAGE,
@@ -273,9 +282,9 @@ if ($Full) {
                     "--threshold", $Threshold,
                     "--ap-delta", $ApDelta,
                 "--report-dir", $workDir,
-                "--report-name", "report_full.md",
+                "--report-name", "report_full.json",
                 "--model-name", "$name [$q]"
-                )
+                ))
                 if ($LASTEXITCODE -ne 0) {
                     $fullFails += "$name [$q] full compare"
                     $exitCode = 1
