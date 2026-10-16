@@ -4,18 +4,39 @@ Workers are plain python scripts under exporter/worker/ invoked with the
 repository mounted at /repo and (optionally) the COCO val2017 cache mounted
 read-only at /repo/coco_cache. The rtm-exporter image is a slim mmdeploy image
 (see mmdeploy-convert/Dockerfile.exporter) with no ENTRYPOINT.
+
+Model weights are *baked into the image* at /data/pth, because the upstream
+checkpoints may not stay downloadable. That makes the image the weights root:
+every container process reads them from /data/pth, and the checkout copy under
+mmdeploy-convert/pth/ is only a build input. ensure_image() verifies that the
+two agree before an export runs, so a stale image cannot quietly mix vintages.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import subprocess
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Mapping
 
 from exporter import models
 
 DOCKERFILE = models.MMDEPLOY_DIR / "Dockerfile.exporter"
 CONTAINER_REPO = "/repo"
 CONTAINER_COCO = "/repo/coco_cache"
+CONTAINER_PTH = models.CONTAINER_PTH
+
+# Emits {filename: sha256} for /data/pth as JSON. python3 rather than sha256sum
+# because it is the interpreter the worker entrypoint already depends on, and
+# because JSON output needs no parsing.
+_HASH_PTH_SCRIPT = (
+    "import glob,hashlib,json,os,sys;"
+    "d=sys.argv[1];"
+    "print(json.dumps({os.path.basename(p):hashlib.sha256(open(p,'rb').read()).hexdigest()"
+    " for p in sorted(glob.glob(os.path.join(d,'*.pth')))}))"
+)
 
 
 def image_exists() -> bool:
@@ -47,15 +68,245 @@ def build_image() -> None:
         raise RuntimeError(f"docker build failed for {models.DOCKER_IMAGE}")
 
 
-def ensure_image(build: bool = True) -> None:
-    if image_exists():
-        return
-    if not build:
-        raise RuntimeError(
-            f"docker image {models.DOCKER_IMAGE} not found; build it first "
-            f"(docker build -f {DOCKERFILE} -t {models.DOCKER_IMAGE} {models.REPO_ROOT})"
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+@dataclass(frozen=True)
+class WeightsSource:
+    """The weights a container will read, and how they were verified.
+
+    ``index`` is what is baked into the image — authoritative, because that is
+    what workers actually open. ``host_index`` is the checkout copy, kept so
+    drift can be reported and a missing image entry can be detected.
+    """
+
+    image_id: str | None
+    index: Mapping[str, str]
+    host_index: Mapping[str, str]
+    host_compared: bool
+
+    def sha256(self, filename: str) -> str | None:
+        """sha256 of a baked weight, falling back to the checkout copy."""
+        return self.index.get(filename) or self.host_index.get(filename)
+
+
+@dataclass(frozen=True)
+class WeightsDrift:
+    """Difference between the weights baked into the image and the checkout."""
+
+    only_in_host: frozenset[str]
+    only_in_image: frozenset[str]
+    changed: frozenset[str]
+
+    @property
+    def is_clean(self) -> bool:
+        return not (self.only_in_host or self.only_in_image or self.changed)
+
+    @property
+    def rebuild_is_safe(self) -> bool:
+        """True when rebuilding the image cannot lose any weight.
+
+        Only additions are safe. Anything the image holds that the checkout does
+        not — a name the checkout lacks, or different bytes under a shared name —
+        would be dropped or overwritten, and the image is its only copy.
+        """
+        return not self.only_in_image and not self.changed
+
+
+def weights_drift(host_index: Mapping[str, str], image_index: Mapping[str, str]) -> WeightsDrift:
+    """Classify how the checkout's weights differ from the image's."""
+    host_names = set(host_index)
+    image_names = set(image_index)
+    return WeightsDrift(
+        only_in_host=frozenset(host_names - image_names),
+        only_in_image=frozenset(image_names - host_names),
+        changed=frozenset(
+            name for name in host_names & image_names if host_index[name] != image_index[name]
+        ),
+    )
+
+
+def image_id() -> str | None:
+    """Image ID (``sha256:...``), or None when the image is absent."""
+    result = subprocess.run(
+        ["docker", "image", "inspect", "--format", "{{.Id}}", models.DOCKER_IMAGE],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        return None
+    return result.stdout.strip() or None
+
+
+def image_weights_index() -> dict[str, str]:
+    """sha256 of every .pth baked into the image at CONTAINER_PTH, keyed by name."""
+    result = subprocess.run(
+        [
+            "docker", "run", "--rm",
+            "--entrypoint", "python3",
+            models.DOCKER_IMAGE,
+            "-c", _HASH_PTH_SCRIPT,
+            CONTAINER_PTH,
+        ],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        tail = "\n".join((result.stdout + result.stderr).splitlines()[-20:])
+        raise RuntimeError(f"could not read the weights baked at {CONTAINER_PTH}:\n{tail}")
+    return json.loads(result.stdout.strip() or "{}")
+
+
+def host_weights_index() -> dict[str, str]:
+    """sha256 of every .pth in the checkout's models.PTH_DIR, keyed by name."""
+    return {path.name: _sha256_file(path) for path in sorted(models.PTH_DIR.glob("*.pth"))}
+
+
+def _host_weights_present() -> bool:
+    return models.PTH_DIR.is_dir() and any(models.PTH_DIR.glob("*.pth"))
+
+
+def _drift_error(drift: WeightsDrift) -> str:
+    lines = [
+        f"error: the {models.DOCKER_IMAGE} image and {models.PTH_DIR} disagree about weights.",
+        "",
+    ]
+    if drift.only_in_image:
+        lines.append(
+            f"  baked into the image only ({len(drift.only_in_image)}): "
+            f"a rebuild would drop them"
+        )
+        lines += [f"    {name}" for name in sorted(drift.only_in_image)[:5]]
+    if drift.changed:
+        lines.append(
+            f"  differ between image and checkout ({len(drift.changed)}): "
+            f"a rebuild would replace the baked bytes"
+        )
+        lines += [f"    {name}" for name in sorted(drift.changed)[:5]]
+    if drift.only_in_host:
+        lines.append(
+            f"  in the checkout only ({len(drift.only_in_host)}): safe to add"
+        )
+    lines += [
+        "",
+        "  Rebuilding is not automatic because the image holds weights the checkout",
+        "  does not, and the image is their only copy.",
+        "",
+        "    rebuild anyway       --rebuild-image --force",
+        "    use the baked ones   --use-image-weights",
+        "    restore the checkout python mmdeploy-convert/download_files.py",
+    ]
+    return "\n".join(lines)
+
+
+_verified: WeightsSource | None = None
+
+
+def reset_verification() -> None:
+    """Forget the cached verification (for tests, or after mutating the checkout)."""
+    global _verified
+    _verified = None
+
+
+def ensure_image(
+    build: bool = True,
+    *,
+    rebuild: bool = False,
+    force: bool = False,
+    use_image_weights: bool = False,
+) -> WeightsSource:
+    """Ensure the image exists and its baked weights agree with the checkout.
+
+    Auto-rebuilds when the checkout holds weights the image lacks, since that
+    rebuild cannot lose anything. Refuses to rebuild when the image holds weights
+    the checkout does not (the image would be their only copy) unless ``force``
+    is set — pass ``use_image_weights`` to skip the comparison and use them as-is.
+    """
+    global _verified
+    if _verified is not None and not rebuild and not force:
+        return _verified
+
+    if not image_exists():
+        if not build:
+            raise RuntimeError(
+                f"docker image {models.DOCKER_IMAGE} not found; build it first "
+                f"(docker build -f {DOCKERFILE} -t {models.DOCKER_IMAGE} {models.REPO_ROOT})"
+            )
+        build_image()
+
+    image_index = image_weights_index()
+    current_id = image_id()
+
+    if use_image_weights:
+        _verified = WeightsSource(current_id, image_index, {}, False)
+        return _verified
+
+    if not _host_weights_present():
+        if not image_index:
+            raise RuntimeError(
+                f"no model weights found: {models.PTH_DIR} has none and the "
+                f"{models.DOCKER_IMAGE} image bakes none either.\n"
+                "    download them   python mmdeploy-convert/download_files.py\n"
+                "    then rebuild    --rebuild-image"
+            )
+        print(
+            f"note: no weights in {models.PTH_DIR}; using the {len(image_index)} "
+            f"baked into the {models.DOCKER_IMAGE} image"
+        )
+        _verified = WeightsSource(current_id, image_index, {}, False)
+        return _verified
+
+    host_index = host_weights_index()
+    drift = weights_drift(host_index, image_index)
+
+    if drift.is_clean and not rebuild and not force:
+        _verified = WeightsSource(current_id, image_index, host_index, True)
+        return _verified
+
+    if not drift.is_clean and not drift.rebuild_is_safe and not force:
+        raise RuntimeError(_drift_error(drift))
+
+    if drift.is_clean:
+        print(f"rebuilding {models.DOCKER_IMAGE} (--rebuild-image) ...")
+    elif drift.rebuild_is_safe:
+        print(
+            f"{len(drift.only_in_host)} weight(s) in {models.PTH_DIR} are not baked into "
+            f"{models.DOCKER_IMAGE}; rebuilding ..."
+        )
+    else:
+        print(
+            f"rebuilding {models.DOCKER_IMAGE} with --force; "
+            f"{len(drift.only_in_image) + len(drift.changed)} baked weight(s) will be "
+            f"replaced or dropped"
         )
     build_image()
+
+    image_index = image_weights_index()
+    current_id = image_id()
+    _verified = WeightsSource(current_id, image_index, host_weights_index(), True)
+    return _verified
+
+
+def container_weights_path(
+    filename: str, weights_source: WeightsSource | None = None
+) -> str:
+    """Container path of a baked weight, refusing names the image does not hold.
+
+    This is the only path a worker should be handed: reading weights from the
+    bind-mounted checkout would reintroduce the second source that baking is
+    meant to remove. If the name is not baked in, say so instead of falling back.
+    """
+    if weights_source is not None and filename not in weights_source.index:
+        raise RuntimeError(
+            f"weights {filename!r} are not baked into the {models.DOCKER_IMAGE} image. "
+            f"Restore {models.PTH_DIR / filename} and rebuild (--rebuild-image)."
+        )
+    return f"{CONTAINER_PTH}/{filename}"
 
 
 def host_to_container(path: Path) -> str:

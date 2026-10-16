@@ -17,7 +17,12 @@ from pathlib import Path
 
 from exporter import models
 from exporter.benchmark import compute_drop_last_stats
-from exporter.docker_runner import host_to_container, run_worker, worker_path
+from exporter.docker_runner import (
+    WeightsSource,
+    container_weights_path,
+    run_worker,
+    worker_path,
+)
 
 POSE_FLAG = {"object_detector": [], "pose_estimator": ["--pose"]}
 
@@ -41,6 +46,35 @@ def weights_sha256(path: Path) -> str:
     with open(path, "rb") as handle:
         for chunk in iter(lambda: handle.read(1 << 20), b""):
             digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _weights_sha(identity: models.RtmModelIdentity, weights_source: WeightsSource | None) -> str:
+    """sha256 of the model's main checkpoint, preferred from the baked image."""
+    if weights_source is not None:
+        sha = weights_source.sha256(identity.weights)
+        if sha is not None:
+            return sha
+    return weights_sha256(identity.weights_path)
+
+
+def weights_fingerprint(
+    identity: models.RtmModelIdentity, weights_source: WeightsSource | None = None
+) -> str:
+    """sha256 over every checkpoint a model loads, main weights and backbone inits.
+
+    Prefers the image's index, because that is what the container actually reads,
+    and falls back to hashing the checkout copies. The composite matters because
+    the mmdeploy configs pull backbone checkpoints in via ``init_cfg``, so
+    fingerprinting ``weights`` alone would miss part of what a run loaded.
+    """
+    digest = hashlib.sha256()
+    for name in identity.all_weights:
+        sha = weights_source.sha256(name) if weights_source is not None else None
+        if sha is None:
+            path = models.PTH_DIR / name
+            sha = weights_sha256(path) if path.is_file() else "missing"
+        digest.update(f"{name}:{sha}\n".encode("utf-8"))
     return digest.hexdigest()
 
 
@@ -80,12 +114,14 @@ def get_or_create_source_baseline(
     coco_cache: Path,
     exports_root: Path = models.EXPORTS_ROOT,
     gpus: bool = True,
+    weights_source: WeightsSource | None = None,
 ) -> dict:
     """PyTorch fp32 COCO val2017 AP/AR for a model, cached per (weights, batch)."""
-    sha = weights_sha256(identity.weights_path)
+    weights_sha = _weights_sha(identity, weights_source)
+    fingerprint = weights_fingerprint(identity, weights_source)
     cache_path = baseline_cache_path(identity, batch_size)
     cached = _read_json(cache_path)
-    if cached and cached.get("weights_sha256") == sha:
+    if cached and cached.get("weights_fingerprint") == fingerprint:
         cached["from_cache"] = True
         return cached
 
@@ -94,7 +130,7 @@ def get_or_create_source_baseline(
         "eval_pth.py",
         [
             "--model-cfg", worker_path(identity.baseline_model_cfg_path),
-            "--weights", worker_path(identity.weights_path),
+            "--weights", container_weights_path(identity.weights, weights_source),
             "--batch", str(batch_size),
             "--coco-root", "/repo/coco_cache",
             "--out", worker_path(metrics_path),
@@ -109,7 +145,8 @@ def get_or_create_source_baseline(
 
     payload = {
         "cache_key": f"{identity.model_id}:fp32:{models.DATASET_NAME}:b{batch_size}",
-        "weights_sha256": sha,
+        "weights_sha256": weights_sha,
+        "weights_fingerprint": fingerprint,
         "ap": metrics.get("ap"),
         "ar": metrics.get("ar"),
         "metrics_detail": metrics.get("metrics_detail", {}),

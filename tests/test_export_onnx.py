@@ -3,11 +3,37 @@ from pathlib import Path
 import onnx
 import pytest
 
-from exporter import export_onnx, models
+from exporter import docker_runner, export_onnx, models
 
 
 def _tiny_dynamic_model(path: Path) -> Path:
     return export_onnx.make_dynamic_test_model(path)
+
+
+def test_dynamic_cache_stem_invalidates_on_weights_cfg_and_image(tmp_path, monkeypatch):
+    """The cached dynamic graph must not outlive the weights or configs it came from."""
+    identity = models.RTMDET_BY_SIZE["medium"]
+    cfg_dir, deploy_dir = tmp_path / "model_cfgs", tmp_path / "deploy_cfgs"
+    cfg_dir.mkdir()
+    deploy_dir.mkdir()
+    monkeypatch.setattr(models, "MODEL_CFG_DIR", cfg_dir)
+    monkeypatch.setattr(models, "DEPLOY_CFG_DIR", deploy_dir)
+    identity.model_cfg_path.write_text("# cfg v1", encoding="utf-8")
+    identity.deploy_cfg_path.write_text("# deploy v1", encoding="utf-8")
+
+    def stem(weights_sha: str = "w1", image: str = "sha256:" + "a" * 64) -> str:
+        source = docker_runner.WeightsSource(image, {identity.weights: weights_sha}, {}, True)
+        return export_onnx.dynamic_cache_stem(identity, source)
+
+    base = stem()
+    assert stem(weights_sha="w2") != base
+    assert stem(image="sha256:" + "b" * 64) != base
+    identity.model_cfg_path.write_text("# cfg v2", encoding="utf-8")
+    assert stem() != base
+    identity.deploy_cfg_path.write_text("# deploy v2", encoding="utf-8")
+    assert stem() != base
+    # unchanged inputs keep the key stable, so caching still works
+    assert stem() == stem()
 
 
 def test_specialize_batch_pins_dim0(tmp_path):

@@ -15,7 +15,16 @@ import json
 import sys
 from pathlib import Path
 
-from exporter import benchmark, export_onnx, models, quantize, report, sidecar, validation
+from exporter import (
+    benchmark,
+    docker_runner,
+    export_onnx,
+    models,
+    quantize,
+    report,
+    sidecar,
+    validation,
+)
 
 
 def _parse_list(value: str) -> tuple[str, ...]:
@@ -57,6 +66,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--exports-root", type=Path, default=models.EXPORTS_ROOT)
     parser.add_argument("--skip-validation", action="store_true")
     parser.add_argument("--no-build", action="store_true", help="do not build the docker image")
+    parser.add_argument("--rebuild-image", action="store_true",
+                        help="rebuild the rtm-exporter image (verifies baked weights first)")
+    parser.add_argument("--force", action="store_true",
+                        help="allow a rebuild that drops weights the checkout does not have")
+    parser.add_argument("--use-image-weights", action="store_true",
+                        help="use the weights baked in the image as-is; skip the checkout comparison")
     parser.add_argument("--dry-run", action="store_true", help="print the matrix and exit")
     args = parser.parse_args(argv)
 
@@ -124,6 +139,14 @@ def main(argv: list[str] | None = None) -> int:
 
     coco_cache = models.resolve_coco_cache(args.coco_cache)
     exports_root = Path(args.exports_root)
+    # Resolve and verify the weights once, up front: it decides the dynamic-graph
+    # cache keys, and a stale image should fail before any export work happens.
+    weights_source = docker_runner.ensure_image(
+        build=not args.no_build,
+        rebuild=args.rebuild_image,
+        force=args.force,
+        use_image_weights=args.use_image_weights,
+    )
     payloads: list[dict] = []
     baselines: dict[tuple[str, int], dict] = {}
 
@@ -141,7 +164,8 @@ def main(argv: list[str] | None = None) -> int:
             continue
 
         fp32_artifact = export_onnx.export_fp32_onnx(
-            identity, batch, exports_root, build=not args.no_build
+            identity, batch, exports_root, build=not args.no_build,
+            weights_source=weights_source,
         )
         if precision == "fp16":
             quantize.export_fp16(fp32_artifact, artifact)
@@ -167,7 +191,8 @@ def main(argv: list[str] | None = None) -> int:
             key = (identity.model_id, batch)
             if key not in baselines:
                 baselines[key] = validation.get_or_create_source_baseline(
-                    identity, batch, coco_cache=coco_cache, exports_root=exports_root
+                    identity, batch, coco_cache=coco_cache, exports_root=exports_root,
+                    weights_source=weights_source,
                 )
             baseline = baselines[key]
             converted = validation.validate_onnx_artifact(

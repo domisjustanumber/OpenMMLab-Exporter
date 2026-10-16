@@ -22,7 +22,50 @@ image `rtm-exporter`, built automatically on first use):
 docker build -f mmdeploy-convert/Dockerfile.exporter -t rtm-exporter .
 ```
 
-PyTorch checkpoints live in `mmdeploy-convert/pth/` (gitignored, as before).
+PyTorch checkpoints live in `mmdeploy-convert/pth/` (gitignored) and are baked
+into the image — see [Model weights](#model-weights).
+
+## Model weights
+
+The upstream checkpoints may not stay downloadable, so the image is the durable
+copy: `Dockerfile.exporter` bakes `mmdeploy-convert/pth/` in at `/data/pth`, and
+**every worker reads weights from there**. The checkout copy is a build input,
+never a source for exports — otherwise a single export mixes two vintages, since
+the mmdeploy configs pull backbone checkpoints (CSPNeXt, RTMPose) in via
+`init_cfg` while `--weights` names the main checkpoint.
+
+So each run first compares the two sets by name and sha256, and either proceeds,
+rebuilds, or stops:
+
+| checkout vs image | result |
+|---|---|
+| identical | proceed |
+| checkout has weights the image lacks | **auto-rebuild** — that rebuild cannot lose anything |
+| image has weights the checkout lacks | **stop** — the image is their only copy |
+| same name, different bytes | **stop** — a rebuild would overwrite the baked bytes |
+| `mmdeploy-convert/pth/` empty | proceed on the baked weights (restored-image case) |
+
+```
+error: the rtm-exporter image and .../mmdeploy-convert/pth disagree about weights.
+  baked into the image only (1): a rebuild would drop them
+    rtmdet_m_8xb32-300e_coco_20220719_112220-229f527c.pth
+
+    rebuild anyway       --rebuild-image --force
+    use the baked ones   --use-image-weights
+    restore the checkout python mmdeploy-convert/download_files.py
+```
+
+- `--rebuild-image` rebuilds the image (verifying first), and refuses when the
+  checkout is missing weights the image holds.
+- `--force` allows that rebuild anyway, dropping or replacing the baked weights.
+- `--use-image-weights` skips the comparison and uses the baked weights as-is.
+- `--no-build` fails instead of building when the image is absent.
+
+Weights also decide the dynamic-graph cache key in `exports/.cache/`, together
+with both mmdeploy config hashes and the image ID, so swapping a checkpoint
+re-exports instead of silently reusing a graph traced from the old one. The same
+composite fingerprint keys the cached PyTorch baseline, and reports record the
+checkpoint sha256 they were produced from.
 
 ## COCO val2017
 
@@ -69,6 +112,7 @@ Flags:
 - `--calib-person-only` restricts INT8 calibration to COCO val2017 images that contain at least one person annotation (the `person` category in `instances_val2017.json`). Suits the person-only detectors and the pose models; may hurt AP for the 80-class detectors. Validation always uses the full val2017 set.
 - `--skip-validation` exports artifacts + reports without running COCO val2017 eval (metrics are null).
 - `--no-build` fails instead of building the Docker image when it is missing.
+- `--rebuild-image`, `--force`, and `--use-image-weights` reconcile the image's baked weights with `mmdeploy-convert/pth/` — see [Model weights](#model-weights).
 - `--dry-run` prints the export matrix without doing work.
 
 Each variant is exported, validated, and reported sequentially. If both

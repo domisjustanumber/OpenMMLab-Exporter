@@ -18,8 +18,11 @@ RUN pip3 install --no-cache-dir "mmdet>=3.3.0" "mmpose>=1.3.0" onnx onnxruntime 
     mmpose_ver=$(python3 -c "import mmpose; print(mmpose.__version__)") && \
     git clone --depth 1 --branch "v${mmpose_ver}" https://github.com/open-mmlab/mmpose.git /root/workspace/mmpose
 
-COPY mmdeploy-convert/model_cfgs /data/model_cfgs
-COPY mmdeploy-convert/deploy_cfgs /data/deploy_cfgs
+# The weights are the image's only copy of these checkpoints (upstream may stop
+# serving them), so they are baked in and every worker reads them from /data/pth.
+# model_cfgs/ and deploy_cfgs/ are deliberately NOT copied: workers read them
+# from the /repo mount, and a second copy inside the image only invited doubt
+# about which one was actually in use.
 COPY mmdeploy-convert/pth /data/pth
 
 WORKDIR /data

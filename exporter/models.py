@@ -26,7 +26,11 @@ MODEL_CACHE = REPO_ROOT / "model_cache"
 
 DOCKER_IMAGE = "rtm-exporter"
 CONTAINER_DATA = "/data"
-CONTAINER_COCO_CACHE = f"{CONTAINER_DATA}/coco_cache"
+# Weights are baked into the image (they may not stay downloadable upstream), so
+# /data/pth is the only weights root a container process reads; the checkout copy
+# under mmdeploy-convert/pth/ is a build input for the image, not a source for
+# exports. The COCO dataset is mounted at /repo/coco_cache (docker_runner).
+CONTAINER_PTH = f"{CONTAINER_DATA}/pth"
 
 # COCO val2017 lives in a shared root outside every checkout, so this repo and
 # Ultralytics-Exporter read the same copy (no re-download). Expected layout:
@@ -108,10 +112,19 @@ class RtmModelIdentity:
     deploy_cfg: str  # shape/backend config filename under DEPLOY_CFG_DIR
     keypoint_count: int = 0  # pose only
     baseline_model_cfg: str = ""  # NMS variant for the PyTorch baseline eval; defaults to model_cfg
+    # Extra checkpoints a config pulls in via init_cfg (backbone pretraining),
+    # e.g. rtmdet_m_640-8xb32_coco-person.py -> CSPNeXt In1k. These are loaded in
+    # addition to `weights`, so they belong in the export/baseline fingerprints.
+    backbone_weights: tuple[str, ...] = ()
 
     @property
     def person_only(self) -> bool:
         return self.num_classes == 1
+
+    @property
+    def all_weights(self) -> tuple[str, ...]:
+        """Every checkpoint this model's export or baseline eval loads."""
+        return (self.weights, *self.backbone_weights)
 
     @property
     def weights_path(self) -> Path:
@@ -174,6 +187,7 @@ RTMDET_MODELS = (
         model_cfg="rtmdet_m_640-8xb32_coco-person_no-nms.py",
         baseline_model_cfg="rtmdet_m_640-8xb32_coco-person.py",
         deploy_cfg="detection_onnxruntime_dynamic-640x640.py",
+        backbone_weights=("cspnext-m_8xb256-rsb-a1-600e_in1k-ecb3bbd9.pth",),
     ),
     RtmModelIdentity(
         family=FAMILY_RTMDET, size_key="large", model_id="rtmdet-large",
@@ -206,6 +220,7 @@ RTMW_MODELS = (
         weights="rtmw-dw-l-m_simcc-cocktail14_270e-256x192-20231122.pth",
         model_cfg="rtmw-m_8xb1024-270e_cocktail14-256x192.py",
         deploy_cfg="pose-detection_onnxruntime_dynamic-256x192.py",
+        backbone_weights=("rtmpose-m_simcc-ucoco_dw-ucoco_270e-256x192-c8b76419_20230728.pth",),
     ),
     RtmModelIdentity(
         family=FAMILY_RTMW, size_key="l-256", model_id="rtmw-wholebody-l-256",
@@ -215,6 +230,7 @@ RTMW_MODELS = (
         weights="rtmw-dw-x-l_simcc-cocktail14_270e-256x192-20231122.pth",
         model_cfg="rtmw-x_8xb704-270e_cocktail14-256x192.py",
         deploy_cfg="pose-detection_onnxruntime_dynamic-256x192.py",
+        backbone_weights=("rtmpose-x_simcc-ucoco_pt-aic-coco_270e-256x192-05f5bcb7_20230822.pth",),
     ),
     RtmModelIdentity(
         family=FAMILY_RTMW, size_key="x-256", model_id="rtmw-wholebody-x-256",
@@ -224,6 +240,7 @@ RTMW_MODELS = (
         weights="rtmw-x_simcc-cocktail14_pt-ucoco_270e-256x192-13a2546d_20231208.pth",
         model_cfg="rtmw-x_8xb704-270e_cocktail14-256x192.py",
         deploy_cfg="pose-detection_onnxruntime_dynamic-256x192.py",
+        backbone_weights=("rtmpose-x_simcc-ucoco_pt-aic-coco_270e-256x192-05f5bcb7_20230822.pth",),
     ),
     RtmModelIdentity(
         family=FAMILY_RTMW, size_key="l-384", model_id="rtmw-wholebody-l-384",
@@ -233,6 +250,7 @@ RTMW_MODELS = (
         weights="rtmw-dw-x-l_simcc-cocktail14_270e-384x288-20231122.pth",
         model_cfg="rtmw-x_8xb320-270e_cocktail14-384x288.py",
         deploy_cfg="pose-detection_onnxruntime_dynamic-384x288.py",
+        backbone_weights=("rtmpose-x_simcc-ucoco_pt-aic-coco_270e-384x288-f5b50679_20230822.pth",),
     ),
     RtmModelIdentity(
         family=FAMILY_RTMW, size_key="x-384", model_id="rtmw-wholebody-x-384",
@@ -242,6 +260,7 @@ RTMW_MODELS = (
         weights="rtmw-x_simcc-cocktail14_pt-ucoco_270e-384x288-f840f204_20231122.pth",
         model_cfg="rtmw-x_8xb320-270e_cocktail14-384x288.py",
         deploy_cfg="pose-detection_onnxruntime_dynamic-384x288.py",
+        backbone_weights=("rtmpose-x_simcc-ucoco_pt-aic-coco_270e-384x288-f5b50679_20230822.pth",),
     ),
 )
 

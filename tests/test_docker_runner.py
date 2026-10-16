@@ -43,3 +43,156 @@ def test_run_worker_check_raises(monkeypatch):
     monkeypatch.setattr(docker_runner.subprocess, "run", fake_run)
     with pytest.raises(RuntimeError, match="boom"):
         docker_runner.run_worker("eval_pth.py", [])
+
+
+# ---------------------------------------------------------------------------
+# Weight verification: the image is the weights root, the checkout is a build
+# input, and the two must agree before an export runs.
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture(autouse=True)
+def _reset_verification():
+    docker_runner.reset_verification()
+    yield
+    docker_runner.reset_verification()
+
+
+def _stub_image(monkeypatch, image_index, builds, *, image_present=True, host_index=None):
+    """Point ensure_image at a fake image/host pair and record rebuilds."""
+    monkeypatch.setattr(docker_runner, "image_exists", lambda: image_present)
+    monkeypatch.setattr(docker_runner, "build_image", lambda: builds.append("build"))
+    monkeypatch.setattr(docker_runner, "image_id", lambda: f"sha256:{'a' * 64}")
+    monkeypatch.setattr(docker_runner, "image_weights_index", lambda: dict(image_index))
+    if host_index is not None:
+        monkeypatch.setattr(docker_runner, "host_weights_index", lambda: dict(host_index))
+        monkeypatch.setattr(docker_runner, "_host_weights_present", lambda: bool(host_index))
+    else:
+        monkeypatch.setattr(docker_runner, "_host_weights_present", lambda: False)
+    return builds
+
+
+def test_weights_drift_classifies_each_direction():
+    drift = docker_runner.weights_drift(
+        {"same.pth": "h", "added.pth": "h", "edited.pth": "new"},
+        {"same.pth": "h", "gone.pth": "i", "edited.pth": "old"},
+    )
+    assert drift.only_in_host == {"added.pth"}
+    assert drift.only_in_image == {"gone.pth"}
+    assert drift.changed == {"edited.pth"}
+    assert not drift.is_clean
+    # replacing or dropping baked bytes is not safe; only additions are
+    assert not drift.rebuild_is_safe
+
+
+def test_weights_drift_clean_and_additive():
+    clean = docker_runner.weights_drift({"a.pth": "h"}, {"a.pth": "h"})
+    assert clean.is_clean and clean.rebuild_is_safe
+    additive = docker_runner.weights_drift({"a.pth": "h", "b.pth": "h"}, {"a.pth": "h"})
+    assert not additive.only_in_image and not additive.changed
+    assert additive.rebuild_is_safe
+
+
+def test_ensure_image_in_sync_does_not_rebuild(monkeypatch):
+    builds = _stub_image(monkeypatch, {"a.pth": "h"}, [], host_index={"a.pth": "h"})
+    source = docker_runner.ensure_image()
+    assert builds == []
+    assert source.host_compared is True
+    assert source.sha256("a.pth") == "h"
+
+
+def test_ensure_image_autorebuilds_when_checkout_has_new_weights(monkeypatch):
+    """An added checkpoint cannot lose anything, so it rebuilds without asking."""
+    builds = _stub_image(monkeypatch, {"a.pth": "h"}, [], host_index={"a.pth": "h", "b.pth": "h"})
+    docker_runner.ensure_image()
+    assert builds == ["build"]
+
+
+def test_ensure_image_refuses_rebuild_that_would_drop_baked_weights(monkeypatch):
+    """The image holds a checkpoint the checkout lacks: the image is its only copy."""
+    builds = _stub_image(monkeypatch, {"a.pth": "h", "only-image.pth": "h"}, [], host_index={"a.pth": "h"})
+    with pytest.raises(RuntimeError) as excinfo:
+        docker_runner.ensure_image()
+    message = str(excinfo.value)
+    assert "only-image.pth" in message
+    assert "--rebuild-image --force" in message
+    assert "--use-image-weights" in message
+    assert builds == []
+
+
+def test_ensure_image_refuses_when_bytes_differ(monkeypatch):
+    """Same name, different bytes: a rebuild would overwrite the baked copy."""
+    builds = _stub_image(monkeypatch, {"a.pth": "old"}, [], host_index={"a.pth": "new"})
+    with pytest.raises(RuntimeError, match="differ between image and checkout"):
+        docker_runner.ensure_image()
+    assert builds == []
+
+
+def test_ensure_image_force_rebuilds_anyway(monkeypatch):
+    builds = _stub_image(monkeypatch, {"a.pth": "h", "only-image.pth": "h"}, [], host_index={"a.pth": "h"})
+    docker_runner.ensure_image(force=True)
+    assert builds == ["build"]
+
+
+def test_ensure_image_rebuild_flag_rebuilds_even_when_clean(monkeypatch):
+    builds = _stub_image(monkeypatch, {"a.pth": "h"}, [], host_index={"a.pth": "h"})
+    docker_runner.ensure_image(rebuild=True)
+    assert builds == ["build"]
+
+
+def test_ensure_image_uses_baked_when_checkout_is_empty(monkeypatch):
+    """A restored image on a machine with no checkpoints is the expected path."""
+    builds = _stub_image(monkeypatch, {"a.pth": "h"}, [])
+    source = docker_runner.ensure_image()
+    assert builds == []
+    assert source.host_compared is False
+    assert source.sha256("a.pth") == "h"
+
+
+def test_ensure_image_use_image_weights_skips_comparison(monkeypatch):
+    builds = _stub_image(monkeypatch, {"a.pth": "h", "extra.pth": "h"}, [], host_index={"a.pth": "other"})
+    source = docker_runner.ensure_image(use_image_weights=True)
+    assert builds == []
+    assert source.host_compared is False
+
+
+def test_ensure_image_raises_when_no_weights_exist_anywhere(monkeypatch):
+    """An image built from an empty pth/ bakes nothing; say so instead of exporting."""
+    builds = _stub_image(monkeypatch, {}, [])
+    with pytest.raises(RuntimeError) as excinfo:
+        docker_runner.ensure_image()
+    message = str(excinfo.value)
+    assert "no model weights found" in message
+    assert "download_files.py" in message
+    assert builds == []
+
+
+def test_ensure_image_self_heals_image_built_without_weights(monkeypatch):
+    """Checkout has the weights, image has none: a rebuild can only add."""
+    builds = _stub_image(monkeypatch, {}, [], host_index={"a.pth": "h"})
+    docker_runner.ensure_image()
+    assert builds == ["build"]
+
+
+def test_ensure_image_missing_image_raises_without_build(monkeypatch):
+    _stub_image(monkeypatch, {}, [], image_present=False)
+    with pytest.raises(RuntimeError, match="not found"):
+        docker_runner.ensure_image(build=False)
+
+
+def test_container_weights_path_points_at_the_baked_copy():
+    assert docker_runner.container_weights_path("a.pth") == "/data/pth/a.pth"
+
+
+def test_container_weights_path_rejects_unbaked_weight():
+    source = docker_runner.WeightsSource("sha256:x", {"a.pth": "h"}, {}, True)
+    assert docker_runner.container_weights_path("a.pth", source) == "/data/pth/a.pth"
+    with pytest.raises(RuntimeError, match="not baked into"):
+        docker_runner.container_weights_path("missing.pth", source)
+
+
+def test_container_weights_path_treats_empty_index_as_missing_weights():
+    """An empty index is knowledge (the image bakes nothing), not ignorance."""
+    source = docker_runner.WeightsSource("sha256:x", {}, {}, False)
+    with pytest.raises(RuntimeError, match="not baked into"):
+        docker_runner.container_weights_path("a.pth", source)

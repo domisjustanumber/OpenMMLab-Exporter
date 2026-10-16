@@ -8,6 +8,7 @@ requested fixed batch size — this is what the b<N> artifact naming promises.
 
 from __future__ import annotations
 
+import hashlib
 import shutil
 from pathlib import Path
 
@@ -15,12 +16,53 @@ import onnx
 from onnx import helper
 
 from exporter import models
-from exporter.docker_runner import ensure_image, host_to_container, run_worker, worker_path
+from exporter.docker_runner import (
+    WeightsSource,
+    container_weights_path,
+    ensure_image,
+    host_to_container,
+    run_worker,
+    worker_path,
+)
 
 
-def dynamic_cache_paths(identity: models.RtmModelIdentity, exports_root: Path) -> tuple[Path, Path, Path]:
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def dynamic_cache_stem(
+    identity: models.RtmModelIdentity, weights_source: WeightsSource | None = None
+) -> str:
+    """Cache key for the dynamic fp32 graph.
+
+    The traced graph is a function of the weights, both mmdeploy configs and the
+    image that produced it, so all four go into the name. Without them, swapping
+    a checkpoint would silently reuse a graph traced from the previous one.
+    """
+    weights_sha = (weights_source.sha256(identity.weights) if weights_source else None) or "unknown"
+    image = (weights_source.image_id if weights_source else None) or "noimage"
+    return "_".join(
+        (
+            identity.model_id,
+            weights_sha[:12],
+            _sha256_file(identity.model_cfg_path)[:12],
+            _sha256_file(identity.deploy_cfg_path)[:12],
+            image.removeprefix("sha256:")[:12],
+        )
+    )
+
+
+def dynamic_cache_paths(
+    identity: models.RtmModelIdentity,
+    exports_root: Path,
+    weights_source: WeightsSource | None = None,
+) -> tuple[Path, Path, Path]:
     cache_dir = exports_root / ".cache"
-    stem = f"{identity.model_id}_fp32_dynamic"
+    stem = f"{dynamic_cache_stem(identity, weights_source)}_fp32_dynamic"
     return (
         cache_dir / f"{stem}.onnx",
         cache_dir / f"{stem}.pipeline.json",
@@ -33,9 +75,12 @@ def export_dynamic_fp32(
     exports_root: Path = models.EXPORTS_ROOT,
     *,
     build: bool = True,
+    weights_source: WeightsSource | None = None,
 ) -> Path:
     """Export (or reuse the cached) dynamic-batch fp32 ONNX for a model."""
-    onnx_path, pipeline_path, env_path = dynamic_cache_paths(identity, exports_root)
+    if weights_source is None:
+        weights_source = ensure_image(build)
+    onnx_path, pipeline_path, env_path = dynamic_cache_paths(identity, exports_root, weights_source)
     if onnx_path.is_file():
         print(f"reusing cached dynamic onnx: {onnx_path}")
         return onnx_path
@@ -43,11 +88,10 @@ def export_dynamic_fp32(
     for path in (onnx_path, pipeline_path, env_path):
         path.parent.mkdir(parents=True, exist_ok=True)
 
-    ensure_image(build)
     args = [
         "--model-cfg", host_to_container(identity.model_cfg_path),
         "--deploy-cfg", host_to_container(identity.deploy_cfg_path),
-        "--weights", host_to_container(identity.weights_path),
+        "--weights", container_weights_path(identity.weights, weights_source),
         "--out", worker_path(onnx_path),
         "--pipeline-out", worker_path(pipeline_path),
         "--env-out", worker_path(env_path),
@@ -94,10 +138,15 @@ def export_fp32_onnx(
     exports_root: Path = models.EXPORTS_ROOT,
     *,
     build: bool = True,
+    weights_source: WeightsSource | None = None,
 ) -> Path:
     """Produce the fp32 b<N> artifact for a model (exports dynamic graph if needed)."""
-    dynamic_onnx, dynamic_pipeline, dynamic_env = dynamic_cache_paths(identity, exports_root)
-    dynamic = export_dynamic_fp32(identity, exports_root, build=build)
+    if weights_source is None:
+        weights_source = ensure_image(build)
+    dynamic = export_dynamic_fp32(identity, exports_root, build=build, weights_source=weights_source)
+    dynamic_onnx, dynamic_pipeline, dynamic_env = dynamic_cache_paths(
+        identity, exports_root, weights_source
+    )
     out = models.artifact_path(identity, batch_size, "fp32", exports_root)
     specialize_batch(dynamic, out, batch_size)
     for source_getter, source in (

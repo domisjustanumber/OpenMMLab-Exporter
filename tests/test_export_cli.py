@@ -40,6 +40,13 @@ def test_unknown_size_rejected():
         export_all.parse_args(["--sizes", "gigantic"])
 
 
+def test_parse_weights_management_flags():
+    defaults = export_all.parse_args([])
+    assert not (defaults.rebuild_image or defaults.force or defaults.use_image_weights)
+    args = export_all.parse_args(["--rebuild-image", "--force", "--use-image-weights"])
+    assert args.rebuild_image and args.force and args.use_image_weights
+
+
 def test_build_matrix_batch_outer_precision_inner():
     args = export_all.parse_args([
         "--detectors", "--sizes", "nano", "--batch", "1,2", "--fp32", "--fp16",
@@ -61,7 +68,7 @@ def _fake_modules(monkeypatch, tmp_path):
     calls = {"export_fp32": 0, "fp16": 0, "int8": 0, "baseline": 0, "validate": 0, "benchmark": 0,
              "reports": 0, "sidecar": 0, "overviews": 0}
 
-    def export_fp32(identity, batch, exports_root, *, build=True):
+    def export_fp32(identity, batch, exports_root, *, build=True, weights_source=None):
         calls["export_fp32"] += 1
         path = models.artifact_path(identity, batch, "fp32", exports_root)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -79,7 +86,7 @@ def _fake_modules(monkeypatch, tmp_path):
         Path(dst).write_bytes(b"int8")
         return dst
 
-    def baseline(identity, batch, *, coco_cache, exports_root):
+    def baseline(identity, batch, *, coco_cache, exports_root, weights_source=None):
         calls["baseline"] += 1
         return {"ap": 0.5, "ar": 0.6, "metrics_detail": {"box_ap": 0.5, "box_ar": 0.6},
                 "from_cache": False, "cache_path": None}
@@ -98,6 +105,7 @@ def _fake_modules(monkeypatch, tmp_path):
                 "dropped_image_count": 0, "dropped_percent": 0.0}
 
     monkeypatch.setattr(export_all.export_onnx, "export_fp32_onnx", export_fp32)
+    monkeypatch.setattr(export_all.docker_runner, "ensure_image", lambda *args, **kwargs: None)
     monkeypatch.setattr(export_all.quantize, "export_fp16", fp16)
     monkeypatch.setattr(export_all.quantize, "export_int8", int8)
     monkeypatch.setattr(export_all.validation, "get_or_create_source_baseline", baseline)
