@@ -1,0 +1,25 @@
+# Slim ONNX exporter image for the rtm-exporter pipeline (host-side exporter package).
+# Unlike mmdeploy-convert/Dockerfile this image does NOT bake in COCO val2017 —
+# the COCO cache is mounted at runtime at /repo/coco_cache (read-only) — and it
+# has no ENTRYPOINT: workers under exporter/worker/ are invoked explicitly with
+# the repository mounted at /repo.
+#
+# Build context must be the REPO ROOT:
+#   docker build -f mmdeploy-convert/Dockerfile.exporter -t rtm-exporter .
+FROM openmmlab/mmdeploy:ubuntu20.04-cuda11.8-mmdeploy
+
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends tzdata \
+    && rm -rf /var/lib/apt/lists/*
+ENV TZ=UTC
+
+RUN pip3 install --no-cache-dir "mmdet>=3.3.0" "mmpose>=1.3.0" onnx onnxruntime pyyaml && \
+    mmdet_ver=$(python3 -c "import mmdet; print(mmdet.__version__)") && \
+    git clone --depth 1 --branch "v${mmdet_ver}" https://github.com/open-mmlab/mmdetection.git /root/workspace/mmdet && \
+    mmpose_ver=$(python3 -c "import mmpose; print(mmpose.__version__)") && \
+    git clone --depth 1 --branch "v${mmpose_ver}" https://github.com/open-mmlab/mmpose.git /root/workspace/mmpose
+
+COPY mmdeploy-convert/model_cfgs /data/model_cfgs
+COPY mmdeploy-convert/deploy_cfgs /data/deploy_cfgs
+COPY mmdeploy-convert/pth /data/pth
+
+WORKDIR /data

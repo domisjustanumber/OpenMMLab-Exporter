@@ -1,5 +1,162 @@
-Downloaded from:
+# RTMDet/RTMW ONNX Exporter
 
-coco person is the type specifically tuned for person detection
+Export RTMDet (COCO detection) and RTMW (Halpe-133 wholebody pose) models to
+ONNX at fp32/fp16/int8 precisions and fixed batch sizes, with per-variant
+COCO val2017 validation reports (PyTorch vs converted ONNX) and skellytracker
+family sidecars. Feature-matched to the
+[Ultralytics-Exporter](https://github.com/domisjustanumber/Ultralytics-Exporter)
+pipeline; batch conversion is intentionally out of scope.
 
-https://platform.openmmlab.com/deploee/onnx-detail?search=rtmdet%20person%20static&tag=&page=19
+## Setup
+
+```bash
+uv sync --extra dev
+```
+
+Requires Python >= 3.14 (pinned in `.python-version`; see `pyproject.toml` for
+`numpy` / `onnx` / `onnxruntime` / `pyyaml` / `pillow` / `onnxconverter-common`).
+Conversion and AP/AR validation run inside Docker (`mmdeploy-convert/Dockerfile.exporter`,
+image `rtm-exporter`, built automatically on first use):
+
+```bash
+docker build -f mmdeploy-convert/Dockerfile.exporter -t rtm-exporter .
+```
+
+PyTorch checkpoints live in `mmdeploy-convert/pth/` (gitignored, as before).
+
+## COCO val2017
+
+Validation and INT8 calibration reuse the existing COCO val2017 copy in the
+sibling project — nothing is downloaded:
+
+```
+..\Ultralytics-Exporter\calibration_cache
+├── coco\images\val2017\*.jpg
+└── coco\annotations\{instances,person_keypoints}_val2017.json
+```
+
+Override with `--coco-cache PATH` or `RTM_EXPORTER_COCO_CACHE`.
+
+## Usage
+
+Export the full matrix (all models, batch 2, fp16) with validation:
+
+```bash
+uv run python -m exporter.export_all
+```
+
+Select roles, sizes, batch sizes, and precision variants:
+
+```bash
+uv run python -m exporter.export_all --detectors --pose --sizes=nano,medium,large --batch=1,2 --fp32 --fp16 --int8
+```
+
+Flags:
+
+- `--detectors` exports RTMDet models. `--pose` exports RTMW wholebody models. If neither is set, both are exported.
+- `--sizes` accepts a comma/list value: detectors `nano,tiny,small,medium,large,xlarge`; pose `m,l-256,x-256,l-384,x-384`.
+- `--batch` / `--batches` accepts one or more fixed batch sizes (>= 1).
+- `--fp32`, `--fp16`, `--int8` can be combined. If none is set, `fp16` is exported.
+- `--skip-validation` exports artifacts + reports without running COCO val2017 eval (metrics are null).
+- `--no-build` fails instead of building the Docker image when it is missing.
+- `--dry-run` prints the export matrix without doing work.
+
+Each variant is exported, validated, and reported sequentially. If both
+`*.report.json` and `*.report.html` already exist beside an ONNX artifact (and
+the JSON parses), that variant is skipped, so interrupted runs resume. The
+family sidecar is rewritten after every variant (and every skip), so it always
+converges on the complete on-disk catalog.
+
+Precision mechanics: fp32 ONNX is exported via mmdeploy (dynamic batch graph
+cached per model under `exports/.cache/`, then pinned to the fixed batch).
+fp16 keeps fp32 model I/O and converts the graph internally (like Ultralytics
+`quantize=16`, with a topological re-sort of cast nodes). int8 is ONNX Runtime
+QDQ quantization calibrated on up to 500 COCO val2017 images (MinMax,
+per-channel weights); the graph is upgraded to ONNX opset 13 first when needed,
+and keeps float32 model I/O (per-precision input dtypes in the sidecar are read
+from the actual graphs).
+
+Output:
+
+```
+exports/
+├── report-overview-<UTCstamp>.json
+├── report-overview-<UTCstamp>.html
+├── detectors/
+│   ├── object_detectors/rtmdet/
+│   │   ├── rtmdet.yaml                          # family sidecar
+│   │   ├── rtmdet-nano_b2_fp16.onnx
+│   │   ├── rtmdet-nano_b2_fp16.report.json
+│   │   ├── rtmdet-nano_b2_fp16.report.html
+│   │   └── ...
+│   └── keypoint_detectors/rtmw/wholebody/
+│       ├── rtmw-wholebody.yaml                  # family sidecar
+│       ├── rtmw-wholebody-m_b2_fp16.onnx
+│       └── ...
+```
+
+All artifacts include the batch size and end with the precision suffix, e.g.
+`rtmdet-medium_b2_fp16.onnx` or `rtmw-wholebody-m_b1_fp32.onnx`. Raw-head
+exports carry no in-graph NMS; the sidecar `decode` block describes the
+consumer-side contract.
+
+### Validation reports
+
+Every exported ONNX gets adjacent `*.report.json` / `*.report.html` comparing
+the PyTorch fp32 baseline with the converted ONNX on COCO val2017:
+
+- **Performance table:** AP and AR for PyTorch vs converted ONNX, FPS measured
+  with CPU ONNX Runtime in fixed-batch drop-last mode, ONNX file size, sha256.
+  Person-only models (rtmdet nano/medium) are headline-reported on the COCO
+  person category — standard COCOeval AP averages over all 80 categories, which
+  would divide a person model's AP by ~80; the full-dataset AP/AR are kept in
+  `metrics_detail` for transparency.
+- **Validation detail:** batching policy, static batch size, full/evaluated/
+  dropped image counts (the remainder dropped by drop-last is reported).
+- **Export environment:** GPU name, CUDA and driver versions, ONNX Runtime
+  providers, run date, project version, and package versions (host packages
+  merged with the in-container mmdeploy/mmdet/mmpose versions).
+
+PyTorch baselines are cached per (weights, batch) with a sha256 fingerprint
+under `model_cache/` and shared across precisions. Pose models are evaluated
+on the 17 COCO body keypoints (indices 0-16 of the Halpe-133 output).
+ONNX artifacts are raw-head exports, so validation applies the consumer-side
+decoding the sidecar declares (score >= 0.05, class-wise NMS IoU 0.6, top 100 —
+mirroring the PyTorch test config) before COCOeval, exactly as Ultralytics
+validates its un-NMS'd ONNX exports through its predictor postprocess.
+
+After a run, `exports/report-overview-<UTCstamp>.{json,html}` aggregates all
+variants into sortable detector/pose tables with two rows per variant
+(PyTorch + ONNX).
+
+### Skellytracker sidecars
+
+Each role exports one YAML sidecar per family following the revised skellytracker
+sidecar spec: `rtmdet.yaml` and `rtmw-wholebody.yaml`. A family sidecar declares
+the shared runtime contract — input normalization (mean/std, `bgr_to_rgb`,
+letterbox resize, pad 114), per-precision `dtype` maps, output semantics,
+detection `decode`, and pose `tracked_points` (133 Halpe names) /
+`connections` — plus a `sizes` map listing every exported size x native batch x
+precision artifact (`sizes.<size>.onnx.batch_artifacts`, with per-group
+`output_shapes` when a size ships more than one batch).
+
+Batch size conversion is not part of the sidecar contract: `batching` is just
+`{batch_axis: 0}` and nothing in the YAML describes how to rewrite a graph to a
+different batch size.
+
+## Tests
+
+```bash
+uv run --extra dev pytest
+```
+
+Host-side unit tests cover the registry/naming, batch specialization, fp16/int8
+quantization (synthetic ONNX), CPU benchmark + drop-last statistics, report and
+overview payloads/HTML, sidecar schemas (synthetic families), and the CLI matrix
+(including resume/skip). Docker-based export/eval is exercised by running the
+CLI against the built image.
+
+## Source checkpoints
+
+Detection weights originate from the OpenMMLab model zoo (person-tuned nano /
+medium variants from <https://platform.openmmlab.com/deploee/onnx-detail?search=rtmdet%20person%20static>).

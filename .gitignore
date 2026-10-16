@@ -5,9 +5,6 @@ __pycache__/
 # Model checkpoints
 *.pth
 
-# TensorRT engines
-*.engine
-
 # ONNX models
 *.onnx
 
@@ -16,18 +13,14 @@ __pycache__/
 *.tar.gz
 *.tgz
 
-# Calibration cache
-*.h5
+# Host-side exporter (uv)
+.venv/
 
-# Generated outputs (both root and mmdeploy-convert)
-output/
-mmdeploy-convert/output/
+# ONNX export families + validation reports
+exports/
 
-# Full COCO dataset (5000 images + annotations — ~1GB, not tracked)
-mmdeploy-convert/data/coco/
-
-# Calibration cache directory
-mmdeploy-convert/calib_cache/
+# PyTorch fp32 baseline caches
+model_cache/
 
 # Playwright artifacts (screenshots, console logs, page snapshots)
 temp/playwright/

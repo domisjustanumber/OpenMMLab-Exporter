@@ -1,0 +1,13 @@
+# Keep the rtm-exporter build context small — the image only COPYs
+# mmdeploy-convert/{model_cfgs,deploy_cfgs,pth}; the exporter code itself is
+# mounted at runtime.
+.git/
+.venv/
+exports/
+model_cache/
+mmdeploy-convert/__pycache__/
+**/__pycache__/
+.pytest_cache/
+temp/
+.playwright-mcp/
+*.log

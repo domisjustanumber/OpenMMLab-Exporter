@@ -164,7 +164,7 @@ def download_reference_onnx_zips(force=False):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Download all external files for the RTMDet/RTMW TensorRT conversion project")
+    parser = argparse.ArgumentParser(description="Download all external model/asset files for the RTMDet/RTMW pipeline")
     parser.add_argument("--force", action="store_true", help="Re-download even if files exist")
     parser.add_argument("--skip-checkpoints", action="store_true", help="Skip checkpoint downloads")
     parser.add_argument("--skip-coco", action="store_true", help="Skip COCO dataset downloads")
