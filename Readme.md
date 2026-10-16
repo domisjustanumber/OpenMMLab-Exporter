@@ -34,6 +34,14 @@ never a source for exports — otherwise a single export mixes two vintages, sin
 the mmdeploy configs pull backbone checkpoints (CSPNeXt, RTMPose) in via
 `init_cfg` while `--weights` names the main checkpoint.
 
+Fetch them once with the repo's own downloader, which verifies each file against
+the sha256 prefix OpenMMLab embeds in its filename:
+
+```bash
+python mmdeploy-convert/download_files.py            # fetch anything missing
+python mmdeploy-convert/download_files.py --verify   # report only; downloads nothing
+```
+
 So each run first compares the two sets by name and sha256, and either proceeds,
 rebuilds, or stops:
 
@@ -52,7 +60,7 @@ error: the rtm-exporter image and .../mmdeploy-convert/pth disagree about weight
 
     rebuild anyway       --rebuild-image --force
     use the baked ones   --use-image-weights
-    restore the checkout python mmdeploy-convert/download_files.py
+    refetch checkpoints  python mmdeploy-convert/download_files.py
 ```
 
 - `--rebuild-image` rebuilds the image (verifying first), and refuses when the

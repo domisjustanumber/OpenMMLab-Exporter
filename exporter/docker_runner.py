@@ -199,7 +199,7 @@ def _drift_error(drift: WeightsDrift) -> str:
         "",
         "    rebuild anyway       --rebuild-image --force",
         "    use the baked ones   --use-image-weights",
-        "    restore the checkout python mmdeploy-convert/download_files.py",
+        "    refetch checkpoints  python mmdeploy-convert/download_files.py",
     ]
     return "\n".join(lines)
 
