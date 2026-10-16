@@ -22,6 +22,11 @@ image `rtm-exporter`, built automatically on first use):
 docker build -f mmdeploy-convert/Dockerfile.exporter -t rtm-exporter .
 ```
 
+The build is fully pinned — base image by digest, every pip requirement to an
+exact version, and each clone asserted against the commit its release tag
+resolved to — so a rebuild is reproducible rather than a fresh resolution of
+whatever upstream happens to serve that day.
+
 PyTorch checkpoints live in `mmdeploy-convert/pth/` (gitignored) and are baked
 into the image — see [Model weights](#model-weights).
 
@@ -74,6 +79,30 @@ with both mmdeploy config hashes and the image ID, so swapping a checkpoint
 re-exports instead of silently reusing a graph traced from the old one. The same
 composite fingerprint keys the cached PyTorch baseline, and reports record the
 checkpoint sha256 they were produced from.
+
+## Publishing the image
+
+The image is the durable copy of the weights *and* of the pinned mmdet/mmpose
+stack, so it belongs in a registry rather than only on the build machine:
+
+```bash
+docker build -f mmdeploy-convert/Dockerfile.exporter -t rtm-exporter .
+docker tag rtm-exporter domscott/rtm-exporter:latest
+docker push domscott/rtm-exporter:latest
+```
+
+A fresh machine can then `docker pull domscott/rtm-exporter` instead of re-running
+the build. Record the pushed digest when you publish, so a later build can be
+checked against the archive:
+
+```bash
+docker buildx imagetools inspect domscott/rtm-exporter:latest --format '{{.Manifest.Digest}}'
+```
+
+`tzdata` is the one deliberately unpinned input: pinning it to an exact Ubuntu
+point release breaks the build as soon as the archive drops that version, and it
+contributes nothing but the timezone database. Everything that affects the
+exported graph is pinned.
 
 ## COCO val2017
 

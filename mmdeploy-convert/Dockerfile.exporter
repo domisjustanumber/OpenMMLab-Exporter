@@ -1,22 +1,41 @@
 # Slim ONNX exporter image for the rtm-exporter pipeline (host-side exporter package).
 # Unlike mmdeploy-convert/Dockerfile this image does NOT bake in COCO val2017 —
-# the COCO cache is mounted at runtime at /repo/coco_cache (read-only) — and it
-# has no ENTRYPOINT: workers under exporter/worker/ are invoked explicitly with
-# the repository mounted at /repo.
+# the dataset is mounted at runtime at /repo/coco_cache (read-only) — and it has
+# no ENTRYPOINT: workers under exporter/worker/ are invoked explicitly with the
+# repository mounted at /repo.
+#
+# Everything that could drift between two builds is pinned: the base image by
+# digest, every pip requirement by exact version, and each clone to the commit
+# its release tag resolved to. The weights may not stay downloadable, so the
+# whole point of this image is to be reproducible from inputs that outlive the
+# upstream servers — an unpinned `FROM :tag` with `mmdet>=3.3.0` and a branch
+# resolved at build time would let a rebuild silently produce a different
+# exporter from the one any report was produced by.
 #
 # Build context must be the REPO ROOT:
 #   docker build -f mmdeploy-convert/Dockerfile.exporter -t rtm-exporter .
-FROM openmmlab/mmdeploy:ubuntu20.04-cuda11.8-mmdeploy
+FROM openmmlab/mmdeploy:ubuntu20.04-cuda11.8-mmdeploy@sha256:76033cd5b774153ae3f251f7a97f50f5b5bbbe6db130874fa836421ec4b5641a
 
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends tzdata \
     && rm -rf /var/lib/apt/lists/*
 ENV TZ=UTC
 
-RUN pip3 install --no-cache-dir "mmdet>=3.3.0" "mmpose>=1.3.0" onnx onnxruntime pyyaml && \
-    mmdet_ver=$(python3 -c "import mmdet; print(mmdet.__version__)") && \
-    git clone --depth 1 --branch "v${mmdet_ver}" https://github.com/open-mmlab/mmdetection.git /root/workspace/mmdet && \
-    mmpose_ver=$(python3 -c "import mmpose; print(mmpose.__version__)") && \
-    git clone --depth 1 --branch "v${mmpose_ver}" https://github.com/open-mmlab/mmpose.git /root/workspace/mmpose
+# Versions resolved on 2026-10-16 (torch 2.0.0+cu118 and the rest of the stack
+# come pinned inside the base image). Each clone derives its branch from the
+# pinned version and then asserts the commit that tag resolved to, so a moved
+# upstream tag fails the build instead of quietly changing the exporter.
+RUN pip3 install --no-cache-dir \
+        mmdet==3.3.0 \
+        mmpose==1.3.2 \
+        onnx==1.13.1 \
+        onnxruntime==1.19.2 \
+        pyyaml==6.0.1 \
+    && mmdet_ver=$(python3 -c "import mmdet; print(mmdet.__version__)") \
+    && git clone --depth 1 --branch "v${mmdet_ver}" https://github.com/open-mmlab/mmdetection.git /root/workspace/mmdet \
+    && test "$(git -C /root/workspace/mmdet rev-parse HEAD)" = "44ebd17b145c2372c4b700bfb9cb20dbd28ab64a" \
+    && mmpose_ver=$(python3 -c "import mmpose; print(mmpose.__version__)") \
+    && git clone --depth 1 --branch "v${mmpose_ver}" https://github.com/open-mmlab/mmpose.git /root/workspace/mmpose \
+    && test "$(git -C /root/workspace/mmpose rev-parse HEAD)" = "5408bc76f5b848cf925a0d1857899011d8c5b497"
 
 # The weights are the image's only copy of these checkpoints (upstream may stop
 # serving them), so they are baked in and every worker reads them from /data/pth.
