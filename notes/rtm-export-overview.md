@@ -28,16 +28,26 @@ This repo is **ONNX-only** — a single host-side Python package `exporter/` (ON
   - `export_fp32.py` — merges mmdeploy's `backends/onnxruntime.py` with the repo shape config via mmengine (`_merge_deploy_cfg`, line 56), runs `mmdeploy/tools/deploy.py` (`_run_deploy`, line 73), copies out `*.onnx` + mmdeploy's `pipeline.json`, writes `env.json` via `collect_env.py`.
   - `eval_pth.py` / `eval_onnx.py` / `_eval_common.py` (validation, see §3).
 
-**Output layout** (`exports/`, root constant `models.EXPORTS_ROOT`):
+**Output layout** — split by lifetime, so "clean the scratch" (`rm -rf build/`) and
+"publish" (`exports/`) are different commands and a timestamped overview never
+shares a directory with regenerable graphs. Roots `models.BUILD_ROOT` (`--build-root`)
+and `models.EXPORTS_ROOT` (`--exports-root`):
 ```
-exports/
-├── .cache/<model_id>_fp32_dynamic.{onnx,pipeline.json,env.json}   # per-model dynamic graph cache
-├── <model_id>_<precision>_b<N>_metrics.json                        # in-container eval intermediates
+build/                                                              # disposable
+├── dynamic/<model_id>_<weights-sha>_<cfg-sha>_<deploy-sha>_<image-id>_fp32_dynamic.{onnx,pipeline.json,env.json}
+└── metrics/<model_id>_{pth,<precision>}_b<N>_metrics.json
+
+exports/                                                            # publishable
 ├── report-overview-<UTCstamp>.{json,html}                          # run-level aggregate
 └── detectors/
     ├── object_detectors/rtmdet/        → rtmdet.yaml sidecar + rtmdet-<size>_b<N>_<prec>.onnx(+pipeline/env/report)
     └── keypoint_detectors/rtmw/wholebody/ → rtmw-wholebody.yaml + rtmw-wholebody-<size>_b<N>_<prec>.onnx(...)
 ```
+The per-artifact `pipeline.json`/`env.json` stay in `exports/` because they describe
+the artifact; only the *dynamic-graph* copies are intermediates. Cached PyTorch
+baselines live in `models.EVAL_CACHE` (`eval_cache/`, not `model_cache/` — the
+sibling Ultralytics project's `model_cache/` holds actual `.pt` weights).
+
 Naming: `artifact_filename()` = `f"{model_id}_b{batch_size}_{precision}.onnx"` (`models.py:285-288`); sibling files via `report_json_path/report_html_path/pipeline_json_path/env_json_path` (`models.py:310-323`). Family branches from `_FAMILY_BRANCHES` (`models.py:49-52`).
 
 > The former **legacy TensorRT pipeline** (the `mmdeploy-convert/` scripts `run.py` / `run_deploy.py` / `run_eval.py` / `build_engine.py` / `generate_calib.py`, the TensorRT deploy cfgs, the root `*.ps1` drivers, and the generated `output/` engines) has been **removed** from the repo. Only the ONNX pipeline described above remains.
@@ -69,7 +79,7 @@ Precision selection is CLI-flag driven (`_selected_precisions`, `export_all.py:3
 
 **Orchestration:** `exporter/validation.py`, both evals run in-container against the mounted COCO val2017 (`/repo/coco_cache`), full 5,000 images, `drop_last=True` fixed-batch.
 
-- **PyTorch baseline** — `get_or_create_source_baseline` (`validation.py:76`): worker `eval_pth.py` runs mmdet/mmpose `tools/test.py` with a derived config (`_eval_common.write_derived_cfg` repoints `test_dataloader` at the cache, sets `batch_size`/`drop_last`; pose switches to COCO 17-kpt `CocoDataset`). Uses the **NMS** model config (`baseline_model_cfg_path`). Result cached per (weights, batch) in `model_cache/<weights-stem>.fp32_coco_val2017_b<N>.report.json`, keyed by `weights_fingerprint` (`validation.py`) — a sha256 over **every** checkpoint the model loads, i.e. the main weights plus the `init_cfg` backbone checkpoint named in the model config (`identity.all_weights`) — since fingerprinting `weights` alone missed part of what a run actually loaded. Shared across precisions.
+- **PyTorch baseline** — `get_or_create_source_baseline` (`validation.py:76`): worker `eval_pth.py` runs mmdet/mmpose `tools/test.py` with a derived config (`_eval_common.write_derived_cfg` repoints `test_dataloader` at the cache, sets `batch_size`/`drop_last`; pose switches to COCO 17-kpt `CocoDataset`). Uses the **NMS** model config (`baseline_model_cfg_path`). Result cached per (weights, batch) in `eval_cache/<weights-stem>.fp32_coco_val2017_b<N>.report.json`, keyed by `weights_fingerprint` (`validation.py`) — a sha256 over **every** checkpoint the model loads, i.e. the main weights plus the `init_cfg` backbone checkpoint named in the model config (`identity.all_weights`) — since fingerprinting `weights` alone missed part of what a run actually loaded. Shared across precisions.
 - **ONNX eval** — `validate_onnx_artifact` (`validation.py:125`): worker `eval_onnx.py` builds an mmdeploy task processor with the ONNX backend model (`build_backend_model`), runs the test dataloader, then `_eval_common.evaluate_pkl` scores predictions with **pycocotools COCOeval** (`_eval_common.py:147`). Raw-head exports get consumer-side decoding first: `_consumer_nms` (score ≥ 0.05, class-wise NMS IoU 0.6, top 100; `_eval_common.py:123`). Person-only models headline-report person-category AP/AR (full-dataset kept in `metrics_detail`); pose maps Halpe-133 → COCO-17 keypoints (`WHOLEBODY133_TO_COCO17 = list(range(17))`, `_eval_common.py:23`).
 - **Throughput** — `exporter/benchmark.py:65` `benchmark_onnx`: host-side CPU ONNX Runtime, 200-image deterministic subset (or seeded synthetic), 10 warmup batches, drop-last stats via `compute_drop_last_stats` (`benchmark.py:21`).
 
@@ -86,7 +96,7 @@ The former legacy TensorRT eval tooling (`run_eval.py`, `diff_metrics.py`, `summ
 **Batch conversion is explicitly out of scope** in the current pipeline (`export_all.py:8`, `Readme.md:8`, `report.py:9` "no `batch_size_converts_successfully` anywhere", sidecar `batching` is just `{"batch_axis": 0}`).
 
 Mechanism instead: **export dynamic once, pin per batch** —
-1. In-container mmdeploy export produces a **dynamic-batch** graph (deploy cfgs carry `dynamic_axes {0:'batch_size'}`), cached at `exports/.cache/<model_id>_<weights-sha>_<cfg-sha>_<deploy-sha>_<image-id>_fp32_dynamic.onnx` (`export_onnx.py`, `dynamic_cache_stem`). The key covers the weights, both mmdeploy configs and the image ID, so swapping a checkpoint re-exports rather than silently reusing a graph traced from the previous one.
+1. In-container mmdeploy export produces a **dynamic-batch** graph (deploy cfgs carry `dynamic_axes {0:'batch_size'}`), cached at `build/dynamic/<model_id>_<weights-sha>_<cfg-sha>_<deploy-sha>_<image-id>_fp32_dynamic.onnx` (`export_onnx.py`, `dynamic_cache_stem`). The key covers the weights, both mmdeploy configs and the image ID, so swapping a checkpoint re-exports rather than silently reusing a graph traced from the previous one.
 2. Host-side `specialize_batch` (`export_onnx.py:75`) sets `dim0` of every graph input/output to the fixed N (`_set_dim0`, `export_onnx.py:63`). So each batch size is a cheap dim-pin from the cached dynamic graph — **not** a re-export and not a graph rewrite of a sibling artifact.
 3. Batch is encoded in folder/file naming `<model_id>_b<N>_<precision>.onnx`, in report fields `static_batch_size`/`batching_policy: "drop_last"`, and in the sidecar `sizes.<size>.onnx.batch_artifacts["<N>"]`. CLI `--batch` accepts ints ≥ 1, default `DEFAULT_BATCH_SIZE = 2`.
 

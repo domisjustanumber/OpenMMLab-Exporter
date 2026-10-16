@@ -57,6 +57,7 @@ def test_specialize_batch_requires_positive_batch(tmp_path):
 def test_export_fp32_onnx_uses_worker_and_caches(tmp_path, monkeypatch):
     identity = models.RTMDET_BY_SIZE["medium"]
     exports_root = tmp_path / "exports"
+    build_root = tmp_path / "build"
     calls = {"count": 0}
 
     def fake_run_worker(script, args, **kwargs):
@@ -72,14 +73,17 @@ def test_export_fp32_onnx_uses_worker_and_caches(tmp_path, monkeypatch):
     monkeypatch.setattr(export_onnx, "run_worker", fake_run_worker)
     monkeypatch.setattr(export_onnx, "ensure_image", lambda build=True: None)
 
-    artifact = export_onnx.export_fp32_onnx(identity, 2, exports_root)
+    artifact = export_onnx.export_fp32_onnx(identity, 2, exports_root, build_root=build_root)
     assert artifact == models.artifact_path(identity, 2, "fp32", exports_root)
     assert calls["count"] == 1
     model = onnx.load(str(artifact))
     assert model.graph.input[0].type.tensor_type.shape.dim[0].dim_value == 2
     assert models.pipeline_json_path(artifact).is_file()
     assert models.env_json_path(artifact).is_file()
+    # the dynamic graph is an intermediate, so it belongs under build/, not exports/
+    assert list((build_root / "dynamic").glob("*.onnx"))
+    assert not list(exports_root.rglob("*_fp32_dynamic.onnx"))
 
     # second export (different batch) reuses the dynamic cache
-    export_onnx.export_fp32_onnx(identity, 4, exports_root)
+    export_onnx.export_fp32_onnx(identity, 4, exports_root, build_root=build_root)
     assert calls["count"] == 1

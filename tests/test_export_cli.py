@@ -68,7 +68,7 @@ def _fake_modules(monkeypatch, tmp_path):
     calls = {"export_fp32": 0, "fp16": 0, "int8": 0, "baseline": 0, "validate": 0, "benchmark": 0,
              "reports": 0, "sidecar": 0, "overviews": 0}
 
-    def export_fp32(identity, batch, exports_root, *, build=True, weights_source=None):
+    def export_fp32(identity, batch, exports_root, *, build_root=None, build=True, weights_source=None):
         calls["export_fp32"] += 1
         path = models.artifact_path(identity, batch, "fp32", exports_root)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -86,12 +86,12 @@ def _fake_modules(monkeypatch, tmp_path):
         Path(dst).write_bytes(b"int8")
         return dst
 
-    def baseline(identity, batch, *, coco_cache, exports_root, weights_source=None):
+    def baseline(identity, batch, *, coco_cache, build_root=None, weights_source=None):
         calls["baseline"] += 1
         return {"ap": 0.5, "ar": 0.6, "metrics_detail": {"box_ap": 0.5, "box_ar": 0.6},
                 "from_cache": False, "cache_path": None}
 
-    def validate(identity, batch, precision, artifact_path, *, coco_cache, exports_root):
+    def validate(identity, batch, precision, artifact_path, *, coco_cache, build_root=None):
         calls["validate"] += 1
         return {"ap": 0.49, "ar": 0.59, "metrics_detail": {"box_ap": 0.49, "box_ar": 0.59},
                 "evaluated_image_count": 10, "dropped_image_count": 0, "dropped_percent": 0.0,

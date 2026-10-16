@@ -21,8 +21,15 @@ PTH_DIR = MMDEPLOY_DIR / "pth"
 MODEL_CFG_DIR = MMDEPLOY_DIR / "model_cfgs"
 DEPLOY_CFG_DIR = MMDEPLOY_DIR / "deploy_cfgs"
 
+# Publishable output: artifacts, reports, sidecars, run overviews.
 EXPORTS_ROOT = REPO_ROOT / "exports"
-MODEL_CACHE = REPO_ROOT / "model_cache"
+# Disposable intermediates: dynamic-graph cache and per-run eval metrics. Split
+# from EXPORTS_ROOT so "clean the scratch" and "publish" are different commands,
+# and so a timestamped overview never shares a directory with regenerable graphs.
+BUILD_ROOT = REPO_ROOT / "build"
+# Cached PyTorch baseline AP/AR, keyed by weights fingerprint. Named for what it
+# holds: the sibling UltraLytics project's model_cache/ holds actual .pt weights.
+EVAL_CACHE = REPO_ROOT / "eval_cache"
 
 DOCKER_IMAGE = "rtm-exporter"
 CONTAINER_DATA = "/data"

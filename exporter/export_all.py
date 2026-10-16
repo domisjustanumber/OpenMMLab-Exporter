@@ -63,7 +63,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         help="restrict int8 calibration to COCO images containing a person")
     parser.add_argument("--coco-cache", type=str, default=None,
                         help="COCO val2017 cache (default: ../_coco_data/coco_val2017)")
-    parser.add_argument("--exports-root", type=Path, default=models.EXPORTS_ROOT)
+    parser.add_argument("--exports-root", type=Path, default=models.EXPORTS_ROOT,
+                        help="publishable output: artifacts, reports, sidecars, overviews")
+    parser.add_argument("--build-root", type=Path, default=models.BUILD_ROOT,
+                        help="disposable intermediates: dynamic-graph cache and eval metrics")
     parser.add_argument("--skip-validation", action="store_true")
     parser.add_argument("--no-build", action="store_true", help="do not build the docker image")
     parser.add_argument("--rebuild-image", action="store_true",
@@ -139,6 +142,7 @@ def main(argv: list[str] | None = None) -> int:
 
     coco_cache = models.resolve_coco_cache(args.coco_cache)
     exports_root = Path(args.exports_root)
+    build_root = Path(args.build_root)
     # Resolve and verify the weights once, up front: it decides the dynamic-graph
     # cache keys, and a stale image should fail before any export work happens.
     weights_source = docker_runner.ensure_image(
@@ -164,7 +168,7 @@ def main(argv: list[str] | None = None) -> int:
             continue
 
         fp32_artifact = export_onnx.export_fp32_onnx(
-            identity, batch, exports_root, build=not args.no_build,
+            identity, batch, exports_root, build_root=build_root, build=not args.no_build,
             weights_source=weights_source,
         )
         if precision == "fp16":
@@ -191,13 +195,13 @@ def main(argv: list[str] | None = None) -> int:
             key = (identity.model_id, batch)
             if key not in baselines:
                 baselines[key] = validation.get_or_create_source_baseline(
-                    identity, batch, coco_cache=coco_cache, exports_root=exports_root,
+                    identity, batch, coco_cache=coco_cache, build_root=build_root,
                     weights_source=weights_source,
                 )
             baseline = baselines[key]
             converted = validation.validate_onnx_artifact(
                 identity, batch, precision, artifact, coco_cache=coco_cache,
-                exports_root=exports_root,
+                build_root=build_root,
             )
             bench = benchmark.benchmark_onnx(
                 artifact,

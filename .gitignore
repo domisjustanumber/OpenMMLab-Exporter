@@ -16,11 +16,14 @@ __pycache__/
 # Host-side exporter (uv)
 .venv/
 
-# ONNX export families + validation reports
+# ONNX export families + validation reports (publishable)
 exports/
 
-# PyTorch fp32 baseline caches
-model_cache/
+# Disposable intermediates: dynamic-graph cache + per-run eval metrics
+build/
+
+# Cached PyTorch fp32 baselines (AP/AR JSON, not weights)
+eval_cache/
 
 # Scratch/dataset dirs that are never part of the export pipeline
 # (the real COCO val2017 root lives outside the repo, at ../_coco_data/coco_val2017)

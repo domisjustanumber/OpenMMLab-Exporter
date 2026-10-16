@@ -69,7 +69,7 @@ error: the rtm-exporter image and .../mmdeploy-convert/pth disagree about weight
 - `--use-image-weights` skips the comparison and uses the baked weights as-is.
 - `--no-build` fails instead of building when the image is absent.
 
-Weights also decide the dynamic-graph cache key in `exports/.cache/`, together
+Weights also decide the dynamic-graph cache key in `build/dynamic/`, together
 with both mmdeploy config hashes and the image ID, so swapping a checkpoint
 re-exports instead of silently reusing a graph traced from the old one. The same
 composite fingerprint keys the cached PyTorch baseline, and reports record the
@@ -123,6 +123,20 @@ Flags:
 - `--rebuild-image`, `--force`, and `--use-image-weights` reconcile the image's baked weights with `mmdeploy-convert/pth/` — see [Model weights](#model-weights).
 - `--dry-run` prints the export matrix without doing work.
 
+## Output
+
+Split by lifetime, so cleaning the scratch and publishing are different commands:
+
+```
+build/       disposable   dynamic-graph cache (build/dynamic) + eval metrics (build/metrics)
+exports/     publishable  per-family .onnx + .report.{json,html} + .pipeline/.env.json + sidecar
+                          YAML, plus timestamped report-overview-*.{json,html}
+eval_cache/  disposable   cached PyTorch baseline AP/AR JSON, keyed by weights fingerprint
+```
+
+`rm -rf build/` is always safe; it only costs one re-export per model. Relocate the
+first two with `--build-root` and `--exports-root`.
+
 Each variant is exported, validated, and reported sequentially. If both
 `*.report.json` and `*.report.html` already exist beside an ONNX artifact (and
 the JSON parses), that variant is skipped, so interrupted runs resume. The
@@ -130,7 +144,7 @@ family sidecar is rewritten after every variant (and every skip), so it always
 converges on the complete on-disk catalog.
 
 Precision mechanics: fp32 ONNX is exported via mmdeploy (dynamic batch graph
-cached per model under `exports/.cache/`, then pinned to the fixed batch).
+cached per model under `build/dynamic/`, then pinned to the fixed batch).
 fp16 keeps fp32 model I/O and converts the graph internally (like Ultralytics
 `quantize=16`, with a topological re-sort of cast nodes). int8 is ONNX Runtime
 QDQ quantization calibrated on up to 500 COCO val2017 images (MinMax,
@@ -181,7 +195,7 @@ the PyTorch fp32 baseline with the converted ONNX on COCO val2017:
   merged with the in-container mmdeploy/mmdet/mmpose versions).
 
 PyTorch baselines are cached per (weights, batch) with a sha256 fingerprint
-under `model_cache/` and shared across precisions. Pose models are evaluated
+under `eval_cache/` and shared across precisions. Pose models are evaluated
 on the 17 COCO body keypoints (indices 0-16 of the Halpe-133 output).
 ONNX artifacts are raw-head exports, so validation applies the consumer-side
 decoding the sidecar declares (score >= 0.05, class-wise NMS IoU 0.6, top 100 —

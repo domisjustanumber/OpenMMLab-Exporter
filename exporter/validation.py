@@ -84,7 +84,7 @@ def baseline_cache_path(
     cache_root: Path | None = None,
 ) -> Path:
     if cache_root is None:
-        cache_root = models.MODEL_CACHE
+        cache_root = models.EVAL_CACHE
     stem = Path(identity.weights).stem
     return cache_root / f"{stem}.fp32_coco_val2017_b{batch_size}.report.json"
 
@@ -103,8 +103,8 @@ def _atomic_write_json(path: Path, payload: dict) -> None:
     os.replace(tmp_path, path)
 
 
-def _metrics_out(exports_root: Path, name: str) -> Path:
-    return exports_root / ".cache" / name
+def _metrics_out(build_root: Path, name: str) -> Path:
+    return Path(build_root) / "metrics" / name
 
 
 def get_or_create_source_baseline(
@@ -112,7 +112,7 @@ def get_or_create_source_baseline(
     batch_size: int,
     *,
     coco_cache: Path,
-    exports_root: Path = models.EXPORTS_ROOT,
+    build_root: Path = models.BUILD_ROOT,
     gpus: bool = True,
     weights_source: WeightsSource | None = None,
 ) -> dict:
@@ -125,7 +125,7 @@ def get_or_create_source_baseline(
         cached["from_cache"] = True
         return cached
 
-    metrics_path = _metrics_out(exports_root, f"{identity.model_id}_pth_b{batch_size}_metrics.json")
+    metrics_path = _metrics_out(build_root, f"{identity.model_id}_pth_b{batch_size}_metrics.json")
     run_worker(
         "eval_pth.py",
         [
@@ -166,12 +166,12 @@ def validate_onnx_artifact(
     artifact_path: Path,
     *,
     coco_cache: Path,
-    exports_root: Path = models.EXPORTS_ROOT,
+    build_root: Path = models.BUILD_ROOT,
     gpus: bool = True,
 ) -> dict:
     """Full COCO val2017 AP/AR for an exported ONNX artifact (in-container eval)."""
     metrics_path = _metrics_out(
-        exports_root, f"{identity.model_id}_{precision}_b{batch_size}_metrics.json"
+        build_root, f"{identity.model_id}_{precision}_b{batch_size}_metrics.json"
     )
     run_worker(
         "eval_onnx.py",

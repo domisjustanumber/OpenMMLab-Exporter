@@ -35,8 +35,8 @@ def test_baseline_cache_path_and_flow(tmp_path, monkeypatch):
     identity = models.RTMDET_BY_SIZE["nano"]
     weights = _fake_weights(tmp_path, identity.weights)
     monkeypatch.setattr(models, "PTH_DIR", tmp_path / "mmdeploy-convert" / "pth")
-    cache_root = tmp_path / "model_cache"
-    exports_root = tmp_path / "exports"
+    cache_root = tmp_path / "eval_cache"
+    build_root = tmp_path / "build"
 
     calls = []
 
@@ -47,10 +47,10 @@ def test_baseline_cache_path_and_flow(tmp_path, monkeypatch):
 
     monkeypatch.setattr(validation, "run_worker", fake_run_worker)
     monkeypatch.setattr(validation, "weights_sha256", lambda p: "sha-1")
-    monkeypatch.setattr(models, "MODEL_CACHE", cache_root)
+    monkeypatch.setattr(models, "EVAL_CACHE", cache_root)
 
     baseline = validation.get_or_create_source_baseline(
-        identity, 2, coco_cache=tmp_path, exports_root=exports_root
+        identity, 2, coco_cache=tmp_path, build_root=build_root
     )
     assert baseline["ap"] == 0.5
     assert baseline["from_cache"] is False
@@ -59,7 +59,7 @@ def test_baseline_cache_path_and_flow(tmp_path, monkeypatch):
 
     # cached on second call (same fingerprint)
     baseline2 = validation.get_or_create_source_baseline(
-        identity, 2, coco_cache=tmp_path, exports_root=exports_root
+        identity, 2, coco_cache=tmp_path, build_root=build_root
     )
     assert baseline2["from_cache"] is True
     assert len(calls) == 1
@@ -67,7 +67,7 @@ def test_baseline_cache_path_and_flow(tmp_path, monkeypatch):
     # fingerprint change re-runs
     monkeypatch.setattr(validation, "weights_sha256", lambda p: "sha-2")
     baseline3 = validation.get_or_create_source_baseline(
-        identity, 2, coco_cache=tmp_path, exports_root=exports_root
+        identity, 2, coco_cache=tmp_path, build_root=build_root
     )
     assert baseline3["from_cache"] is False
     assert len(calls) == 2
@@ -77,7 +77,7 @@ def test_baseline_uses_baseline_cfg_and_pose_flag(tmp_path, monkeypatch):
     identity = models.RTMW_BY_SIZE["m"]
     monkeypatch.setattr(models, "PTH_DIR", tmp_path / "pth")
     monkeypatch.setattr(models, "MODEL_CFG_DIR", tmp_path / "model_cfgs")
-    monkeypatch.setattr(models, "MODEL_CACHE", tmp_path / "cache")
+    monkeypatch.setattr(models, "EVAL_CACHE", tmp_path / "eval_cache")
     _write(tmp_path / "pth" / identity.weights, "w")
     _write(tmp_path / "model_cfgs" / identity.model_cfg, "# cfg")
     captured = {}
@@ -91,7 +91,7 @@ def test_baseline_uses_baseline_cfg_and_pose_flag(tmp_path, monkeypatch):
     monkeypatch.setattr(validation, "run_worker", fake_run_worker)
     monkeypatch.setattr(validation, "weights_sha256", lambda p: "sha")
     baseline = validation.get_or_create_source_baseline(
-        identity, 1, coco_cache=tmp_path, exports_root=tmp_path / "exports"
+        identity, 1, coco_cache=tmp_path, build_root=tmp_path / "build"
     )
     assert baseline["ap"] == 0.7
     assert captured["script"] == "eval_pth.py"
@@ -108,7 +108,7 @@ def test_validate_onnx_fills_drop_last_stats(tmp_path, monkeypatch):
     artifact = tmp_path / "rtmdet-tiny_b4_fp32.onnx"
     artifact.write_bytes(b"onnx")
     result = validation.validate_onnx_artifact(
-        identity, 4, "fp32", artifact, coco_cache=tmp_path, exports_root=tmp_path
+        identity, 4, "fp32", artifact, coco_cache=tmp_path, build_root=tmp_path
     )
     assert result["evaluated_image_count"] == 8
     assert result["dropped_image_count"] == 2

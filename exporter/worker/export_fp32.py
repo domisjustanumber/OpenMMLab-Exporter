@@ -5,7 +5,7 @@ Invoked as:
       --model-cfg /repo/mmdeploy-convert/model_cfgs/<cfg> \
       --deploy-cfg /repo/mmdeploy-convert/deploy_cfgs/<cfg> \
       --weights /repo/mmdeploy-convert/pth/<pth> \
-      --out /repo/exports/.cache/<model>_fp32_dynamic.onnx \
+      --out /repo/build/dynamic/<model>_fp32_dynamic.onnx \
       --pipeline-out ... --env-out ... --img-h H --img-w W
 
 Exports a dynamic-batch fp32 ONNX via mmdeploy's deploy.py; batch
