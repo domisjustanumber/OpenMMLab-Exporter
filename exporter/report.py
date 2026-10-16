@@ -171,6 +171,7 @@ def build_report_payload(
         },
         "performance": performance,
         "environment": environment,
+        "notes": [dict(note) for note in NOTES],
     }
 
 
@@ -260,6 +261,46 @@ def _validation_detail_rows(prefix: str, block: dict) -> list[str]:
     return rows
 
 
+# Caveats surfaced with every report (JSON ``notes`` + HTML) so accuracy and
+# throughput numbers are not read in isolation.
+NOTES: tuple[dict, ...] = (
+    {
+        "id": "nms",
+        "title": "NMS is applied outside the ONNX graph",
+        "text": (
+            "Detector exports use the raw-head (_no-nms) config: the graph's "
+            "NonMaxSuppression is neutralized (IoU threshold 1.0, no score filter, no top-k "
+            "cap) so the artifact emits the full dense detection set, and NMS/decoding is left "
+            "to the consumer (see the sidecar decode block — validation uses score >= 0.05, "
+            "class-wise NMS IoU 0.6, top 100). Because suppression and its thresholds live "
+            "outside the graph, measured AP/AR depend on the consumer's decode settings and may "
+            "differ from an export that bakes NMS in. Pose models contain no NMS."
+        ),
+    },
+    {
+        "id": "batch_size",
+        "title": "Throughput depends on batch size",
+        "text": (
+            "FPS and ms-per-image are measured at this artifact's fixed batch size (CPU ONNX "
+            "Runtime, drop-last), and the PyTorch baseline is evaluated at the same batch size. "
+            "Throughput scales strongly with batch size, so FPS is only comparable between runs "
+            "at the same batch size; a fixed batch also drops the trailing dataset remainder "
+            "(see the drop-last counts)."
+        ),
+    },
+)
+
+
+def _notes_html(notes) -> str:
+    if not notes:
+        return ""
+    items = "".join(
+        f"<h3>{_esc(note.get('title'))}</h3><p class='note'>{_esc(note.get('text'))}</p>"
+        for note in notes
+    )
+    return f"<h2>Notes &amp; Caveats</h2>{items}"
+
+
 def render_report_html(payload: dict) -> str:
     artifact = payload["artifact"]
     performance = payload["performance"]
@@ -320,7 +361,8 @@ def render_report_html(payload: dict) -> str:
         "<th>Speed (ms/img)</th></tr></thead><tbody>"
         + "".join(rows) + size_row +
         "</tbody></table>"
-        "<h2>Export Environment</h2><table>" + "".join(env_rows) + "</table>"
+        + _notes_html(payload.get("notes"))
+        + "<h2>Export Environment</h2><table>" + "".join(env_rows) + "</table>"
     )
     return _html_document(f"Export Report: {artifact['display_name']}", body)
 
@@ -418,7 +460,9 @@ def render_overview_html(payload: dict) -> str:
         f"<p class='meta'>Generated {_esc(payload['generated_at'])}</p>"
         "<p class='note'>PyTorch rows report the fp32 source baseline; ONNX rows report the "
         "converted artifact. AP/AR measured on COCO val2017; FPS measured with CPU ONNX Runtime "
-        "in fixed-batch drop-last mode.</p>"
+        "in fixed-batch drop-last mode. Detector ONNX exports are raw-head (NMS is applied by "
+        "the consumer), so AP depends on the decode settings, and FPS depends on the batch "
+        "size. See each variant's report for details.</p>"
         + table("Detector Conversions", "detection")
         + table("Pose Estimator Conversions", "pose")
     )

@@ -127,6 +127,26 @@ decoding the sidecar declares (score >= 0.05, class-wise NMS IoU 0.6, top 100 �
 mirroring the PyTorch test config) before COCOeval, exactly as Ultralytics
 validates its un-NMS'd ONNX exports through its predictor postprocess.
 
+### Accuracy & benchmarking caveats
+
+Both caveats below are surfaced in every generated report — the JSON `notes`
+block and a **Notes & Caveats** section in the HTML — so the numbers are not
+read in isolation.
+
+- **NMS is applied outside the ONNX graph.** Detector exports use the raw-head
+  (`_no-nms`) config: the graph's `NonMaxSuppression` is neutralized
+  (IoU threshold 1.0, no score filter, no top-k cap) so the artifact emits the
+  full dense detection set, and NMS/decoding is left to the consumer (see the
+  sidecar `decode` block). Measured AP/AR therefore depend on the consumer's
+  decode settings and **may differ from an export that bakes NMS into the
+  graph**. Pose models contain no NMS.
+- **FPS depends on batch size.** Throughput is measured at each artifact's
+  fixed batch size (CPU ONNX Runtime, drop-last) and the PyTorch baseline is
+  evaluated at the same batch size. FPS / ms-per-image scale strongly with
+  batch size, so they are only comparable between runs at the **same** batch
+  size; a fixed batch also drops the trailing dataset remainder (reported as
+  the drop-last counts).
+
 After a run, `exports/report-overview-<UTCstamp>.{json,html}` aggregates all
 variants into sortable detector/pose tables with two rows per variant
 (PyTorch + ONNX).
