@@ -57,6 +57,7 @@ Flags:
 - `--sizes` accepts a comma/list value: detectors `nano,tiny,small,medium,large,xlarge`; pose `m,l-256,x-256,l-384,x-384`.
 - `--batch` / `--batches` accepts one or more fixed batch sizes (>= 1).
 - `--fp32`, `--fp16`, `--int8` can be combined. If none is set, `fp16` is exported.
+- `--calib-person-only` restricts INT8 calibration to COCO val2017 images that contain at least one person annotation (the `person` category in `instances_val2017.json`). Suits the person-only detectors and the pose models; may hurt AP for the 80-class detectors. Validation always uses the full val2017 set.
 - `--skip-validation` exports artifacts + reports without running COCO val2017 eval (metrics are null).
 - `--no-build` fails instead of building the Docker image when it is missing.
 - `--dry-run` prints the export matrix without doing work.
@@ -72,7 +73,8 @@ cached per model under `exports/.cache/`, then pinned to the fixed batch).
 fp16 keeps fp32 model I/O and converts the graph internally (like Ultralytics
 `quantize=16`, with a topological re-sort of cast nodes). int8 is ONNX Runtime
 QDQ quantization calibrated on up to 500 COCO val2017 images (MinMax,
-per-channel weights); the graph is upgraded to ONNX opset 13 first when needed,
+per-channel weights; `--calib-person-only` restricts the pool to images
+containing a person); the graph is upgraded to ONNX opset 13 first when needed,
 and keeps float32 model I/O (per-precision input dtypes in the sidecar are read
 from the actual graphs).
 

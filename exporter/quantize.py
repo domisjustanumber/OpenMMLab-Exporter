@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
@@ -85,14 +86,56 @@ def export_fp16(fp32_path: Path, out_path: Path) -> Path:
 # ---------------------------------------------------------------------------
 
 
-def calib_image_paths(coco_cache: Path, count: int) -> list[Path]:
-    """Deterministic evenly-strided subset of COCO val2017 images."""
+def _image_id_from_name(name: str) -> int | None:
+    """COCO val2017 filenames are zero-padded 12-digit image ids (``000000123456.jpg``)."""
+    stem = Path(name).stem
+    return int(stem) if stem.isdigit() else None
+
+
+def person_image_ids(coco_cache: Path) -> set[int]:
+    """Image ids in COCO val2017 that contain at least one ``person`` annotation."""
+    ann_path = Path(coco_cache) / "coco" / "annotations" / "instances_val2017.json"
+    if not ann_path.is_file():
+        raise FileNotFoundError(
+            f"person-only calibration needs COCO instances annotations: {ann_path}"
+        )
+    doc = json.loads(ann_path.read_text(encoding="utf-8"))
+    person_cat_ids = {
+        int(cat["id"]) for cat in doc.get("categories", []) if cat.get("name") == "person"
+    }
+    if not person_cat_ids:
+        raise ValueError(f"no 'person' category in {ann_path}")
+    return {
+        int(ann["image_id"])
+        for ann in doc.get("annotations", [])
+        if int(ann.get("category_id", -1)) in person_cat_ids
+    }
+
+
+def calib_image_paths(
+    coco_cache: Path, count: int, *, person_only: bool = False
+) -> list[Path]:
+    """Deterministic evenly-strided subset of COCO val2017 images.
+
+    With ``person_only`` the candidate pool is restricted to images that contain
+    at least one ``person`` annotation (filtered via ``instances_val2017.json``),
+    biasing the INT8 activation ranges toward person-scene statistics. The stride
+    is applied *after* filtering so the subset stays evenly spread.
+    """
     val_dir = Path(coco_cache) / "coco" / "images" / "val2017"
     if not val_dir.is_dir():
         raise FileNotFoundError(f"COCO val2017 images not found: {val_dir}")
     images = sorted(val_dir.glob("*.jpg"))
     if not images:
         raise FileNotFoundError(f"no .jpg images in {val_dir}")
+    if person_only:
+        ids = person_image_ids(coco_cache)
+        images = [p for p in images if _image_id_from_name(p.name) in ids]
+        if not images:
+            raise FileNotFoundError(
+                f"person-only calibration matched no images in {val_dir} "
+                "(check the COCO instances annotations)"
+            )
     if len(images) <= count:
         return images
     step = (len(images) - 1) / (count - 1) if count > 1 else 0
@@ -134,6 +177,7 @@ def export_int8(
     identity: models.RtmModelIdentity,
     coco_cache: Path,
     calib_image_count: int = 500,
+    calib_person_only: bool = False,
 ) -> Path:
     """QDQ-quantize an fp32 ONNX using COCO val2017 calibration images."""
     from onnxruntime.quantization import (
@@ -145,8 +189,14 @@ def export_int8(
 
     input_name = _graph_input_name(fp32_path)
     prep = load_preprocessing(models.pipeline_json_path(fp32_path), identity)
-    images = calib_image_paths(coco_cache, calib_image_count)
-    print(f"int8 calibration: {len(images)} images from {coco_cache}")
+    images = calib_image_paths(coco_cache, calib_image_count, person_only=calib_person_only)
+    scope = "person-only " if calib_person_only else ""
+    print(f"int8 calibration: {len(images)} {scope}images from {coco_cache}")
+    if calib_person_only and not getattr(identity, "person_only", False):
+        print(
+            f"warning: person-only calibration for '{identity.model_id}', which is not a "
+            "person-only model; accuracy for other classes may degrade"
+        )
     stacked = preprocess_paths(images, prep)
     reader = CocoCalibDataReader(stacked, input_name)
 
