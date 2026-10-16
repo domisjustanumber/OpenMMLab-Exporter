@@ -93,28 +93,61 @@ def _graph_contract(path: Path) -> dict:
 # ---------------------------------------------------------------------------
 
 
-def _input_block(contracts: dict, prep, input_h: int, input_w: int) -> dict:
+# ImageNet normalization in the two channel orders the spec names.
+_IMAGENET_BGR = ((103.53, 116.28, 123.675), (57.375, 57.12, 58.395))
+_IMAGENET_RGB = ((123.675, 116.28, 103.53), (58.395, 57.12, 57.375))
+
+
+def _close(values, reference, tol: float = 1e-2) -> bool:
+    return len(values) == len(reference) and all(
+        abs(float(a) - float(b)) <= tol for a, b in zip(values, reference)
+    )
+
+
+def _normalization_mode(prep):
+    """Named spec mode when the preprocessing matches ImageNet, else a custom object."""
+    mean, std = tuple(prep.mean), tuple(prep.std)
+    if _close(mean, _IMAGENET_BGR[0]) and _close(std, _IMAGENET_BGR[1]):
+        return "imagenet_bgr"
+    if _close(mean, _IMAGENET_RGB[0]) and _close(std, _IMAGENET_RGB[1]):
+        return "imagenet_rgb"
+    return {
+        "mode": "custom",
+        "color_format": "rgb" if prep.bgr_to_rgb else "bgr",
+        "scale": 1.0,
+        "mean": [round(float(v), 3) for v in mean],
+        "std": [round(float(v), 3) for v in std],
+    }
+
+
+def _input_block(contracts: dict, prep, *, pose: bool) -> dict:
     dtype_map = {
         precision: contract["input_dtype"] for precision, contract in sorted(contracts.items())
     }
+    if pose:
+        # Top-down pose: a person box (from the upstream detector) is warped to the
+        # input size by an affine transform.
+        resize = {
+            "method": "affine_person_crop",
+            "interpolation": "linear" if prep.resize_interpolation == "bilinear" else prep.resize_interpolation,
+            "crop_policy": {"expand_ratio": 1.25, "maintain_aspect_ratio": True},
+        }
+    else:
+        resize = {
+            "method": "letterbox",
+            "preserve_aspect_ratio": prep.keep_ratio,
+            "interpolation": "linear" if prep.resize_interpolation == "bilinear" else prep.resize_interpolation,
+        }
+        if prep.keep_ratio:
+            resize["pad_value"] = (
+                int(prep.pad_value) if float(prep.pad_value).is_integer() else prep.pad_value
+            )
     block = {
         "name": next(iter(contracts.values()))["input_name"],
         "dtype": dtype_map,
         "layout": "NCHW",
-        "shape": [-1, 3, input_h, input_w],
-        "normalization": {
-            "type": "mean_std",
-            "mean": [round(v, 3) for v in prep.mean],
-            "std": [round(v, 3) for v in prep.std],
-            "bgr_to_rgb": prep.bgr_to_rgb,
-            "scale_to_unit": False,
-        },
-        "resize": {
-            "method": "letterbox",
-            "preserve_aspect_ratio": prep.keep_ratio,
-            "pad_value": int(prep.pad_value) if float(prep.pad_value).is_integer() else prep.pad_value,
-            "interpolation": "linear" if prep.resize_interpolation == "bilinear" else prep.resize_interpolation,
-        },
+        "normalization": _normalization_mode(prep),
+        "resize": resize,
     }
     if any(dtype in ("uint8", "int8") for dtype in dtype_map.values()):
         block["normalization_by_precision"] = {
@@ -123,44 +156,62 @@ def _input_block(contracts: dict, prep, input_h: int, input_w: int) -> dict:
     return block
 
 
-def _output_blocks(contracts: dict, role_label: str, input_h: int, input_w: int) -> list:
-    output_names = list(next(iter(contracts.values()))["outputs"].keys())
+# The `detections` tensor fields. mmdeploy emits boxes/scores and a *separate*
+# class-id tensor, which the spec's closed `semantic` set cannot express, so the
+# class-id tensor is not declared as an output.
+_DETECTION_FIELDS = ("x1", "y1", "x2", "y2", "score")
+
+
+def _declared_output_names(contracts: dict, *, pose: bool) -> list[str]:
+    """Output tensor names the sidecar contract declares, in declaration order."""
+    representative = next(iter(contracts.values()))
+    names = []
+    for name in representative["outputs"]:
+        if not pose and "label" in name.lower():
+            continue
+        names.append(name)
+    return names
+
+
+def _output_blocks(contracts: dict, *, pose: bool, output_names: list[str]) -> list:
     blocks = []
     for name in output_names:
         dtype_map = {
             precision: c["outputs"][name]["dtype"] for precision, c in sorted(contracts.items())
         }
-        shape = list(next(iter(contracts.values()))["outputs"][name]["shape"])
-        if shape:
-            shape[0] = -1  # batch dim is always reported wild in the contract
-        block = {"name": name, "dtype": dtype_map, "shape": shape, "rank": len(shape)}
-        if role_label == models.ROLE_LABEL_DETECTION:
-            if "label" in name.lower():
-                block["semantic"] = "class_ids"
-                block["class_id_base"] = 0
-            else:
-                block["semantic"] = "detections"
-                block["fields"] = ["x1", "y1", "x2", "y2", "score"]
-                block["box_format"] = "xyxy"
+        if pose:
+            # SIMCC bin counts scale with the input size, so the family-wide contract
+            # omits `shape`/`rank` (per-batch shapes live in `output_shapes`).
+            block = {
+                "name": name,
+                "dtype": dtype_map,
+                "semantic": "simcc_y" if name.lower().endswith("y") else "simcc_x",
+                "keypoint_axis": 1,
+                "keypoint_count": models.WHOLEBODY_KEYPOINT_COUNT,
+            }
         else:
-            block["semantic"] = "keypoint_logits"
-            block["keypoint_axis"] = 1 if len(shape) == 3 else 2
-            block["keypoint_count"] = models.WHOLEBODY_KEYPOINT_COUNT
-            block["axis_semantic"] = "y" if "y" in name.lower() else "x"
+            shape = list(next(iter(contracts.values()))["outputs"][name]["shape"])
+            if shape:
+                shape[0] = -1  # batch dim is always reported wild in the contract
+            block = {
+                "name": name,
+                "dtype": dtype_map,
+                "shape": shape,
+                "rank": len(shape),
+                "semantic": "detections",
+                "fields": list(_DETECTION_FIELDS),
+            }
         blocks.append(block)
     return blocks
 
 
-def _sizes_block(
-    family: str,
-    per_size: dict,
-) -> dict:
+def _sizes_block(family: str, per_size: dict, output_names: list[str]) -> dict:
     sizes: dict = {}
     identity_by_size = {m.size_key: m for m in models.FAMILY_IDENTITIES[family]}
     for size_key, batches in sorted(per_size.items()):
         identity = identity_by_size[size_key]
         batch_artifacts: dict = {}
-        output_shapes_by_batch: dict[str, dict] = {}
+        output_shapes_by_batch: dict[str, list] = {}
         for batch, precisions in sorted(batches.items()):
             batch_artifacts[str(batch)] = {
                 "precision_artifacts": {
@@ -170,78 +221,88 @@ def _sizes_block(
             }
             first = next(iter(precisions.values()))
             contract = _graph_contract(first)
-            output_shapes_by_batch[str(batch)] = {
-                name: info["shape"] for name, info in contract["outputs"].items()
-            }
+            # `output_shapes` is parallel to the declared `outputs` order.
+            output_shapes_by_batch[str(batch)] = [
+                list(contract["outputs"][name]["shape"]) for name in output_names
+            ]
         multi_batch = len(batch_artifacts) > 1
         for batch_key, group in batch_artifacts.items():
             if multi_batch:
                 group["output_shapes"] = output_shapes_by_batch[batch_key]
-        entry = {
+        sizes[size_key] = {
             "input": {
                 "shape": [-1, 3, identity.input_height, identity.input_width],
                 "resize": {"target_size": [identity.input_height, identity.input_width]},
             },
             "onnx": {"batch_artifacts": batch_artifacts},
         }
-        if family == models.FAMILY_RTMDET:
-            if identity.person_only:
-                entry["classes"] = ["person"]
-            else:
-                entry["classes_source"] = "coco"
-        sizes[size_key] = entry
     return sizes
 
 
 def _detector_decode(per_size: dict) -> dict:
+    """Spec `decode` block for a detector.
+
+    `max_detections` is omitted when the graph's box count is dynamic — the spec
+    has no `null` (optional fields are omitted, never emitted as null).
+    """
     max_detections = None
     for batches in per_size.values():
         for precisions in batches.values():
             contract = _graph_contract(next(iter(precisions.values())))
-            for info in contract["outputs"].values():
-                shape = info["shape"]
-                if len(shape) == 3 and shape[2] == 5 and max_detections is None:
-                    max_detections = shape[1]
-    return {
+            outputs = contract["outputs"]
+            info = outputs.get("dets") or next(
+                (o for o in outputs.values() if o["shape"][-1:] == [5]), None
+            )
+            shape = info["shape"] if info else []
+            if len(shape) == 3 and isinstance(shape[1], int) and shape[1] > 0:
+                max_detections = shape[1]
+                break
+    decode = {
         "box_format": "xyxy",
         "class_id_base": 0,
         "person_class_id": 0,
         "score_field": "score",
-        "class_field": "class_ids",
-        "max_detections": max_detections,
         "may_include_non_person_classes": True,
         "requires_nms": True,
         "confidence_threshold_default": 0.7,
     }
+    if max_detections is not None:
+        decode["max_detections"] = max_detections
+    return decode
+
+
+def _edge_names(edges) -> list:
+    """Index edge pairs -> spec name pairs (``array[[name, name]]``)."""
+    return [
+        [WHOLEBODY133_TRACKED_POINTS[int(a)], WHOLEBODY133_TRACKED_POINTS[int(b)]]
+        for a, b in edges
+    ]
 
 
 def _pose_block() -> dict:
-    body_edges = [edge for edge in WHOLEBODY133_EDGES if max(edge) <= 22]
-    face_edges = [edge for edge in WHOLEBODY133_EDGES if 23 <= min(edge) and max(edge) <= 90]
-    hand_edges = [edge for edge in WHOLEBODY133_EDGES if min(edge) >= 91]
     return {
-        "estimator_type": "top_down",
+        "estimator_type": "top_down_single_person",
         "requires_object_detector": True,
-        "landmark_schema": "HalpeWholeBody133",
+        "landmark_schema": "COCO_WholeBody",
         "tracked_points": list(WHOLEBODY133_TRACKED_POINTS),
         "connections": [
-            {"name": "body", "edges": body_edges},
-            {"name": "face", "edges": face_edges},
-            {"name": "hands", "edges": hand_edges},
+            {"name": "wholebody", "edges": _edge_names(WHOLEBODY133_EDGES)},
         ],
-        "decode": {"method": "coordinate"},
+        "decode": {"method": "simcc"},
     }
 
 
 def _overlay_block() -> dict:
+    body = _edge_names([e for e in WHOLEBODY133_EDGES if max(e) <= 22])
+    left_hand = _edge_names([e for e in WHOLEBODY133_EDGES if 91 <= min(e) and max(e) <= 111])
+    right_hand = _edge_names([e for e in WHOLEBODY133_EDGES if min(e) >= 112])
     return {
         "skeleton": "wholebody",
         "keypoint_color": [0, 183, 235],
         "groups": {
-            "body": {"connection_color": [0, 200, 83]},
-            "face": {"connection_color": [255, 205, 86]},
-            "left_hand": {"connection_color": [0, 130, 200]},
-            "right_hand": {"connection_color": [255, 82, 82]},
+            "body": {"connections": body, "connection_color": [0, 200, 83]},
+            "left_hand": {"connections": left_hand, "connection_color": [0, 130, 200]},
+            "right_hand": {"connections": right_hand, "connection_color": [255, 82, 82]},
         },
     }
 
@@ -251,22 +312,21 @@ def build_sidecar(family: str, exports_root: Path = models.EXPORTS_ROOT) -> dict
     if not artifacts:
         raise SidecarError(f"no artifacts found for family '{family}' under {exports_root}")
 
-    role_label = models.FAMILY_IDENTITIES[family][0].role_label
-    identity_by_size = {m.size_key: m for m in models.FAMILY_IDENTITIES[family]}
+    is_pose = family == models.FAMILY_RTMW
 
     per_size: dict[str, dict[int, dict[str, Path]]] = {}
     contracts: dict[str, dict] = {}
     input_names: set[str] = set()
-    output_names: set[str] | None = None
+    graph_output_names: set[str] | None = None
     for path, identity, batch, precision in artifacts:
         contract = _graph_contract(path)
         input_names.add(contract["input_name"])
         names = tuple(sorted(contract["outputs"].keys()))
-        if output_names is None:
-            output_names = set(names)
-        elif output_names != set(names):
+        if graph_output_names is None:
+            graph_output_names = set(names)
+        elif graph_output_names != set(names):
             raise SidecarError(
-                f"{path.name}: output names {names} do not match family contract {sorted(output_names)}"
+                f"{path.name}: output names {names} do not match family contract {sorted(graph_output_names)}"
             )
         per_size.setdefault(identity.size_key, {}).setdefault(batch, {})[precision] = path
         contracts[precision] = contract
@@ -276,25 +336,24 @@ def build_sidecar(family: str, exports_root: Path = models.EXPORTS_ROOT) -> dict
 
     first_path, first_identity, _, _ = artifacts[0]
     prep = load_preprocessing(models.pipeline_json_path(first_path), first_identity)
+    declared_outputs = _declared_output_names(contracts, pose=is_pose)
 
     payload: dict = {
         "schema_version": SCHEMA_VERSION,
         "model_id": "rtmdet" if family == models.FAMILY_RTMDET else "rtmw-wholebody",
         "display_name": "RTMDet" if family == models.FAMILY_RTMDET else "RTMW WholeBody",
         "role": [models.ROLE_OBJECT_DETECTOR] if family == models.FAMILY_RTMDET else [models.ROLE_POSE_ESTIMATOR],
-        "input": _input_block(contracts, prep, first_identity.input_height, first_identity.input_width),
+        "input": _input_block(contracts, prep, pose=is_pose),
         "batching": {"batch_axis": 0},
-        "outputs": _output_blocks(contracts, role_label, first_identity.input_height, first_identity.input_width),
-        "decode": (
-            _detector_decode(per_size)
-            if family == models.FAMILY_RTMDET
-            else {"method": "simcc", "keypoint_count": models.WHOLEBODY_KEYPOINT_COUNT}
-        ),
+        "outputs": _output_blocks(contracts, pose=is_pose, output_names=declared_outputs),
     }
-    if family == models.FAMILY_RTMW:
+    if is_pose:
+        # Pose decode lives under `pose.decode`; top-level `decode` is detection-only.
         payload["pose"] = _pose_block()
         payload["overlay"] = _overlay_block()
-    payload["sizes"] = _sizes_block(family, per_size)
+    else:
+        payload["decode"] = _detector_decode(per_size)
+    payload["sizes"] = _sizes_block(family, per_size, declared_outputs)
     return payload
 
 

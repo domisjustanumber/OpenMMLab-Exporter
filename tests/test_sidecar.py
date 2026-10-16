@@ -67,11 +67,15 @@ def test_detector_sidecar_schema(tmp_path):
     assert inp["name"] == "input"
     assert inp["dtype"] == {"fp16": "float32", "fp32": "float32"}
     assert inp["layout"] == "NCHW"
+    assert "shape" not in inp  # shape is per-size only
+    assert inp["normalization"] in ("imagenet_rgb", "imagenet_bgr")
+    assert inp["resize"]["method"] == "letterbox"
     assert "normalization_by_precision" not in inp  # float32 graph inputs
 
-    semantics = {o["semantic"] for o in payload["outputs"]}
-    assert semantics == {"detections", "class_ids"}
-    dets = next(o for o in payload["outputs"] if o["semantic"] == "detections")
+    # Exactly one `detections` output; the separate class-id tensor has no spec semantic.
+    assert [o["semantic"] for o in payload["outputs"]] == ["detections"]
+    dets = payload["outputs"][0]
+    assert dets["name"] == "dets"
     assert dets["fields"] == ["x1", "y1", "x2", "y2", "score"]
     assert dets["dtype"] == {"fp16": "float32", "fp32": "float32"}
 
@@ -79,14 +83,18 @@ def test_detector_sidecar_schema(tmp_path):
     assert decode["box_format"] == "xyxy"
     assert decode["requires_nms"] is True
     assert decode["max_detections"] == 7
+    assert decode.get("class_field") is None  # not a declared `detections` field
 
     sizes = payload["sizes"]
     assert set(sizes) == {"nano", "medium"}
-    assert sizes["nano"]["classes"] == ["person"]
-    assert sizes["medium"]["classes"] == ["person"]
+    assert "classes" not in sizes["nano"]  # non-spec key removed
+    assert sizes["nano"]["input"]["shape"] == [-1, 3, 320, 320]
+    assert sizes["nano"]["input"]["resize"]["target_size"] == [320, 320]
     nano_batches = sizes["nano"]["onnx"]["batch_artifacts"]
     assert set(nano_batches) == {"1", "2"}  # string batch keys
-    assert "output_shapes" in nano_batches["1"]  # multi-batch size carries shapes
+    shapes = nano_batches["1"]["output_shapes"]  # array, parallel to `outputs`
+    assert isinstance(shapes, list) and all(isinstance(s, list) for s in shapes)
+    assert len(shapes) == len(payload["outputs"])
     medium_batches = sizes["medium"]["onnx"]["batch_artifacts"]
     assert set(medium_batches) == {"1"}
     assert "output_shapes" not in medium_batches["1"]
@@ -99,16 +107,38 @@ def test_pose_sidecar_schema(tmp_path):
     payload = sidecar.build_sidecar(models.FAMILY_RTMW, root)
     keys = list(payload.keys())
     assert keys == ["schema_version", "model_id", "display_name", "role", "input", "batching",
-                    "outputs", "decode", "pose", "overlay", "sizes"]
+                    "outputs", "pose", "overlay", "sizes"]  # no top-level decode for pose
     assert payload["model_id"] == "rtmw-wholebody"
-    assert payload["decode"]["method"] == "simcc"
+    assert payload["role"] == ["pose_estimator"]
+
+    # SIMCC outputs use the spec semantics and omit the (size-dependent) shape.
+    assert [o["semantic"] for o in payload["outputs"]] == ["simcc_x", "simcc_y"]
+    assert all(o["keypoint_axis"] == 1 for o in payload["outputs"])
+    assert all(o["keypoint_count"] == 133 for o in payload["outputs"])
+    assert "shape" not in payload["outputs"][0]
+
+    inp = payload["input"]
+    assert "shape" not in inp
+    assert inp["resize"]["method"] == "affine_person_crop"  # required for top-down
+    assert inp["resize"]["crop_policy"]["expand_ratio"] == 1.25
+
     pose = payload["pose"]
-    assert pose["estimator_type"] == "top_down"
+    assert pose["estimator_type"] == "top_down_single_person"
     assert pose["requires_object_detector"] is True
+    assert pose["decode"] == {"method": "simcc"}
     assert len(pose["tracked_points"]) == 133
     assert pose["tracked_points"][0] == "nose"
-    assert sum(len(c["edges"]) for c in pose["connections"]) == len(sidecar.WHOLEBODY133_EDGES)
-    assert payload["overlay"]["skeleton"] == "wholebody"
+
+    conns = pose["connections"]
+    assert len(conns) == 1 and conns[0]["name"] == "wholebody"
+    assert sum(len(c["edges"]) for c in conns) == len(sidecar.WHOLEBODY133_EDGES)
+    tracked = set(pose["tracked_points"])
+    for edge in conns[0]["edges"]:  # name pairs referencing tracked points
+        assert len(edge) == 2 and all(isinstance(e, str) and e in tracked for e in edge)
+
+    overlay = payload["overlay"]
+    assert overlay["skeleton"] == "wholebody"
+    assert all(g.get("connections") for g in overlay["groups"].values())
 
 
 def test_sidecar_family_mismatch_raises(tmp_path):

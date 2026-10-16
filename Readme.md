@@ -153,16 +153,29 @@ variants into sortable detector/pose tables with two rows per variant
 
 ### Skellytracker sidecars
 
-Each role exports one YAML sidecar per family following the revised skellytracker
-sidecar spec: `rtmdet.yaml` and `rtmw-wholebody.yaml`. A family sidecar declares
-the shared runtime contract — input normalization (mean/std, `bgr_to_rgb`,
-letterbox resize, pad 114), per-precision `dtype` maps, output semantics,
-detection `decode`, and pose `tracked_points` (133 Halpe names) /
-`connections` — plus a `sizes` map listing every exported size x native batch x
-precision artifact (`sizes.<size>.onnx.batch_artifacts`, with per-group
-`output_shapes` when a size ships more than one batch).
+Each role exports one YAML sidecar per family following the skellytracker
+[sidecar spec](https://github.com/freemocap/skellytracker/blob/philip/sidecar_implementation/specs/sidecar-spec.md):
+`rtmdet.yaml` and `rtmw-wholebody.yaml`.
 
-Batch size conversion is not part of the sidecar contract: `batching` is just
+- **Detectors** (`role: [object_detector]`) declare one `detections` output
+  (`shape`/`rank`, `fields: [x1, y1, x2, y2, score]`, xyxy) and a top-level
+  `decode` with `requires_nms: true`. The class-id tensor has no spec semantic,
+  so it is not declared; `max_detections` is omitted when the graph's box count
+  is dynamic.
+- **Pose** (`role: [pose_estimator]`) declares `simcc_x`/`simcc_y` outputs and,
+  under `pose`: `estimator_type: top_down_single_person`,
+  `requires_object_detector: true`, `input.resize.method: affine_person_crop`
+  (with `crop_policy`), `decode.method: simcc`, `tracked_points` (133
+  COCO-WholeBody names) and a named `wholebody` skeleton of name-pair edges —
+  plus an `overlay` whose groups select edge subsets.
+- `input` carries a per-precision `dtype` map and a **named** `normalization`
+  mode (`imagenet_bgr` / `imagenet_rgb`); per-size input `shape` and
+  `resize.target_size` live under each `sizes.<size>` entry.
+- `sizes.<size>.onnx.batch_artifacts` lists each precision artifact, adding a
+  per-batch `output_shapes` array (parallel to `outputs`) when a size ships more
+  than one batch.
+
+Batch size conversion is not part of the contract: `batching` is just
 `{batch_axis: 0}` and nothing in the YAML describes how to rewrite a graph to a
 different batch size.
 
