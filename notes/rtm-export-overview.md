@@ -56,7 +56,7 @@ Naming: `artifact_filename()` = `f"{model_id}_b{batch_size}_{precision}.onnx"` (
 - Calibration data: **500 images**, deterministic evenly-strided subset of COCO val2017 (`calib_image_paths`, `quantize.py:88`), preprocessed with the model's own mmdeploy `pipeline.json` params (`preprocess.load_preprocessing`, `preprocess.py:59`; letterbox pad 114, ImageNet mean/std, `bgr_to_rgb`).
 - Opset handling: mmdeploy exports opset 11, but QDQ per-channel needs the `axis` attribute (opset ≥ 13) → `onnx.version_converter.convert_version(model, 13)` when needed; falls back to per-tensor weights if upgrade fails (`quantize.py:157-173`).
 
-Precision selection is CLI-flag driven (`_selected_precisions`, `export_all.py:33`; default fp16). Calibration dataset source: sibling repo `../Ultralytics-Exporter/calibration_cache` (env `RTM_EXPORTER_COCO_CACHE` / `--coco-cache` override; `models.py:31-83`) — nothing is downloaded.
+Precision selection is CLI-flag driven (`_selected_precisions`, `export_all.py:33`; default fp16). Calibration dataset source: the shared `../_coco_data/coco_val2017` dataset root, outside both checkouts (env `RTM_EXPORTER_COCO_CACHE` / `--coco-cache` override; `models.py:31-83`) — nothing is downloaded.
 
 **The pipeline emits no TensorRT anywhere** — only ONNX; `docs/quant-comparison.md` is a generic precision-theory explainer (FP32→FP16 safe, FP8, INT8 calibration, FP4), not pipeline code. The former TensorRT build-time precision path (backend configs `tensorrt*.py`, `calib_data.h5` histograms, `generate_calib.py`) has been **removed**.
 

@@ -53,7 +53,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--calib-person-only", action="store_true",
                         help="restrict int8 calibration to COCO images containing a person")
     parser.add_argument("--coco-cache", type=str, default=None,
-                        help="COCO val2017 cache (default: sibling Ultralytics-Exporter cache)")
+                        help="COCO val2017 cache (default: ../_coco_data/coco_val2017)")
     parser.add_argument("--exports-root", type=Path, default=models.EXPORTS_ROOT)
     parser.add_argument("--skip-validation", action="store_true")
     parser.add_argument("--no-build", action="store_true", help="do not build the docker image")

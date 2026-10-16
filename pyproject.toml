@@ -2,7 +2,7 @@
 name = "rtm-exporter"
 version = "0.1.0"
 description = "Export RTMDet/RTMW models to ONNX at multiple precisions and batch sizes, with COCO val2017 validation reports and skellytracker sidecars."
-readme = "README.md"
+readme = "Readme.md"
 requires-python = ">=3.14"
 dependencies = [
     "numpy>=2.5.3",

@@ -22,6 +22,11 @@ exports/
 # PyTorch fp32 baseline caches
 model_cache/
 
+# Scratch/dataset dirs that are never part of the export pipeline
+# (the real COCO val2017 root lives outside the repo, at ../_coco_data/coco_val2017)
+coco_cache/
+pycoco/
+
 # Playwright artifacts (screenshots, console logs, page snapshots)
 temp/playwright/
 .playwright-mcp/

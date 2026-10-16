@@ -3,8 +3,8 @@
 - fp16: float16 graph conversion keeping fp32 model I/O (like Ultralytics
   ``quantize=16``), with a topological re-sort because fp16 cast nodes can
   serialize after their consumers.
-- int8: ONNX Runtime QDQ quantization calibrated on COCO val2017 (reused from
-  the sibling Ultralytics-Exporter cache — nothing is downloaded).
+- int8: ONNX Runtime QDQ quantization calibrated on COCO val2017 (read from the
+  shared ``../_coco_data/coco_val2017`` dataset root — nothing is downloaded).
 """
 
 from __future__ import annotations

@@ -26,13 +26,15 @@ PyTorch checkpoints live in `mmdeploy-convert/pth/` (gitignored, as before).
 
 ## COCO val2017
 
-Validation and INT8 calibration reuse the existing COCO val2017 copy in the
-sibling project — nothing is downloaded:
+Validation and INT8 calibration read a shared COCO val2017 copy that lives
+outside both checkouts, so this repo and `Ultralytics-Exporter` use the same
+images and annotations — nothing is downloaded:
 
 ```
-..\Ultralytics-Exporter\calibration_cache
+..\_coco_data\coco_val2017         (not a git repo; shared dataset root)
 ├── coco\images\val2017\*.jpg
-└── coco\annotations\{instances,person_keypoints}_val2017.json
+├── coco\annotations\{instances,person_keypoints}_val2017.json
+└── downloads\*.zip              (kept for offline re-extract)
 ```
 
 Override with `--coco-cache PATH` or `RTM_EXPORTER_COCO_CACHE`.
@@ -49,6 +51,13 @@ Select roles, sizes, batch sizes, and precision variants:
 
 ```bash
 uv run python -m exporter.export_all --detectors --pose --sizes=nano,medium,large --batch=1,2 --fp32 --fp16 --int8
+```
+
+Export every detector and pose model at batch sizes 1, 2, and 3 for all three
+precisions, calibrating int8 on person-containing images only:
+
+```bash
+uv run python -m exporter.export_all --detectors --pose --batch=1,2,3 --fp32 --fp16 --int8 --calib-person-only
 ```
 
 Flags:

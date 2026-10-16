@@ -28,9 +28,12 @@ DOCKER_IMAGE = "rtm-exporter"
 CONTAINER_DATA = "/data"
 CONTAINER_COCO_CACHE = f"{CONTAINER_DATA}/coco_cache"
 
-# COCO val2017 is reused from the sibling Ultralytics-Exporter checkout
-# (no re-download). Override with --coco-cache / RTM_EXPORTER_COCO_CACHE.
-_DEFAULT_COCO_CACHE = REPO_ROOT.parent / "Ultralytics-Exporter" / "calibration_cache"
+# COCO val2017 lives in a shared root outside every checkout, so this repo and
+# Ultralytics-Exporter read the same copy (no re-download). Expected layout:
+#   <root>/coco/images/val2017/*.jpg
+#   <root>/coco/annotations/{instances,person_keypoints}_val2017.json
+# Override with --coco-cache / RTM_EXPORTER_COCO_CACHE.
+_DEFAULT_COCO_CACHE = REPO_ROOT.parent / "_coco_data" / "coco_val2017"
 
 ROLE_OBJECT_DETECTOR = "object_detector"
 ROLE_POSE_ESTIMATOR = "pose_estimator"
@@ -60,12 +63,12 @@ DATASET_NAME = "coco_val2017"
 
 
 def default_coco_cache() -> Path | None:
-    """Sibling Ultralytics-Exporter calibration_cache, or None if absent."""
+    """Shared dataset root (`../_coco_data/coco_val2017`), or None if absent."""
     return _DEFAULT_COCO_CACHE if _DEFAULT_COCO_CACHE.is_dir() else None
 
 
 def resolve_coco_cache(cli_value: str | None = None) -> Path:
-    """Resolve the COCO cache directory (explicit CLI value wins, then env, then sibling)."""
+    """Resolve the COCO cache directory (explicit CLI value wins, then env, then default)."""
     import os
 
     candidate = (
@@ -75,7 +78,8 @@ def resolve_coco_cache(cli_value: str | None = None) -> Path:
     )
     if not candidate:
         raise FileNotFoundError(
-            "COCO cache not found. Pass --coco-cache or set RTM_EXPORTER_COCO_CACHE."
+            "COCO cache not found. Pass --coco-cache or set RTM_EXPORTER_COCO_CACHE "
+            f"(expected default: {_DEFAULT_COCO_CACHE})."
         )
     path = Path(candidate)
     if not path.is_dir():
