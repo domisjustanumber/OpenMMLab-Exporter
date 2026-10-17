@@ -2,7 +2,7 @@
 
 This repo is **ONNX-only** — a single host-side Python package `exporter/` (ONNX at fp32/fp16/int8, fixed batch, COCO val2017 validation reports, skellytracker YAML sidecars). Feature-matched to the author's Ultralytics-Exporter project.
 
-> The former **legacy TensorRT pipeline** (the `mmdeploy-convert/` scripts, root `*.ps1` drivers, TensorRT deploy configs, calibration/eval/summary tooling, and generated `output/` engines) has been **removed** so the repo only ever produces ONNX. The inputs still under `mmdeploy-convert/` — `pth/`, `model_cfgs/`, the `*_onnxruntime_dynamic-*.py` deploy cfgs, `Dockerfile.exporter` — are shared assets consumed by the ONNX pipeline.
+> The former **legacy TensorRT pipeline** (the `mmdeploy-convert/` scripts, root `*.ps1` drivers, TensorRT deploy configs, calibration/eval/summary tooling, and generated `output/` engines) has been **removed** so the repo only ever produces ONNX. The inputs still under `mmdeploy-convert/` — `pth/`, `model_cfgs/`, the `*_onnxruntime_dynamic-*.py` deploy cfgs, `Dockerfile.exporter` — are shared assets consumed by the ONNX pipeline. Per-file provenance (upstream URL, or "local only" where no upstream counterpart exists) is in `mmdeploy-convert/CONFIG_SOURCES.md`, guarded by `tests/test_config_sources.py`.
 
 ---
 
