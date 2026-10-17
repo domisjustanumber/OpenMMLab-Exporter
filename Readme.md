@@ -99,6 +99,16 @@ checked against the archive:
 docker buildx imagetools inspect domscott/rtm-exporter:latest --format '{{.Manifest.Digest}}'
 ```
 
+Published `2026-10-16`, under tags `latest` and `2026-10-16`:
+
+```
+sha256:50682efb3aa8226660641624c984f77c308ce66f6608539de3de93c77680b070
+```
+
+The base layers are mounted from `openmmlab/mmdeploy` on Docker Hub rather than
+re-uploaded, so a re-publish only transfers this repo's own layers — the
+mmdet/mmpose install and the baked weights.
+
 `tzdata` is the one deliberately unpinned input: pinning it to an exact Ubuntu
 point release breaks the build as soon as the archive drops that version, and it
 contributes nothing but the timezone database. Everything that affects the
