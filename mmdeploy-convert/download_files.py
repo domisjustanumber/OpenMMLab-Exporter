@@ -1,6 +1,6 @@
 """Fetch the model checkpoints this pipeline exports — the only network step.
 
-The checkpoints are baked into the rtm-exporter image (see
+The checkpoints are baked into the openmmlab-exporter image (see
 ``exporter/docker_runner.py``) because the upstream OpenMMLab download server may
 not stay available, so the image — not this checkout — is the weights root. That
 leaves this script exactly one job, run only by hand:
@@ -194,7 +194,7 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    print("mmlabs-model-exporter - checkpoint downloader")
+    print("openmmlab-exporter - checkpoint downloader")
     print("=" * 50)
 
     if not args.verify and not download_checkpoints(args.force):

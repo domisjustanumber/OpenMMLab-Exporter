@@ -1,6 +1,6 @@
 """Validation orchestration: PyTorch fp32 baselines and full COCO val2017 ONNX eval.
 
-AP/AR evaluation runs inside the rtm-exporter Docker image (mmdeploy/mmdet/
+AP/AR evaluation runs inside the openmmlab-exporter Docker image (mmdeploy/mmdet/
 mmpose live there) with the COCO val2017 dataset mounted read-only at
 /repo/coco_cache — it is read from the shared ``../_coco_data/coco_val2017`` root;
 nothing is downloaded. PyTorch baselines are cached on disk per

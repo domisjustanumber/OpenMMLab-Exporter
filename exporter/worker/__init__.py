@@ -1,4 +1,4 @@
-"""In-container worker entry points (run inside the rtm-exporter Docker image).
+"""In-container worker entry points (run inside the openmmlab-exporter Docker image).
 
 Every script here is invoked as `python3 /repo/exporter/worker/<script>.py ...`
 with the repository mounted at /repo. They may import exporter.* and

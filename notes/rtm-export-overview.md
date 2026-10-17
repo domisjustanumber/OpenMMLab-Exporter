@@ -1,4 +1,4 @@
-# Repository Architecture: `rtmdet_models` (branch `onnx-only`)
+# Repository Architecture: `OpenMMLab-Exporter` (branch `onnx-only`)
 
 This repo is **ONNX-only** — a single host-side Python package `exporter/` (ONNX at fp32/fp16/int8, fixed batch, COCO val2017 validation reports, skellytracker YAML sidecars). Feature-matched to the author's Ultralytics-Exporter project.
 
@@ -22,7 +22,7 @@ This repo is **ONNX-only** — a single host-side Python package `exporter/` (ON
 5. `report.build_report_payload` + `write_report_files` beside the artifact; sidecar rewritten.
 
 **Docker / worker layer:**
-- `exporter/docker_runner.py` — builds image `rtm-exporter` (`models.DOCKER_IMAGE`, `models.py:27`) from `mmdeploy-convert/Dockerfile.exporter` (base `openmmlab/mmdeploy:ubuntu20.04-cuda11.8-mmdeploy` + `mmdet>=3.3.0`, `mmpose>=1.3.0`; no ENTRYPOINT); `run_worker()` (`docker_runner.py:84`) does `docker run --rm --entrypoint python3 -v <repo>:/repo -v <coco>:/repo/coco_cache:ro --gpus all rtm-exporter exporter/worker/<script> ...`.
+- `exporter/docker_runner.py` — builds image `openmmlab-exporter` (`models.DOCKER_IMAGE`, `models.py:34`) from `mmdeploy-convert/Dockerfile.exporter` (base `openmmlab/mmdeploy:ubuntu20.04-cuda11.8-mmdeploy` pinned by digest + `mmdet==3.3.0`, `mmpose==1.3.2`; no ENTRYPOINT); `run_worker()` (`docker_runner.py:84`) does `docker run --rm --entrypoint python3 -v <repo>:/repo -v <coco>:/repo/coco_cache:ro --gpus all openmmlab-exporter exporter/worker/<script> ...`.
 - **Weights are baked into the image** (`Dockerfile.exporter` → `/data/pth`) because the upstream checkpoints may not stay downloadable, so the image — not the checkout — is the weights root: workers are handed `/data/pth/<name>` (`container_weights_path`), and `mmdeploy-convert/pth/` is only a build input. `ensure_image()` compares the two sets by name + sha256 before any export and returns a `WeightsSource`; it auto-rebuilds when the checkout holds weights the image lacks, and raises when the image holds weights the checkout lacks or the bytes differ (the image is their only copy) unless `--force` is given (`--use-image-weights` skips the comparison entirely).
 - `exporter/worker/` scripts run **inside** the container:
   - `export_fp32.py` — merges mmdeploy's `backends/onnxruntime.py` with the repo shape config via mmengine (`_merge_deploy_cfg`, line 56), runs `mmdeploy/tools/deploy.py` (`_run_deploy`, line 73), copies out `*.onnx` + mmdeploy's `pipeline.json`, writes `env.json` via `collect_env.py`.
@@ -67,7 +67,7 @@ Naming: `artifact_filename()` = `f"{model_id}_b{batch_size}_{precision}.onnx"` (
 - Calibration data: **500 images**, deterministic evenly-strided subset of COCO val2017 (`calib_image_paths`, `quantize.py:88`), preprocessed with the model's own mmdeploy `pipeline.json` params (`preprocess.load_preprocessing`, `preprocess.py:59`; letterbox pad 114, ImageNet mean/std, `bgr_to_rgb`).
 - Opset handling: mmdeploy exports opset 11, but QDQ per-channel needs the `axis` attribute (opset ≥ 13) → `onnx.version_converter.convert_version(model, 13)` when needed; falls back to per-tensor weights if upgrade fails (`quantize.py:157-173`).
 
-Precision selection is CLI-flag driven (`_selected_precisions`, `export_all.py:33`; default fp16). Calibration dataset source: the shared `../_coco_data/coco_val2017` dataset root, outside both checkouts (env `RTM_EXPORTER_COCO_CACHE` / `--coco-cache` override; `models.py:31-83`) — nothing is downloaded.
+Precision selection is CLI-flag driven (`_selected_precisions`, `export_all.py:33`; default fp16). Calibration dataset source: the shared `../_coco_data/coco_val2017` dataset root, outside both checkouts (env `OPENMMLAB_EXPORTER_COCO_CACHE` / `--coco-cache` override; `models.py:31-83`) — nothing is downloaded.
 
 **The pipeline emits no TensorRT anywhere** — only ONNX; `docs/quant-comparison.md` is a generic precision-theory explainer (FP32→FP16 safe, FP8, INT8 calibration, FP4), not pipeline code. The former TensorRT build-time precision path (backend configs `tensorrt*.py`, `calib_data.h5` histograms, `generate_calib.py`) has been **removed**.
 

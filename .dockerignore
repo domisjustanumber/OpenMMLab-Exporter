@@ -1,4 +1,4 @@
-# Keep the rtm-exporter build context small — the image only COPYs
+# Keep the openmmlab-exporter build context small — the image only COPYs
 # mmdeploy-convert/pth; the exporter code and the mmdeploy configs are mounted at
 # runtime from /repo.
 .git/

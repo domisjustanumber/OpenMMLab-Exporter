@@ -2,7 +2,7 @@
 
 Workers are plain python scripts under exporter/worker/ invoked with the
 repository mounted at /repo and (optionally) the COCO val2017 cache mounted
-read-only at /repo/coco_cache. The rtm-exporter image is a slim mmdeploy image
+read-only at /repo/coco_cache. The openmmlab-exporter image is a slim mmdeploy image
 (see mmdeploy-convert/Dockerfile.exporter) with no ENTRYPOINT.
 
 Model weights are *baked into the image* at /data/pth, because the upstream

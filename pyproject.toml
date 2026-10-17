@@ -1,5 +1,5 @@
 [project]
-name = "rtm-exporter"
+name = "openmmlab-exporter"
 version = "0.1.0"
 description = "Export RTMDet/RTMW models to ONNX at multiple precisions and batch sizes, with COCO val2017 validation reports and skellytracker sidecars."
 readme = "Readme.md"

@@ -1,4 +1,4 @@
-# RTMDet/RTMW ONNX Exporter
+# OpenMMLab-Exporter
 
 Export RTMDet (COCO detection) and RTMW (Halpe-133 wholebody pose) models to
 ONNX at fp32/fp16/int8 precisions and fixed batch sizes, with per-variant
@@ -16,10 +16,10 @@ uv sync --extra dev
 Requires Python >= 3.14 (pinned in `.python-version`; see `pyproject.toml` for
 `numpy` / `onnx` / `onnxruntime` / `pyyaml` / `pillow` / `onnxconverter-common`).
 Conversion and AP/AR validation run inside Docker (`mmdeploy-convert/Dockerfile.exporter`,
-image `rtm-exporter`, built automatically on first use):
+image `openmmlab-exporter`, built automatically on first use):
 
 ```bash
-docker build -f mmdeploy-convert/Dockerfile.exporter -t rtm-exporter .
+docker build -f mmdeploy-convert/Dockerfile.exporter -t openmmlab-exporter .
 ```
 
 The build is fully pinned — base image by digest, every pip requirement to an
@@ -59,7 +59,7 @@ rebuilds, or stops:
 | `mmdeploy-convert/pth/` empty | proceed on the baked weights (restored-image case) |
 
 ```
-error: the rtm-exporter image and .../mmdeploy-convert/pth disagree about weights.
+error: the openmmlab-exporter image and .../mmdeploy-convert/pth disagree about weights.
   baked into the image only (1): a rebuild would drop them
     rtmdet_m_8xb32-300e_coco_20220719_112220-229f527c.pth
 
@@ -86,17 +86,17 @@ The image is the durable copy of the weights *and* of the pinned mmdet/mmpose
 stack, so it belongs in a registry rather than only on the build machine:
 
 ```bash
-docker build -f mmdeploy-convert/Dockerfile.exporter -t rtm-exporter .
-docker tag rtm-exporter domscott/rtm-exporter:latest
-docker push domscott/rtm-exporter:latest
+docker build -f mmdeploy-convert/Dockerfile.exporter -t openmmlab-exporter .
+docker tag openmmlab-exporter domscott/openmmlab-exporter:latest
+docker push domscott/openmmlab-exporter:latest
 ```
 
-A fresh machine can then `docker pull domscott/rtm-exporter` instead of re-running
-the build. Record the pushed digest when you publish, so a later build can be
-checked against the archive:
+A fresh machine can then `docker pull domscott/openmmlab-exporter` instead of
+re-running the build. Record the pushed digest when you publish, so a later build
+can be checked against the archive:
 
 ```bash
-docker buildx imagetools inspect domscott/rtm-exporter:latest --format '{{.Manifest.Digest}}'
+docker buildx imagetools inspect domscott/openmmlab-exporter:latest --format '{{.Manifest.Digest}}'
 ```
 
 Published `2026-10-16`, under tags `latest` and `2026-10-16`:
@@ -127,7 +127,7 @@ images and annotations — nothing is downloaded:
 └── downloads\*.zip              (kept for offline re-extract)
 ```
 
-Override with `--coco-cache PATH` or `RTM_EXPORTER_COCO_CACHE`.
+Override with `--coco-cache PATH` or `OPENMMLAB_EXPORTER_COCO_CACHE`.
 
 ## Usage
 

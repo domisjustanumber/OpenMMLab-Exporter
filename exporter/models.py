@@ -31,7 +31,7 @@ BUILD_ROOT = REPO_ROOT / "build"
 # holds: the sibling UltraLytics project's model_cache/ holds actual .pt weights.
 EVAL_CACHE = REPO_ROOT / "eval_cache"
 
-DOCKER_IMAGE = "rtm-exporter"
+DOCKER_IMAGE = "openmmlab-exporter"
 CONTAINER_DATA = "/data"
 # Weights are baked into the image (they may not stay downloadable upstream), so
 # /data/pth is the only weights root a container process reads; the checkout copy
@@ -43,7 +43,7 @@ CONTAINER_PTH = f"{CONTAINER_DATA}/pth"
 # Ultralytics-Exporter read the same copy (no re-download). Expected layout:
 #   <root>/coco/images/val2017/*.jpg
 #   <root>/coco/annotations/{instances,person_keypoints}_val2017.json
-# Override with --coco-cache / RTM_EXPORTER_COCO_CACHE.
+# Override with --coco-cache / OPENMMLAB_EXPORTER_COCO_CACHE.
 _DEFAULT_COCO_CACHE = REPO_ROOT.parent / "_coco_data" / "coco_val2017"
 
 ROLE_OBJECT_DETECTOR = "object_detector"
@@ -84,12 +84,15 @@ def resolve_coco_cache(cli_value: str | None = None) -> Path:
 
     candidate = (
         cli_value
+        or os.environ.get("OPENMMLAB_EXPORTER_COCO_CACHE")
+        # pre-rename name, still honoured so an existing shell profile keeps working
         or os.environ.get("RTM_EXPORTER_COCO_CACHE")
         or (str(_DEFAULT_COCO_CACHE) if _DEFAULT_COCO_CACHE.is_dir() else None)
     )
     if not candidate:
         raise FileNotFoundError(
-            "COCO cache not found. Pass --coco-cache or set RTM_EXPORTER_COCO_CACHE "
+            "COCO cache not found. Pass --coco-cache or set "
+            "OPENMMLAB_EXPORTER_COCO_CACHE "
             f"(expected default: {_DEFAULT_COCO_CACHE})."
         )
     path = Path(candidate)

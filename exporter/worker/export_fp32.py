@@ -1,4 +1,4 @@
-"""In-container fp32 ONNX export worker (runs inside the rtm-exporter image).
+"""In-container fp32 ONNX export worker (runs inside the openmmlab-exporter image).
 
 Invoked as:
   python3 /repo/exporter/worker/export_fp32.py \

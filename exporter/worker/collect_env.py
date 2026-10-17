@@ -1,4 +1,4 @@
-"""In-container environment collector (runs inside the rtm-exporter image).
+"""In-container environment collector (runs inside the openmmlab-exporter image).
 
 Writes env.json: package versions (mmdeploy/mmdet/mmpose/...), GPU details.
 Merged host-side into every per-variant report's environment block.

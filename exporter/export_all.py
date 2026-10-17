@@ -70,7 +70,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--skip-validation", action="store_true")
     parser.add_argument("--no-build", action="store_true", help="do not build the docker image")
     parser.add_argument("--rebuild-image", action="store_true",
-                        help="rebuild the rtm-exporter image (verifies baked weights first)")
+                        help="rebuild the openmmlab-exporter image (verifies baked weights first)")
     parser.add_argument("--force", action="store_true",
                         help="allow a rebuild that drops weights the checkout does not have")
     parser.add_argument("--use-image-weights", action="store_true",
