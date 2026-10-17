@@ -1,3 +1,4 @@
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -8,11 +9,31 @@ from onnx import helper
 from PIL import Image
 
 from exporter import models, quantize
-from exporter.export_onnx import make_dynamic_test_model
+from exporter.export_onnx import make_dynamic_test_model, specialize_batch
 
 
 def _tiny_fp32(path: Path) -> Path:
     return make_dynamic_test_model(path)
+
+
+def _tiny_fp32_with_cast(path: Path) -> Path:
+    """fp32 graph with a pre-existing int64 -> float Cast (mmdeploy-style)."""
+    input_info = helper.make_tensor_value_info(
+        "x", onnx.TensorProto.FLOAT, ["batch", 3, 8, 8]
+    )
+    output_info = helper.make_tensor_value_info(
+        "y", onnx.TensorProto.FLOAT, ["batch", 3, 8, 8]
+    )
+    idx = helper.make_tensor("idx", onnx.TensorProto.INT64, [], [2])
+    cast = helper.make_node(
+        "Cast", ["idx"], ["idx_f"], to=onnx.TensorProto.FLOAT, name="idx_cast"
+    )
+    mul = helper.make_node("Mul", ["x", "idx_f"], ["y"], name="mul")
+    graph = helper.make_graph([cast, mul], "with_cast", [input_info], [output_info], [idx])
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)])
+    model.ir_version = 10
+    onnx.save(model, str(path))
+    return path
 
 
 def _make_coco_cache(root: Path, count: int) -> Path:
@@ -69,6 +90,54 @@ def test_export_fp16_keeps_fp32_io(tmp_path):
     assert np.allclose(ref, got, atol=1e-2)
 
 
+def test_export_fp16_repairs_existing_cast_attribute(tmp_path):
+    """Regression: converter rewrites Cast output value_info to fp16 in place.
+
+    The Cast's ``to`` attribute must follow, otherwise ONNX Runtime refuses to
+    load the model with a type mismatch on the Cast output.
+    """
+    src = _tiny_fp32_with_cast(tmp_path / "fp32.onnx")
+    out = tmp_path / "fp16.onnx"
+    quantize.export_fp16(src, out)
+
+    model = onnx.load(str(out))
+    original_cast = next(n for n in model.graph.node if n.name == "idx_cast")
+    assert next(a.i for a in original_cast.attribute if a.name == "to") == (
+        onnx.TensorProto.FLOAT16
+    )
+    onnx.checker.check_model(model, full_check=True)
+    ort.InferenceSession(str(out), providers=["CPUExecutionProvider"])
+
+    x = np.random.default_rng(0).normal(size=(2, 3, 8, 8)).astype(np.float32)
+    ref = ort.InferenceSession(str(src), providers=["CPUExecutionProvider"]).run(None, {"x": x})[0]
+    got = ort.InferenceSession(str(out), providers=["CPUExecutionProvider"]).run(None, {"x": x})[0]
+    assert np.allclose(ref, got, atol=1e-2)
+
+
+def test_export_fp16_summarizes_clamp_warnings(tmp_path, capsys):
+    """Tiny weights are clamped to fp16 range; report once instead of per value."""
+    input_info = helper.make_tensor_value_info(
+        "x", onnx.TensorProto.FLOAT, ["batch", 3, 8, 8]
+    )
+    output_info = helper.make_tensor_value_info(
+        "y", onnx.TensorProto.FLOAT, ["batch", 3, 8, 8]
+    )
+    tiny = helper.make_tensor("tiny", onnx.TensorProto.FLOAT, [], [1e-11])
+    mul = helper.make_node("Mul", ["x", "tiny"], ["y"], name="mul")
+    graph = helper.make_graph([mul], "tiny_weight", [input_info], [output_info], [tiny])
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)])
+    model.ir_version = 10
+    src = tmp_path / "fp32.onnx"
+    onnx.save(model, str(src))
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        quantize.export_fp16(src, tmp_path / "fp16.onnx")
+
+    assert "clamped 1 constant value" in capsys.readouterr().out
+    assert not [w for w in caught if "will be truncated" in str(w.message)]
+
+
 def test_calib_image_paths_deterministic_subset(tmp_path):
     cache = _make_coco_cache(tmp_path / "cache", 7)
     subset = quantize.calib_image_paths(cache, 3)
@@ -82,10 +151,13 @@ def test_calib_image_paths_deterministic_subset(tmp_path):
 def test_coco_calib_reader_batches():
     stacked = np.zeros((5, 3, 8, 8), dtype=np.float32)
     reader = quantize.CocoCalibDataReader(stacked, "input", batch_size=2)
-    seen = 0
-    while reader.get_next() is not None:
-        seen += 1
-    assert seen == 3  # ceil(5 / 2)
+    batches = []
+    while (batch := reader.get_next()) is not None:
+        batches.append(batch["input"])
+    assert len(batches) == 2  # only complete batches
+    assert all(batch.shape[0] == 2 for batch in batches)
+    with pytest.raises(ValueError):
+        quantize.CocoCalibDataReader(stacked[:1], "input", batch_size=2)
 
 
 def test_export_int8_produces_runnable_qdq_model(tmp_path):
@@ -101,6 +173,23 @@ def test_export_int8_produces_runnable_qdq_model(tmp_path):
     x = np.random.default_rng(0).normal(size=(1, 3, 8, 8)).astype(np.float32)
     result = session.run(None, {"x": x})[0]
     assert np.isfinite(result).all()
+
+
+def test_export_int8_calibrates_at_static_batch(tmp_path):
+    from types import SimpleNamespace
+
+    src = _tiny_fp32(tmp_path / "fp32.onnx")
+    batched = specialize_batch(src, tmp_path / "fp32_b2.onnx", 2)
+    cache = _make_coco_cache(tmp_path / "cache", 4)
+    identity = SimpleNamespace(input_height=8, input_width=8)
+    out = tmp_path / "int8.onnx"
+    quantize.export_int8(
+        batched, out, identity=identity, coco_cache=cache, calib_image_count=4
+    )
+    session = ort.InferenceSession(str(out), providers=["CPUExecutionProvider"])
+    x = np.random.default_rng(0).normal(size=(2, 3, 8, 8)).astype(np.float32)
+    result = session.run(None, {"x": x})[0]
+    assert result.shape[0] == 2
 
 
 def test_person_image_ids_reads_annotations(tmp_path):

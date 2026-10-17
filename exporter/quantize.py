@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -28,6 +30,85 @@ except ImportError:  # pragma: no cover - dependency is declared in pyproject
 # ---------------------------------------------------------------------------
 # fp16
 # ---------------------------------------------------------------------------
+
+
+# onnxconverter-common emits one UserWarning per constant it clamps into the
+# fp16-safe range, which floods the export log for models with many tiny
+# conv/attention weights. These clamps are expected (values below ~1e-7 would
+# otherwise underflow/denormalize), so they are counted and reported once.
+_CLAMP_WARNING = re.compile(r"the float32 number .* will be truncated to .*")
+
+
+def _convert_float_to_float16(model: onnx.ModelProto) -> onnx.ModelProto:
+    """``convert_float_to_float16`` with clamp warnings collapsed to one line."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.filterwarnings(
+            "always",
+            message=_CLAMP_WARNING.pattern,
+            category=UserWarning,
+            module=r"onnxconverter_common\.float16",
+        )
+        converted = convert_float_to_float16(model, keep_io_types=True)
+    clamped = 0
+    for warning in caught:
+        if _CLAMP_WARNING.fullmatch(str(warning.message)):
+            clamped += 1
+        else:  # keep unrelated converter warnings visible
+            warnings.warn_explicit(
+                warning.message, warning.category, warning.filename, warning.lineno
+            )
+    if clamped:
+        print(
+            f"fp16 conversion clamped {clamped} constant value(s) into fp16's "
+            "representable range (tiny magnitudes -> +/-1e-7, large -> +/-1e4)"
+        )
+    return converted
+
+
+def _iter_graphs(graph: onnx.GraphProto):
+    """Yield ``graph`` and every nested subgraph it contains."""
+    stack = [graph]
+    while stack:
+        current = stack.pop()
+        yield current
+        for node in current.node:
+            for attribute in node.attribute:
+                if attribute.HasField("g"):
+                    stack.append(attribute.g)
+                stack.extend(attribute.graphs)
+
+
+def _align_cast_output_types(graph: onnx.GraphProto) -> int:
+    """Retarget pre-existing ``Cast`` nodes whose output value_info is now fp16.
+
+    ``convert_float_to_float16`` rewrites every FLOAT value_info entry to
+    FLOAT16, including the output of Cast nodes that the source graph already
+    contained (mmdeploy detection graphs cast int64 range tensors to float).
+    It does not update those nodes' ``to`` attribute, so shape inference (and
+    ONNX Runtime) see a Cast that promises FLOAT while the graph declares its
+    output FLOAT16. Trust the rewritten declaration and retarget the Cast.
+
+    Returns the number of Cast attributes changed.
+    """
+    changed = 0
+    for current in _iter_graphs(graph):
+        declared = {
+            value.name: value.type.tensor_type.elem_type
+            for value in (*current.value_info, *current.input, *current.output)
+        }
+        for node in current.node:
+            if node.op_type != "Cast":
+                continue
+            to = next((attr for attr in node.attribute if attr.name == "to"), None)
+            if to is None or to.i != onnx.TensorProto.FLOAT:
+                continue
+            if any(
+                declared.get(output) == onnx.TensorProto.FLOAT16
+                for output in node.output
+            ):
+                to.i = onnx.TensorProto.FLOAT16
+                changed += 1
+    return changed
 
 
 def _sort_graph_nodes(graph: onnx.GraphProto) -> None:
@@ -70,9 +151,12 @@ def export_fp16(fp32_path: Path, out_path: Path) -> Path:
     if convert_float_to_float16 is None:
         raise RuntimeError("onnxconverter-common is required for fp16 export")
     model = onnx.load(str(fp32_path))
-    converted = convert_float_to_float16(model, keep_io_types=True)
+    converted = _convert_float_to_float16(model)
+    _align_cast_output_types(converted.graph)
     _sort_graph_nodes(converted.graph)
-    onnx.checker.check_model(converted)
+    # full_check runs shape inference, which is what actually catches Cast
+    # nodes whose `to` attribute contradicts the declared output type.
+    onnx.checker.check_model(converted, full_check=True)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = out_path.with_suffix(out_path.suffix + ".tmp")
     onnx.save(converted, str(tmp_path))
@@ -144,13 +228,25 @@ def calib_image_paths(
 
 
 class CocoCalibDataReader:
-    """onnxruntime CalibrationDataReader over preprocessed COCO val2017 images."""
+    """onnxruntime CalibrationDataReader over preprocessed COCO val2017 images.
+
+    Only complete batches are emitted: the calibrated artifact has a static
+    batch dimension, so a trailing partial batch would be rejected by ONNX
+    Runtime during calibration.
+    """
 
     def __init__(self, stacked: np.ndarray, input_name: str, batch_size: int = 1):
+        if batch_size < 1:
+            raise ValueError("batch_size must be >= 1")
         self._batches = [
             {input_name: stacked[offset:offset + batch_size]}
-            for offset in range(0, len(stacked), batch_size)
+            for offset in range(0, len(stacked) - batch_size + 1, batch_size)
         ]
+        if not self._batches:
+            raise ValueError(
+                f"need at least one full batch: {len(stacked)} image(s) "
+                f"for batch size {batch_size}"
+            )
         self._index = 0
 
     def get_next(self):
@@ -161,12 +257,16 @@ class CocoCalibDataReader:
         return batch
 
 
-def _graph_input_name(fp32_path: Path) -> str:
+def _graph_input(fp32_path: Path) -> tuple[str, int]:
+    """Non-initializer graph input name and its static batch size (1 if dynamic)."""
     model = onnx.load(str(fp32_path))
     initializers = {init.name for init in model.graph.initializer}
     for value in model.graph.input:
-        if value.name not in initializers:
-            return value.name
+        if value.name in initializers:
+            continue
+        dims = value.type.tensor_type.shape.dim
+        batch = int(dims[0].dim_value) if dims and dims[0].dim_value > 0 else 1
+        return value.name, batch
     raise ValueError(f"no non-initializer graph input in {fp32_path}")
 
 
@@ -187,18 +287,21 @@ def export_int8(
         quantize_static,
     )
 
-    input_name = _graph_input_name(fp32_path)
+    input_name, batch_size = _graph_input(fp32_path)
     prep = load_preprocessing(models.pipeline_json_path(fp32_path), identity)
     images = calib_image_paths(coco_cache, calib_image_count, person_only=calib_person_only)
     scope = "person-only " if calib_person_only else ""
-    print(f"int8 calibration: {len(images)} {scope}images from {coco_cache}")
+    print(
+        f"int8 calibration: {len(images)} {scope}images at batch {batch_size} "
+        f"from {coco_cache}"
+    )
     if calib_person_only and not getattr(identity, "person_only", False):
         print(
             f"warning: person-only calibration for '{identity.model_id}', which is not a "
             "person-only model; accuracy for other classes may degrade"
         )
     stacked = preprocess_paths(images, prep)
-    reader = CocoCalibDataReader(stacked, input_name)
+    reader = CocoCalibDataReader(stacked, input_name, batch_size=batch_size)
 
     # QDQ per-channel quantization emits DequantizeLinear with an `axis`
     # attribute, which requires ONNX opset >= 13 (mmdeploy exports opset 11).
