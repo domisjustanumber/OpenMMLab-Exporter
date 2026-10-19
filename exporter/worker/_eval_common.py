@@ -13,7 +13,6 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 sys.path.insert(0, "/repo")
@@ -74,6 +73,11 @@ def write_derived_cfg(
     Keeps the base dataset type and pipeline (they already match the model);
     for pose the dataset type is switched to mmpose's COCO 17-keypoint
     CocoDataset so person_keypoints_val2017.json decodes correctly.
+
+    Loader workers are disabled: the training configs inherit 10 persistent
+    workers, which exhaust the container's default /dev/shm and die with a
+    bus error during evaluation. Single-process loading is fast enough here
+    because inference, not decoding, dominates the run.
     """
     ann = ann_file(coco_root, pose).replace("\\", "/")
     imgs = img_dir(coco_root).replace("\\", "/")
@@ -82,6 +86,8 @@ def write_derived_cfg(
         "test_dataloader = dict(",
         f"    batch_size={batch_size},",
         "    drop_last=True,",
+        "    num_workers=0,",
+        "    persistent_workers=False,",
         "    dataset=dict(",
     ]
     if pose:
@@ -101,6 +107,15 @@ def write_derived_cfg(
     )
     Path(out_path).write_text("\n".join(lines) + "\n", encoding="utf-8")
     return out_path
+
+
+def configure_onnx_eval_dataloader(config: dict, batch_size: int) -> dict:
+    """Set deterministic, single-process loading for ONNX evaluation."""
+    config["batch_size"] = batch_size
+    config["drop_last"] = True
+    config["num_workers"] = 0
+    config["persistent_workers"] = False
+    return config
 
 
 def run_command(command: list[str]) -> None:
@@ -175,6 +190,8 @@ def evaluate_pkl(
     coco_gt = COCO(ann)
 
     results: list[dict] = []
+    candidate_count = 0
+    max_candidate_score = None
     for sample in samples:
         image_id = int(sample["img_id"]) if isinstance(sample, dict) else int(sample.img_id)
         pred = sample["pred_instances"] if isinstance(sample, dict) else sample.pred_instances
@@ -187,6 +204,7 @@ def evaluate_pkl(
 
             keypoints = np.asarray(keypoints)
             kpt_scores = np.asarray(kpt_scores)
+            candidate_count += len(keypoints)
             for person, scores in zip(keypoints, kpt_scores):
                 mapped = person[WHOLEBODY133_TO_COCO17]
                 kpts: list[float] = []
@@ -204,6 +222,16 @@ def evaluate_pkl(
             bboxes = pred["bboxes"] if isinstance(pred, dict) else pred.bboxes
             labels = pred["labels"] if isinstance(pred, dict) else pred.labels
             scores = pred["scores"] if isinstance(pred, dict) else pred.scores
+            score_values = (
+                scores.detach().cpu().numpy() if hasattr(scores, "detach") else np.asarray(scores)
+            )
+            candidate_count += int(score_values.size)
+            if score_values.size:
+                sample_max = float(np.max(score_values))
+                max_candidate_score = (
+                    sample_max if max_candidate_score is None
+                    else max(max_candidate_score, sample_max)
+                )
             if apply_nms:
                 bboxes, labels, scores = _consumer_nms(bboxes, labels, scores)
             for box, label, score in zip(bboxes, labels, scores):
@@ -218,15 +246,21 @@ def evaluate_pkl(
                 )
 
     if not results:
-        raise RuntimeError(f"no predictions extracted from {pkl_path}")
+        if pose:
+            diagnostic = f"{candidate_count} pose candidate(s) returned by the model"
+        else:
+            diagnostic = (
+                f"{candidate_count} detection candidate(s) returned by the model, "
+                f"max score={max_candidate_score}; consumer score threshold=0.05 "
+                "when NMS is enabled"
+            )
+        raise RuntimeError(
+            f"evaluation produced no COCO predictions from {len(samples)} image(s); "
+            f"{diagnostic}. This indicates invalid model outputs or a "
+            "preprocessing/postprocessing mismatch."
+        )
 
-    import json as _json
-    import tempfile as _tempfile
-
-    dt_path = os.path.join(_tempfile.mkdtemp(prefix="rtm_eval_"), "results.json")
-    with open(dt_path, "w") as handle:
-        _json.dump(results, handle)
-    coco_dt = coco_gt.loadRes(dt_path)
+    coco_dt = coco_gt.loadRes(results)
 
     evaluator = COCOeval(coco_gt, coco_dt, iouType="keypoints" if pose else "bbox")
     evaluator.evaluate()
@@ -244,8 +278,12 @@ def evaluate_pkl(
         person_index = list(evaluator.params.catIds).index(person_id)
         precision = evaluator.eval["precision"]  # [T, R, K, A, M] (K = axis 2)
         recall = evaluator.eval["recall"]  # [T, K, A, M] (K = axis 1)
-        person_ap = float(np.take(precision, person_index, axis=2).mean())
-        person_ar = float(np.take(recall, person_index, axis=1).mean())
+        person_precision = np.take(precision, person_index, axis=2)
+        person_recall = np.take(recall, person_index, axis=1)
+        valid_precision = person_precision[person_precision >= 0]
+        valid_recall = person_recall[person_recall >= 0]
+        person_ap = float(valid_precision.mean()) if valid_precision.size else 0.0
+        person_ar = float(valid_recall.mean()) if valid_recall.size else 0.0
         detail.update({"person_ap": person_ap, "person_ar": person_ar})
         ap, ar = person_ap, person_ar
     else:

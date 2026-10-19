@@ -1,9 +1,97 @@
 import json
+import sys
+from types import ModuleType
 from pathlib import Path
 
+import pytest
 from exporter import models, validation
+from exporter.worker import _eval_common
 from PIL import Image
 import numpy as np
+
+
+def test_write_derived_cfg_disables_inherited_dataloader_workers(tmp_path):
+    out = _eval_common.write_derived_cfg(
+        "/repo/mmdeploy-convert/model_cfgs/rtmdet_x.py",
+        str(tmp_path / "_model_cfg.py"),
+        coco_root="/repo/coco_cache",
+        batch_size=3,
+        pose=False,
+    )
+
+    text = Path(out).read_text(encoding="utf-8")
+    assert "batch_size=3," in text
+    assert "drop_last=True," in text
+    assert "num_workers=0," in text
+    assert "persistent_workers=False," in text
+
+
+def test_configure_onnx_eval_dataloader_disables_inherited_workers():
+    config = {
+        "batch_size": 5,
+        "drop_last": False,
+        "num_workers": 10,
+        "persistent_workers": True,
+    }
+
+    result = _eval_common.configure_onnx_eval_dataloader(config, 2)
+
+    assert result == {
+        "batch_size": 2,
+        "drop_last": True,
+        "num_workers": 0,
+        "persistent_workers": False,
+    }
+
+
+@pytest.mark.parametrize("person_only", [False, True])
+def test_evaluate_pkl_rejects_empty_detections(
+    tmp_path, monkeypatch, person_only
+):
+    class FakeCOCO:
+        def __init__(self, ann_file=None):
+            self.dataset = {
+                "images": [{"id": 1}],
+                "categories": [{"id": 1, "name": "person"}],
+                "annotations": [{"id": 1, "image_id": 1, "category_id": 1}],
+            }
+
+        def createIndex(self):
+            self.indexed_annotations = self.dataset["annotations"]
+
+        def loadRes(self, results):
+            raise AssertionError(f"loadRes should not receive empty results: {results}")
+
+    mmengine = ModuleType("mmengine")
+    mmengine.load = lambda path: [
+        {
+            "img_id": 1,
+            "pred_instances": {
+                "bboxes": [],
+                "labels": [],
+                "scores": [],
+            },
+        }
+    ]
+    coco_module = ModuleType("pycocotools.coco")
+    coco_module.COCO = FakeCOCO
+    cocoeval_module = ModuleType("pycocotools.cocoeval")
+    cocoeval_module.COCOeval = object
+    package_module = ModuleType("pycocotools")
+    monkeypatch.setitem(sys.modules, "mmengine", mmengine)
+    monkeypatch.setitem(sys.modules, "pycocotools", package_module)
+    monkeypatch.setitem(sys.modules, "pycocotools.coco", coco_module)
+    monkeypatch.setitem(sys.modules, "pycocotools.cocoeval", cocoeval_module)
+
+    with pytest.raises(RuntimeError, match="evaluation produced no COCO predictions") as exc:
+        _eval_common.evaluate_pkl(
+            str(tmp_path / "predictions.pkl"),
+            str(tmp_path),
+            batch_size=1,
+            pose=False,
+            person_only=person_only,
+        )
+    assert "0 detection candidate(s)" in str(exc.value)
 
 
 def _write(p: Path, content: str) -> Path:
@@ -32,7 +120,7 @@ def test_weights_sha256_stable(tmp_path):
 
 
 def test_baseline_cache_path_and_flow(tmp_path, monkeypatch):
-    identity = models.RTMDET_BY_SIZE["nano"]
+    identity = models.RTMDET_PERSON_BY_SIZE["nano"]
     weights = _fake_weights(tmp_path, identity.weights)
     monkeypatch.setattr(models, "PTH_DIR", tmp_path / "mmdeploy-convert" / "pth")
     cache_root = tmp_path / "eval_cache"
@@ -100,7 +188,7 @@ def test_baseline_uses_baseline_cfg_and_pose_flag(tmp_path, monkeypatch):
 
 
 def test_validate_onnx_fills_drop_last_stats(tmp_path, monkeypatch):
-    identity = models.RTMDET_BY_SIZE["tiny"]
+    identity = models.RTMDET_COCO_BY_SIZE["tiny"]
     monkeypatch.setattr(validation, "run_worker", lambda *a, **k: None)
     monkeypatch.setattr(validation, "count_val_images", lambda cache: 10)
     metrics_path = validation._metrics_out(tmp_path, f"{identity.model_id}_fp32_b4_metrics.json")

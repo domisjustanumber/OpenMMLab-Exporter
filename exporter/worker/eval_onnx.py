@@ -72,26 +72,33 @@ def main() -> int:
     test_dataloader_cfg = deepcopy(model_cfg["test_dataloader"])
     dataset = task_processor.build_dataset(test_dataloader_cfg["dataset"])
     test_dataloader_cfg["dataset"] = dataset
-    test_dataloader_cfg["batch_size"] = args.batch
-    test_dataloader_cfg["drop_last"] = True
+    common.configure_onnx_eval_dataloader(test_dataloader_cfg, args.batch)
     dataloader = task_processor.build_dataloader(test_dataloader_cfg)
+    print(
+        f"starting ONNX evaluation: {len(dataset)} images, batch {args.batch}, "
+        "dataloader workers 0",
+        flush=True,
+    )
 
     model = task_processor.build_backend_model(
         [args.onnx], data_preprocessor_updater=task_processor.update_data_preprocessor
     )
+    print("ONNX backend ready; beginning inference", flush=True)
 
     predictions = []
     for index, data in enumerate(dataloader):
+        if index == 0:
+            print("first ONNX evaluation batch loaded", flush=True)
         preds = model.test_step(data)
         if not isinstance(preds, (list, tuple)):
             preds = [preds]
         predictions.extend(preds)
         if (index + 1) % 50 == 0:
-            print(f"evaluated {(index + 1) * args.batch} images")
+            print(f"evaluated {(index + 1) * args.batch} images", flush=True)
 
     pkl_path = os.path.join(work_dir, "predictions.pkl")
     mmengine.dump(predictions, pkl_path)
-    print(f"collected {len(predictions)} predictions")
+    print(f"collected {len(predictions)} predictions; running COCO metrics", flush=True)
 
     metrics = common.evaluate_pkl(
         pkl_path, args.coco_root, args.batch, args.pose,
@@ -99,6 +106,7 @@ def main() -> int:
         apply_nms=True,
     )
     common.write_metrics(args.out, metrics)
+    print(f"wrote evaluation metrics: {args.out}", flush=True)
     try:
         model.destroy()
     except AttributeError:

@@ -344,8 +344,13 @@ def run_worker(
     command = [
         "docker", "run", "--rm",
         "--entrypoint", "python3",
+        # Docker's default /dev/shm is 64 MB, which is too small for any
+        # accidental dataloader multiprocessing (PyTorch reports it as a
+        # "Bus error" in a loader worker).
+        "--shm-size", "2g",
         "-v", f"{models.REPO_ROOT}:{CONTAINER_REPO}",
         "-e", "TZ=UTC",
+        "-e", "PYTHONUNBUFFERED=1",
     ]
     if coco_cache is not None:
         command.append("-v")
@@ -356,9 +361,19 @@ def run_worker(
     command.append(models.DOCKER_IMAGE)
     command.append(f"{CONTAINER_REPO}/exporter/worker/{script}")
     command.extend(args)
-    result = subprocess.run(command, capture_output=True, text=True)
-    if result.stdout:
-        print(result.stdout, end="")
+    process = subprocess.Popen(
+        command,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    assert process.stdout is not None
+    output: list[str] = []
+    for line in process.stdout:
+        output.append(line)
+        print(line, end="", flush=True)
+    returncode = process.wait()
+    result = subprocess.CompletedProcess(command, returncode, stdout="".join(output), stderr="")
     if check and result.returncode != 0:
         tail = "\n".join((result.stdout + result.stderr).splitlines()[-30:])
         raise RuntimeError(f"worker {script} failed (exit {result.returncode}):\n{tail}")

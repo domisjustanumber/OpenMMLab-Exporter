@@ -1,3 +1,4 @@
+from io import StringIO
 import subprocess
 from pathlib import Path
 
@@ -13,15 +14,24 @@ def test_host_to_container_maps_repo_paths(tmp_path):
         docker_runner.host_to_container(tmp_path / "outside.onnx")
 
 
-def test_run_worker_argv(monkeypatch):
+def test_run_worker_argv(monkeypatch, capsys):
     captured = {}
 
-    def fake_run(command, capture_output, text):
-        captured["command"] = command
-        return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+    class FakeProcess:
+        def __init__(self, command, **kwargs):
+            captured["command"] = command
+            captured["kwargs"] = kwargs
+            self.stdout = StringIO("worker output\n")
 
-    monkeypatch.setattr(docker_runner.subprocess, "run", fake_run)
-    docker_runner.run_worker(
+        def wait(self):
+            assert self.stdout.tell() == len("worker output\n")
+            return 0
+
+    def fake_popen(command, **kwargs):
+        return FakeProcess(command, **kwargs)
+
+    monkeypatch.setattr(docker_runner.subprocess, "Popen", fake_popen)
+    result = docker_runner.run_worker(
         "eval_pth.py",
         ["--model-cfg", "/repo/mmdeploy-convert/model_cfgs/x.py", "--batch", "2"],
         coco_cache=Path("C:/cache"),
@@ -31,16 +41,27 @@ def test_run_worker_argv(monkeypatch):
     assert "python3" in command
     assert command[command.index(models.DOCKER_IMAGE) + 1] == "/repo/exporter/worker/eval_pth.py"
     assert "--gpus" in command
+    assert "-e" in command
+    assert "PYTHONUNBUFFERED=1" in command
+    assert command[command.index("--shm-size") + 1] == "2g"
+    assert captured["kwargs"]["stdout"] == subprocess.PIPE
+    assert captured["kwargs"]["stderr"] == subprocess.STDOUT
     coco_mount = next(a for a in command if "coco_cache:ro" in a)
     assert coco_mount.endswith(":/repo/coco_cache:ro")
     assert "-v" in command
+    assert result.stdout == "worker output\n"
+    assert capsys.readouterr().out == "worker output\n"
 
 
 def test_run_worker_check_raises(monkeypatch):
-    def fake_run(command, capture_output, text):
-        return subprocess.CompletedProcess(command, 3, stdout="boom", stderr="")
+    class FakeProcess:
+        def __init__(self, command, **kwargs):
+            self.stdout = StringIO("boom\n")
 
-    monkeypatch.setattr(docker_runner.subprocess, "run", fake_run)
+        def wait(self):
+            return 3
+
+    monkeypatch.setattr(docker_runner.subprocess, "Popen", FakeProcess)
     with pytest.raises(RuntimeError, match="boom"):
         docker_runner.run_worker("eval_pth.py", [])
 
