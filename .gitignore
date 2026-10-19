@@ -26,7 +26,7 @@ build/
 eval_cache/
 
 # Scratch/dataset dirs that are never part of the export pipeline
-# (the real COCO val2017 root lives outside the repo, at ../_coco_data/coco_val2017)
+# (the real COCO val2017 root lives outside the repo, at ../_datasets/coco_data/coco_val2017)
 coco_cache/
 pycoco/
 

@@ -1,4 +1,4 @@
-"""Image preprocessing shared by int8 calibration and the ONNX FPS benchmark.
+"""Image preprocessing shared by sidecar generation and the ONNX FPS benchmark.
 
 Parameters are derived from the exported model's mmdeploy ``pipeline.json`` when
 available (single source of truth, never hardcoded model-specific constants),
@@ -164,12 +164,3 @@ def load_image(path: Path) -> np.ndarray:
     """Decode an image file to HWC uint8 (RGB)."""
     with Image.open(path) as img:
         return np.asarray(img.convert("RGB"))
-
-
-def preprocess_image(path: Path, prep: Preprocessing) -> np.ndarray:
-    return preprocess_array(load_image(Path(path)), prep)
-
-
-def preprocess_paths(paths: list[Path], prep: Preprocessing) -> np.ndarray:
-    """Batch of image paths -> [N, 3, H, W] float32."""
-    return np.stack([preprocess_image(p, prep) for p in paths]).astype(np.float32)

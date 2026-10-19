@@ -4,12 +4,10 @@ from pathlib import Path
 import numpy as np
 import onnx
 import onnxruntime as ort
-import pytest
 from onnx import helper
-from PIL import Image
 
-from exporter import models, quantize
-from exporter.export_onnx import make_dynamic_test_model, specialize_batch
+from exporter import quantize
+from exporter.export_onnx import make_dynamic_test_model
 
 
 def _tiny_fp32(path: Path) -> Path:
@@ -34,28 +32,6 @@ def _tiny_fp32_with_cast(path: Path) -> Path:
     model.ir_version = 10
     onnx.save(model, str(path))
     return path
-
-
-def _make_coco_cache(root: Path, count: int) -> Path:
-    val_dir = root / "coco" / "images" / "val2017"
-    val_dir.mkdir(parents=True)
-    rng = np.random.default_rng(7)
-    for i in range(count):
-        Image.fromarray(rng.integers(0, 255, (16, 16, 3), dtype=np.uint8)).save(val_dir / f"{i:012d}.jpg")
-    return root
-
-
-def _write_instances_annotations(root: Path, person_ids: list[int]) -> None:
-    import json
-
-    ann_dir = root / "coco" / "annotations"
-    ann_dir.mkdir(parents=True, exist_ok=True)
-    doc = {
-        "categories": [{"id": 1, "name": "person"}, {"id": 2, "name": "bicycle"}],
-        "annotations": [{"image_id": i, "category_id": 1} for i in person_ids]
-        + [{"image_id": 999999, "category_id": 2}],
-    }
-    (ann_dir / "instances_val2017.json").write_text(json.dumps(doc), encoding="utf-8")
 
 
 def test_export_fp16_keeps_fp32_io(tmp_path):
@@ -136,85 +112,3 @@ def test_export_fp16_summarizes_clamp_warnings(tmp_path, capsys):
 
     assert "clamped 1 constant value" in capsys.readouterr().out
     assert not [w for w in caught if "will be truncated" in str(w.message)]
-
-
-def test_calib_image_paths_deterministic_subset(tmp_path):
-    cache = _make_coco_cache(tmp_path / "cache", 7)
-    subset = quantize.calib_image_paths(cache, 3)
-    assert len(subset) == 3
-    assert subset == quantize.calib_image_paths(cache, 3)
-    assert all(p.is_file() for p in quantize.calib_image_paths(cache, 100))
-    with pytest.raises(FileNotFoundError):
-        quantize.calib_image_paths(tmp_path / "missing", 5)
-
-
-def test_coco_calib_reader_batches():
-    stacked = np.zeros((5, 3, 8, 8), dtype=np.float32)
-    reader = quantize.CocoCalibDataReader(stacked, "input", batch_size=2)
-    batches = []
-    while (batch := reader.get_next()) is not None:
-        batches.append(batch["input"])
-    assert len(batches) == 2  # only complete batches
-    assert all(batch.shape[0] == 2 for batch in batches)
-    with pytest.raises(ValueError):
-        quantize.CocoCalibDataReader(stacked[:1], "input", batch_size=2)
-
-
-def test_export_int8_produces_runnable_qdq_model(tmp_path):
-    from types import SimpleNamespace
-
-    src = _tiny_fp32(tmp_path / "fp32.onnx")
-    cache = _make_coco_cache(tmp_path / "cache", 3)
-    # 8x8 identity so calibration inputs match the tiny model's input shape
-    identity = SimpleNamespace(input_height=8, input_width=8)
-    out = tmp_path / "int8.onnx"
-    quantize.export_int8(src, out, identity=identity, coco_cache=cache, calib_image_count=3)
-    session = ort.InferenceSession(str(out), providers=["CPUExecutionProvider"])
-    x = np.random.default_rng(0).normal(size=(1, 3, 8, 8)).astype(np.float32)
-    result = session.run(None, {"x": x})[0]
-    assert np.isfinite(result).all()
-
-
-def test_export_int8_calibrates_at_static_batch(tmp_path):
-    from types import SimpleNamespace
-
-    src = _tiny_fp32(tmp_path / "fp32.onnx")
-    batched = specialize_batch(src, tmp_path / "fp32_b2.onnx", 2)
-    cache = _make_coco_cache(tmp_path / "cache", 4)
-    identity = SimpleNamespace(input_height=8, input_width=8)
-    out = tmp_path / "int8.onnx"
-    quantize.export_int8(
-        batched, out, identity=identity, coco_cache=cache, calib_image_count=4
-    )
-    session = ort.InferenceSession(str(out), providers=["CPUExecutionProvider"])
-    x = np.random.default_rng(0).normal(size=(2, 3, 8, 8)).astype(np.float32)
-    result = session.run(None, {"x": x})[0]
-    assert result.shape[0] == 2
-
-
-def test_person_image_ids_reads_annotations(tmp_path):
-    cache = _make_coco_cache(tmp_path / "cache", 4)
-    _write_instances_annotations(cache, person_ids=[2, 0, 2])
-    assert quantize.person_image_ids(cache) == {0, 2}
-    with pytest.raises(FileNotFoundError):
-        quantize.person_image_ids(tmp_path / "no_annotations")
-
-
-def test_calib_image_paths_person_only_filters(tmp_path):
-    cache = _make_coco_cache(tmp_path / "cache", 6)
-    _write_instances_annotations(cache, person_ids=[1, 3, 5])
-    subset = quantize.calib_image_paths(cache, 100, person_only=True)
-    assert [p.name for p in subset] == [
-        "000000000001.jpg",
-        "000000000003.jpg",
-        "000000000005.jpg",
-    ]
-    # the stride is applied after filtering
-    strided = quantize.calib_image_paths(cache, 2, person_only=True)
-    assert [p.name for p in strided] == ["000000000001.jpg", "000000000005.jpg"]
-
-
-def test_calib_person_only_requires_annotations(tmp_path):
-    cache = _make_coco_cache(tmp_path / "cache", 3)
-    with pytest.raises(FileNotFoundError):
-        quantize.calib_image_paths(cache, 2, person_only=True)

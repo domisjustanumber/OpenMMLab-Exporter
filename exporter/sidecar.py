@@ -40,7 +40,6 @@ _DTYPE_NAMES = {
     onnx.TensorProto.FLOAT: "float32",
     onnx.TensorProto.FLOAT16: "float16",
     onnx.TensorProto.UINT8: "uint8",
-    onnx.TensorProto.INT8: "int8",
     onnx.TensorProto.INT32: "int32",
     onnx.TensorProto.INT64: "int64",
     onnx.TensorProto.BOOL: "bool",
@@ -150,10 +149,6 @@ def _input_block(contracts: dict, prep, *, pose: bool) -> dict:
         "normalization": _normalization_mode(prep),
         "resize": resize,
     }
-    if any(dtype in ("uint8", "int8") for dtype in dtype_map.values()):
-        block["normalization_by_precision"] = {
-            precision: "none" for precision, dtype in dtype_map.items() if dtype in ("uint8", "int8")
-        }
     return block
 
 

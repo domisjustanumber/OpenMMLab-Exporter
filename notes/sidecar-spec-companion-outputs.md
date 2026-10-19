@@ -91,7 +91,7 @@ Example — MMDeploy-style split detector outputs:
 ```yaml
 outputs:
   - name: dets
-    dtype: {fp32: float32, fp16: float32, int8: float32}
+    dtype: {fp32: float32, fp16: float32}
     shape: [-1, -1, -1]     # instance dim dynamic; width from `fields`
     rank: 3
     semantic: detections
@@ -264,7 +264,7 @@ role: [object_detector]
 
 input:
   name: input
-  dtype: {fp32: float32, fp16: float32, int8: float32}
+  dtype: {fp32: float32, fp16: float32}
   layout: NCHW
   normalization: imagenet_bgr
   resize: {method: letterbox, preserve_aspect_ratio: false, interpolation: linear}
@@ -274,13 +274,13 @@ batching:
 
 outputs:
   - name: dets
-    dtype: {fp32: float32, fp16: float32, int8: float32}
+    dtype: {fp32: float32, fp16: float32}
     shape: [-1, -1, -1]
     rank: 3
     semantic: detections
     fields: [x1, y1, x2, y2, score]
   - name: labels
-    dtype: {fp32: int64, fp16: int64, int8: int64}
+    dtype: {fp32: int64, fp16: int64}
     shape: [-1, -1]
     rank: 2
     semantic: class_ids
@@ -298,7 +298,7 @@ decode:
   # max_detections_default omitted — host default (300) applies
 
 sizes:
-  medium:
+  tiny:
     input:
       shape: [-1, 3, 640, 640]
       resize:
@@ -308,7 +308,7 @@ sizes:
         "1":
           precision_artifacts:
             fp32:
-              filename: rtmdet-medium_b1_fp32.onnx
+              filename: rtmdet-tiny_b1_fp32.onnx
 ```
 
 ---

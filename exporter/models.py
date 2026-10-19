@@ -44,7 +44,9 @@ CONTAINER_PTH = f"{CONTAINER_DATA}/pth"
 #   <root>/coco/images/val2017/*.jpg
 #   <root>/coco/annotations/{instances,person_keypoints}_val2017.json
 # Override with --coco-cache / OPENMMLAB_EXPORTER_COCO_CACHE.
-_DEFAULT_COCO_CACHE = REPO_ROOT.parent / "_coco_data" / "coco_val2017"
+_DEFAULT_COCO_CACHE = (
+    REPO_ROOT.parent / "_datasets" / "coco_data" / "coco_val2017"
+)
 
 ROLE_OBJECT_DETECTOR = "object_detector"
 ROLE_POSE_ESTIMATOR = "pose_estimator"
@@ -78,7 +80,7 @@ DATASET_NAME = "coco_val2017"
 
 
 def default_coco_cache() -> Path | None:
-    """Shared dataset root (`../_coco_data/coco_val2017`), or None if absent."""
+    """Shared dataset root (`../_datasets/coco_data/coco_val2017`), or None if absent."""
     return _DEFAULT_COCO_CACHE if _DEFAULT_COCO_CACHE.is_dir() else None
 
 

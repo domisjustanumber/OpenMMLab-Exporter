@@ -18,11 +18,11 @@ def test_parse_defaults():
 
 def test_parse_lists_and_sizes():
     args = export_all.parse_args([
-        "--detectors", "--sizes", "[nano,medium]", "--batch", "1,4", "--fp32", "--int8",
+        "--detectors", "--sizes", "[nano,medium]", "--batch", "1,4", "--fp32",
     ])
     assert args.sizes == ("nano", "medium")
     assert args.batches == (1, 4)
-    assert export_all._selected_precisions(args) == ("fp32", "int8")
+    assert export_all._selected_precisions(args) == ("fp32",)
 
 
 def test_precision_default_is_fp16():
@@ -73,7 +73,7 @@ def test_medium_selection_dry_run_includes_both_families(capsys):
 
 
 def _fake_modules(monkeypatch, tmp_path):
-    calls = {"export_fp32": 0, "fp16": 0, "int8": 0, "baseline": 0, "validate": 0, "benchmark": 0,
+    calls = {"export_fp32": 0, "fp16": 0, "baseline": 0, "validate": 0, "benchmark": 0,
              "reports": 0, "sidecar": 0, "overviews": 0}
 
     def export_fp32(identity, batch, exports_root, *, build_root=None, build=True, weights_source=None):
@@ -87,11 +87,6 @@ def _fake_modules(monkeypatch, tmp_path):
     def fp16(src, dst):
         calls["fp16"] += 1
         Path(dst).write_bytes(b"fp16")
-        return dst
-
-    def int8(src, dst, **kwargs):
-        calls["int8"] += 1
-        Path(dst).write_bytes(b"int8")
         return dst
 
     def baseline(identity, batch, *, coco_cache, build_root=None, weights_source=None):
@@ -115,7 +110,6 @@ def _fake_modules(monkeypatch, tmp_path):
     monkeypatch.setattr(export_all.export_onnx, "export_fp32_onnx", export_fp32)
     monkeypatch.setattr(export_all.docker_runner, "ensure_image", lambda *args, **kwargs: None)
     monkeypatch.setattr(export_all.quantize, "export_fp16", fp16)
-    monkeypatch.setattr(export_all.quantize, "export_int8", int8)
     monkeypatch.setattr(export_all.validation, "get_or_create_source_baseline", baseline)
     monkeypatch.setattr(export_all.validation, "validate_onnx_artifact", validate)
     monkeypatch.setattr(export_all.benchmark, "benchmark_onnx", bench)
@@ -172,15 +166,3 @@ def test_main_skip_validation_flag(tmp_path, monkeypatch):
     from exporter import report
     payload = report.load_report(artifact)
     assert payload["performance"]["converted"]["ap"] is None
-
-
-def test_main_int8_uses_coco_cache(tmp_path, monkeypatch):
-    calls = _fake_modules(monkeypatch, tmp_path)
-    exports_root = tmp_path / "exports"
-    assert export_all.main([
-        "--pose", "--sizes", "m", "--batch", "1", "--int8",
-        "--exports-root", str(exports_root), "--coco-cache", str(tmp_path),
-    ]) == 0
-    assert calls["int8"] == 1
-    artifact = models.artifact_path(models.RTMW_BY_SIZE["m"], 1, "int8", exports_root)
-    assert artifact.is_file()

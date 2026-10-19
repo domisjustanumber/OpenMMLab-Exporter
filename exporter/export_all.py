@@ -58,11 +58,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         default=(models.DEFAULT_BATCH_SIZE,))
     parser.add_argument("--fp32", action="store_true")
     parser.add_argument("--fp16", action="store_true")
-    parser.add_argument("--int8", action="store_true")
-    parser.add_argument("--calib-person-only", action="store_true",
-                        help="restrict int8 calibration to COCO images containing a person")
     parser.add_argument("--coco-cache", type=str, default=None,
-                        help="COCO val2017 cache (default: ../_coco_data/coco_val2017)")
+                        help="COCO val2017 cache (default: ../_datasets/coco_data/coco_val2017)")
     parser.add_argument("--exports-root", type=Path, default=models.EXPORTS_ROOT,
                         help="publishable output: artifacts, reports, sidecars, overviews")
     parser.add_argument("--build-root", type=Path, default=models.BUILD_ROOT,
@@ -173,14 +170,6 @@ def main(argv: list[str] | None = None) -> int:
         )
         if precision == "fp16":
             quantize.export_fp16(fp32_artifact, artifact)
-        elif precision == "int8":
-            quantize.export_int8(
-                fp32_artifact,
-                artifact,
-                identity=identity,
-                coco_cache=coco_cache,
-                calib_person_only=args.calib_person_only,
-            )
         if precision != "fp32":
             import shutil
 

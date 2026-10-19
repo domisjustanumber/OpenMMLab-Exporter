@@ -13,7 +13,7 @@ filename, so a truncated or substituted file is rejected rather than baked into
 an image.
 
 COCO val2017 is deliberately *not* handled here: it lives in the shared dataset
-root outside this checkout (``../_coco_data/coco_val2017``) and is fetched by
+root outside this checkout (``../_datasets/coco_data/coco_val2017``) and is fetched by
 Ultralytics-Exporter's ``yolo_coco_dataset.py``. A second downloader writing into
 ``mmdeploy-convert/data/coco/`` only produced a directory nothing read.
 """

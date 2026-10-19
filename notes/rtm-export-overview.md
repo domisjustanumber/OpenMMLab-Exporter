@@ -1,6 +1,6 @@
 # Repository Architecture: `OpenMMLab-Exporter` (branch `onnx-only`)
 
-This repo is **ONNX-only** — a single host-side Python package `exporter/` (ONNX at fp32/fp16/int8, fixed batch, COCO val2017 validation reports, skellytracker YAML sidecars). Feature-matched to the author's Ultralytics-Exporter project.
+This repo is **ONNX-only** — a single host-side Python package `exporter/` (ONNX at fp32/fp16, fixed batch, COCO val2017 validation reports, skellytracker YAML sidecars). Feature-matched to the author's Ultralytics-Exporter project.
 
 > The former **legacy TensorRT pipeline** (the `mmdeploy-convert/` scripts, root `*.ps1` drivers, TensorRT deploy configs, calibration/eval/summary tooling, and generated `output/` engines) has been **removed** so the repo only ever produces ONNX. The inputs still under `mmdeploy-convert/` — `pth/`, `model_cfgs/`, the `*_onnxruntime_dynamic-*.py` deploy cfgs, `Dockerfile.exporter` — are shared assets consumed by the ONNX pipeline. Per-file provenance (upstream URL, or "local only" where no upstream counterpart exists) is in `mmdeploy-convert/CONFIG_SOURCES.md`, guarded by `tests/test_config_sources.py`.
 
@@ -10,14 +10,14 @@ This repo is **ONNX-only** — a single host-side Python package `exporter/` (ON
 
 ### Current pipeline (`exporter/` → ONNX only)
 
-**Entry point:** `python -m exporter.export_all` (`exporter/export_all.py:115` `main()`). CLI flags: `--detectors/--pose`, `--sizes`, `--batch/--batches`, `--fp32/--fp16/--int8`, `--coco-cache`, `--exports-root`, `--skip-validation`, `--no-build`, `--dry-run` (`export_all.py:38-70`). Matrix = identities × batches × precisions (`build_matrix`, `export_all.py:73`).
+**Entry point:** `python -m exporter.export_all` (`exporter/export_all.py:115` `main()`). CLI flags: `--detectors/--pose`, `--sizes`, `--batch/--batches`, `--fp32/--fp16`, `--coco-cache`, `--exports-root`, `--skip-validation`, `--no-build`, `--dry-run` (`export_all.py:38-70`). Matrix = identities × batches × precisions (`build_matrix`, `export_all.py:73`).
 
-**Model enumeration:** `exporter/models.py` — a frozen dataclass registry `RtmModelIdentity` (`models.py:91-130`) with 6 RTMDet + 5 RTMW entries hardcoded as `RTMDET_MODELS`/`RTMW_MODELS` tuples (`models.py:135-242`). Each identity carries: weights filename (`pth/`), model config (`model_cfgs/`, a `_no-nms.py` raw-head variant), a `baseline_model_cfg` (the NMS variant used only for the PyTorch baseline eval), deploy/shape config (`deploy_cfgs/`), input H/W, class count. Constants: `PRECISIONS = ("fp32","fp16","int8")`, `DEFAULT_PRECISION = "fp16"`, `DEFAULT_BATCH_SIZE = 2`, `DATASET_NAME = "coco_val2017"` (`models.py:45-59`).
+**Model enumeration:** `exporter/models.py` — a frozen dataclass registry `RtmModelIdentity` (`models.py:91-130`) with 6 RTMDet + 5 RTMW entries hardcoded as `RTMDET_MODELS`/`RTMW_MODELS` tuples (`models.py:135-242`). Each identity carries: weights filename (`pth/`), model config (`model_cfgs/`, a `_no-nms.py` raw-head variant), a `baseline_model_cfg` (the NMS variant used only for the PyTorch baseline eval), deploy/shape config (`deploy_cfgs/`), input H/W, class count. Constants: `PRECISIONS = ("fp32","fp16")`, `DEFAULT_PRECISION = "fp16"`, `DEFAULT_BATCH_SIZE = 2`, `DATASET_NAME = "coco_val2017"` (`models.py:45-59`).
 
 **Control flow per variant** (`export_all.py:128-217`):
 1. Skip if both `*.report.json`+`*.report.html` exist and parse (`report.reports_complete`, `report.py:70`) — resume-by-report.
 2. `export_onnx.export_fp32_onnx()` (`export_onnx.py:91`) → dynamic fp32 ONNX, then `specialize_batch`.
-3. `quantize.export_fp16` or `quantize.export_int8` from the fp32 artifact (host-side).
+3. `quantize.export_fp16` from the fp32 artifact (host-side).
 4. Validation + CPU benchmark (unless `--skip-validation`).
 5. `report.build_report_payload` + `write_report_files` beside the artifact; sidecar rewritten.
 
@@ -40,7 +40,8 @@ build/                                                              # disposable
 exports/                                                            # publishable
 ├── report-overview-<UTCstamp>.{json,html}                          # run-level aggregate
 └── detectors/
-    ├── object_detectors/rtmdet/        → rtmdet.yaml sidecar + rtmdet-<size>_b<N>_<prec>.onnx(+pipeline/env/report)
+    ├── object_detectors/rtmdet/        → COCO 80-class models + rtmdet.yaml
+    ├── object_detectors/rtmdet-person/ → person-only models + rtmdet-person.yaml
     └── keypoint_detectors/rtmw/wholebody/ → rtmw-wholebody.yaml + rtmw-wholebody-<size>_b<N>_<prec>.onnx(...)
 ```
 The per-artifact `pipeline.json`/`env.json` stay in `exports/` because they describe
@@ -62,12 +63,7 @@ Naming: `artifact_filename()` = `f"{model_id}_b{batch_size}_{precision}.onnx"` (
 
 **fp16** (`exporter/quantize.py:67` `export_fp16`): `onnxconverter_common.float16.convert_float_to_float16(model, keep_io_types=True)` — graph weights/activations to fp16, model I/O stays fp32 (Ultralytics `quantize=16` behavior). Then `_sort_graph_nodes` (`quantize.py:32`, Kahn topological sort) because inserted Cast nodes can serialize after consumers; `onnx.checker` validation; atomic write.
 
-**int8** (`quantize.py:130` `export_int8`): ONNX Runtime `quantize_static` with:
-- `quant_format=QuantFormat.QDQ`, `activation_type=QuantType.QInt8`, `weight_type=QuantType.QInt8`, `per_channel=True`, `calibrate_method=CalibrationMethod.MinMax` (`quantize.py:177-186`)
-- Calibration data: **500 images**, deterministic evenly-strided subset of COCO val2017 (`calib_image_paths`, `quantize.py:88`), preprocessed with the model's own mmdeploy `pipeline.json` params (`preprocess.load_preprocessing`, `preprocess.py:59`; letterbox pad 114, ImageNet mean/std, `bgr_to_rgb`).
-- Opset handling: mmdeploy exports opset 11, but QDQ per-channel needs the `axis` attribute (opset ≥ 13) → `onnx.version_converter.convert_version(model, 13)` when needed; falls back to per-tensor weights if upgrade fails (`quantize.py:157-173`).
-
-Precision selection is CLI-flag driven (`_selected_precisions`, `export_all.py:33`; default fp16). Calibration dataset source: the shared `../_coco_data/coco_val2017` dataset root, outside both checkouts (env `OPENMMLAB_EXPORTER_COCO_CACHE` / `--coco-cache` override; `models.py:31-83`) — nothing is downloaded.
+Precision selection is CLI-flag driven (`_selected_precisions`, `export_all.py:33`; default fp16). Validation data source: the shared `../_datasets/coco_data/coco_val2017` dataset root, outside both checkouts (env `OPENMMLAB_EXPORTER_COCO_CACHE` / `--coco-cache` override; `models.py:31-83`) — nothing is downloaded.
 
 **The pipeline emits no TensorRT anywhere** — only ONNX; `docs/quant-comparison.md` is a generic precision-theory explainer (FP32→FP16 safe, FP8, INT8 calibration, FP4), not pipeline code. The former TensorRT build-time precision path (backend configs `tensorrt*.py`, `calib_data.h5` histograms, `generate_calib.py`) has been **removed**.
 
@@ -106,16 +102,16 @@ Mechanism instead: **export dynamic once, pin per batch** —
 
 **Definition:** one **family-level YAML sidecar** per model family declaring the consumer-side runtime contract for the skellytracker ecosystem (revised spec). Not per-artifact.
 
-**Writer:** `exporter/sidecar.py` — `build_sidecar` (`sidecar.py:249`) scans the family dir for well-formed artifacts (`models.find_family_artifacts`, regex `(?:ids)_b(\d+)_(fp32|fp16|int8)\.onnx$`, `models.py:339-361`), inspects each ONNX graph (`_graph_contract`, `sidecar.py:66` → input name/dtype/shape, per-output dtype/shape), and assembles:
+**Writer:** `exporter/sidecar.py` — `build_sidecar` (`sidecar.py:249`) scans the family dir for well-formed artifacts (`models.find_family_artifacts`, regex `(?:ids)_b(\d+)_(fp32|fp16)\.onnx$`, `models.py:339-361`), inspects each ONNX graph (`_graph_contract`, `sidecar.py:66` → input name/dtype/shape, per-output dtype/shape), and assembles:
 - `schema_version: v2024.09.1019` (`sidecar.py:27`), `model_id`, `display_name`, `role`
-- `input`: dtype **per precision** (read from actual graphs), layout NCHW, a **named** `normalization` mode (`imagenet_bgr` / `imagenet_rgb`, or a `custom` object if the preprocessing is not ImageNet), and `resize` (`letterbox` for detectors, `affine_person_crop` + `crop_policy` for the top-down pose family); the input `shape` is **not** top-level — it lives per size. Adds `normalization_by_precision: none` for int8/uint8 I/O
+- `input`: dtype **per precision** (read from actual graphs), layout NCHW, a **named** `normalization` mode (`imagenet_bgr` / `imagenet_rgb`, or a `custom` object if the preprocessing is not ImageNet), and `resize` (`letterbox` for detectors, `affine_person_crop` + `crop_policy` for the top-down pose family); the input `shape` is **not** top-level — it lives per size.
 - `batching: {batch_axis: 0}` — deliberately nothing about batch conversion
 - `outputs`: per-output dtype maps + spec semantics — detectors declare a single `detections` output (`fields: [x1,y1,x2,y2,score]`, `shape`/`rank`); pose declares `simcc_x`/`simcc_y` (with `keypoint_axis`/`keypoint_count`). The detector class-id tensor and the old `class_ids`/`keypoint_logits` semantics are gone (not in the spec's closed enum)
 - `decode`: detectors only (top level) — `box_format`, `class_id_base`, `person_class_id`, `score_field`, `may_include_non_person_classes`, `requires_nms: true`, `confidence_threshold_default: 0.7`; `max_detections` is emitted only when derivable (never `null`). Pose decode lives under `pose.decode` (`{method: simcc}`)
 - pose extras: `pose` (`estimator_type: top_down_single_person`, `requires_object_detector: true`, `landmark_schema: COCO_WholeBody`, 133 `tracked_points`, one named `wholebody` skeleton with **name-pair** edges from `exporter/wholebody_schema.py`) and `overlay` (a `skeleton` naming the connections entry + groups selecting edge subsets)
 - `sizes`: per-size `input.shape` + `resize.target_size`, and `onnx.batch_artifacts` (batch → precision → filename; a per-batch `output_shapes` **array of arrays** parallel to `outputs`, added only when a size ships >1 batch)
 
-`write_sidecar` (`sidecar.py:301`) atomically writes YAML (`yaml.safe_dump`, `explicit_start`) to `models.sidecar_path` — i.e. `exports/detectors/object_detectors/rtmdet/rtmdet.yaml` and `exports/detectors/keypoint_detectors/rtmw/wholebody/rtmw-wholebody.yaml` (`models.py:54-57`). Rewritten after **every** variant (and every skip) via `_safe_rewrite_sidecar` (`export_all.py:108`), so an interrupted run converges on the complete on-disk catalog; `SidecarError` is non-fatal. Tests in `tests/test_sidecar.py` cover detector/pose schema, family-contract mismatch, round-trip.
+`write_sidecar` (`sidecar.py:301`) atomically writes YAML (`yaml.safe_dump`, `explicit_start`) to `models.sidecar_path` — i.e. separate COCO `rtmdet.yaml` and person-only `rtmdet-person.yaml` sidecars, plus `rtmw-wholebody.yaml` (`models.py:54-57`). Rewritten after **every** variant (and every skip) via `_safe_rewrite_sidecar` (`export_all.py:108`), so an interrupted run converges on the complete on-disk catalog; `SidecarError` is non-fatal. Tests in `tests/test_sidecar.py` cover detector/pose schema, family-contract mismatch, round-trip.
 
 Note: sidecars do **not** carry mAP — metrics live only in the `*.report.json` files and overview JSONs. The report JSON does reference its sidecar path (`artifact.sidecar_path`).
 
@@ -126,10 +122,10 @@ Note: sidecars do **not** carry mAP — metrics live only in the `*.report.json`
 **Style:** hybrid config-and-code-driven. Model registry is code (frozen dataclasses in `models.py`), build configs are mmdeploy Python configs merged at runtime, everything else (paths, names, defaults) is centralized constants in `models.py`. Host-side orchestrator (`export_all.py`, plain stdlib + onnx/onnxruntime/onnxconverter-common/pyyaml, Python ≥ 3.14 via uv, `pyproject.toml`) delegates all mmdeploy/mmdet/mmpose work to short-lived **single-purpose Docker workers** (`exporter/worker/*`) spawned per step. Resume/idempotency: via report-file presence, shared across precisions. Errors: the pipeline aborts on worker failure. All writes are atomic (tmp + `os.replace`).
 
 **Docs:**
-- `Readme.md` — authoritative description of the current exporter: flags, output layout, precision mechanics (fp16 keep-io conversion, int8 QDQ MinMax per-channel on 500 images, opset 13 upgrade), validation report contents, sidecar contract, "batch conversion intentionally out of scope."
+- `Readme.md` — authoritative description of the current exporter: flags, output layout, precision mechanics (fp16 keep-io conversion), validation report contents, sidecar contract, "batch conversion intentionally out of scope."
 - `docs/quant-comparison.md` — precision-theory explainer (FP32/FP16/FP8/INT8/FP4 loss characteristics).
 - `docs/RTMDet_readme.md`, `docs/RTMPose_readme.md` — trimmed upstream OpenMMLab model-zoo readmes (source-checkpoint provenance); `docs/Skellycam ONNX_MODEL_SOURCES.md` — lists the ONNX URLs skellytracker downloads (context for the sidecar consumers).
 
-**Tests** (`tests/`, pytest): `test_export_cli.py` (CLI/matrix/resume pipeline), `test_export_onnx.py` (fp32 export + `specialize_batch` dim-pinning), `test_quantize.py` (fp16 keep-io conversion + int8 QDQ), `test_sidecar.py` (detector/pose schema, family-contract mismatch, round-trip), `test_validation.py`, `test_report.py`, `test_benchmark.py`, `test_docker_runner.py`, `test_models.py`, `test_preprocess.py`.
+**Tests** (`tests/`, pytest): `test_export_cli.py` (CLI/matrix/resume pipeline), `test_export_onnx.py` (fp32 export + `specialize_batch` dim-pinning), `test_quantize.py` (fp16 keep-io conversion), `test_sidecar.py` (detector/pose schema, family-contract mismatch, round-trip), `test_validation.py`, `test_report.py`, `test_benchmark.py`, `test_docker_runner.py`, `test_models.py`, `test_preprocess.py`.
 
-**Note for the report author:** the repo is now **ONNX-only**. The legacy TensorRT pipeline — and its `output/`, `calib_cache/`, `reference_onnx/` trees, `.pipeline_state/`, and the `full_run.ps1` / `subset_run.ps1` drivers — has been **removed**. Treat this repo as a single ONNX pipeline (host-side onnxruntime QDQ quantization, dynamic-graph dim-pinning for batch) when comparing architectures.
+**Note for the report author:** the repo is now **ONNX-only**. The legacy TensorRT pipeline — and its `output/`, `calib_cache/`, `reference_onnx/` trees, `.pipeline_state/`, and the `full_run.ps1` / `subset_run.ps1` drivers — has been **removed**. Treat this repo as a single ONNX pipeline (host-side fp16 conversion, dynamic-graph dim-pinning for batch) when comparing architectures.

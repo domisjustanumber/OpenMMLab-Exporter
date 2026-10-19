@@ -1,7 +1,7 @@
 # OpenMMLab-Exporter
 
 Export RTMDet (COCO detection) and RTMW (Halpe-133 wholebody pose) models to
-ONNX at fp32/fp16/int8 precisions and fixed batch sizes, with per-variant
+ONNX at fp32/fp16 precisions and fixed batch sizes, with per-variant
 COCO val2017 validation reports (PyTorch vs converted ONNX) and skellytracker
 family sidecars. Feature-matched to the
 [Ultralytics-Exporter](https://github.com/domisjustanumber/Ultralytics-Exporter)
@@ -116,12 +116,12 @@ exported graph is pinned.
 
 ## COCO val2017
 
-Validation and INT8 calibration read a shared COCO val2017 copy that lives
-outside both checkouts, so this repo and `Ultralytics-Exporter` use the same
+Validation reads a shared COCO val2017 copy that lives outside both
+checkouts, so this repo and `Ultralytics-Exporter` use the same
 images and annotations — nothing is downloaded:
 
 ```
-..\_coco_data\coco_val2017         (not a git repo; shared dataset root)
+..\_datasets\coco_data\coco_val2017  (not a git repo; shared dataset root)
 ├── coco\images\val2017\*.jpg
 ├── coco\annotations\{instances,person_keypoints}_val2017.json
 └── downloads\*.zip              (kept for offline re-extract)
@@ -140,14 +140,14 @@ uv run python -m exporter.export_all
 Select roles, sizes, batch sizes, and precision variants:
 
 ```bash
-uv run python -m exporter.export_all --detectors --pose --sizes=nano,medium,large --batch=1,2 --fp32 --fp16 --int8
+uv run python -m exporter.export_all --detectors --pose --sizes=nano,medium,large --batch=1,2 --fp32 --fp16
 ```
 
-Export every detector and pose model at batch sizes 1, 2, and 3 for all three
-precisions, calibrating int8 on person-containing images only:
+Export every detector and pose model at batch sizes 1, 2, and 3 for both
+precisions:
 
 ```bash
-uv run python -m exporter.export_all --detectors --pose --batch=1,2,3 --fp32 --fp16 --int8 --calib-person-only
+uv run python -m exporter.export_all --detectors --pose --batch=1,2,3 --fp32 --fp16
 ```
 
 Flags:
@@ -155,8 +155,7 @@ Flags:
 - `--detectors` exports RTMDet models. COCO 80-class and person-only detectors are written to separate `rtmdet/` and `rtmdet-person/` families with independent sidecars. `--pose` exports RTMW wholebody models. If neither is set, both are exported.
 - `--sizes` accepts a comma/list value: detectors `nano,tiny,small,medium,large,xlarge,x-p6,l-convnext-b,l-swin-b,l-swin-b-p6`; pose `m,l-256,x-256,l-384,x-384`. `medium` selects both the 80-class `rtmdet-medium` and person-only `rtmdet-person-medium`, which are emitted to separate families.
 - `--batch` / `--batches` accepts one or more fixed batch sizes (>= 1).
-- `--fp32`, `--fp16`, `--int8` can be combined. If none is set, `fp16` is exported.
-- `--calib-person-only` restricts INT8 calibration to COCO val2017 images that contain at least one person annotation (the `person` category in `instances_val2017.json`). Suits the person-only detectors and the pose models; may hurt AP for the 80-class detectors. Validation always uses the full val2017 set.
+- `--fp32`, `--fp16` can be combined. If none is set, `fp16` is exported.
 - `--skip-validation` exports artifacts + reports without running COCO val2017 eval (metrics are null).
 - `--no-build` fails instead of building the Docker image when it is missing.
 - `--rebuild-image`, `--force`, and `--use-image-weights` reconcile the image's baked weights with `mmdeploy-convert/pth/` — see [Model weights](#model-weights).
@@ -185,12 +184,7 @@ converges on the complete on-disk catalog.
 Precision mechanics: fp32 ONNX is exported via mmdeploy (dynamic batch graph
 cached per model under `build/dynamic/`, then pinned to the fixed batch).
 fp16 keeps fp32 model I/O and converts the graph internally (like Ultralytics
-`quantize=16`, with a topological re-sort of cast nodes). int8 is ONNX Runtime
-QDQ quantization calibrated on up to 500 COCO val2017 images (MinMax,
-per-channel weights; `--calib-person-only` restricts the pool to images
-containing a person); the graph is upgraded to ONNX opset 13 first when needed,
-and keeps float32 model I/O (per-precision input dtypes in the sidecar are read
-from the actual graphs).
+`quantize=16`, with a topological re-sort of cast nodes).
 
 Output:
 
