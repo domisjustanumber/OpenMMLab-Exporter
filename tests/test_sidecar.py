@@ -49,11 +49,11 @@ def _plant_artifact(exports_root, identity, batch, precision, graph_fn):
 
 def test_detector_sidecar_schema(tmp_path):
     root = tmp_path / "exports"
-    nano = models.RTMDET_BY_SIZE["nano"]
-    medium = models.RTMDET_BY_SIZE["medium"]
-    _plant_artifact(root, nano, 1, "fp32", _det_graph)
-    _plant_artifact(root, nano, 2, "fp32", _det_graph)
-    _plant_artifact(root, medium, 1, "fp16", _det_graph)
+    tiny = models.RTMDET_COCO_BY_SIZE["tiny"]
+    small = models.RTMDET_COCO_BY_SIZE["small"]
+    _plant_artifact(root, tiny, 1, "fp32", _det_graph)
+    _plant_artifact(root, tiny, 2, "fp32", _det_graph)
+    _plant_artifact(root, small, 1, "fp16", _det_graph)
 
     payload = sidecar.build_sidecar(models.FAMILY_RTMDET, root)
     assert list(payload.keys()) == ["schema_version", "model_id", "display_name", "role", "input",
@@ -82,23 +82,43 @@ def test_detector_sidecar_schema(tmp_path):
     decode = payload["decode"]
     assert decode["box_format"] == "xyxy"
     assert decode["requires_nms"] is True
+    assert decode["may_include_non_person_classes"] is True
     assert decode["max_detections"] == 7
     assert decode.get("class_field") is None  # not a declared `detections` field
 
     sizes = payload["sizes"]
-    assert set(sizes) == {"nano", "medium"}
-    assert "classes" not in sizes["nano"]  # non-spec key removed
-    assert sizes["nano"]["input"]["shape"] == [-1, 3, 320, 320]
-    assert sizes["nano"]["input"]["resize"]["target_size"] == [320, 320]
-    nano_batches = sizes["nano"]["onnx"]["batch_artifacts"]
-    assert set(nano_batches) == {"1", "2"}  # string batch keys
-    shapes = nano_batches["1"]["output_shapes"]  # array, parallel to `outputs`
+    assert set(sizes) == {"tiny", "small"}
+    assert "classes" not in sizes["tiny"]  # non-spec key removed
+    assert sizes["tiny"]["input"]["shape"] == [-1, 3, 640, 640]
+    assert sizes["tiny"]["input"]["resize"]["target_size"] == [640, 640]
+    tiny_batches = sizes["tiny"]["onnx"]["batch_artifacts"]
+    assert set(tiny_batches) == {"1", "2"}  # string batch keys
+    shapes = tiny_batches["1"]["output_shapes"]  # array, parallel to `outputs`
     assert isinstance(shapes, list) and all(isinstance(s, list) for s in shapes)
     assert len(shapes) == len(payload["outputs"])
-    medium_batches = sizes["medium"]["onnx"]["batch_artifacts"]
-    assert set(medium_batches) == {"1"}
-    assert "output_shapes" not in medium_batches["1"]
-    assert nano_batches["1"]["precision_artifacts"]["fp32"]["filename"].endswith(".onnx")
+    small_batches = sizes["small"]["onnx"]["batch_artifacts"]
+    assert set(small_batches) == {"1"}
+    assert "output_shapes" not in small_batches["1"]
+    assert tiny_batches["1"]["precision_artifacts"]["fp32"]["filename"].endswith(".onnx")
+
+
+def test_person_detector_sidecar_is_separate_and_declares_person_only(tmp_path):
+    root = tmp_path / "exports"
+    nano = models.RTMDET_PERSON_BY_SIZE["nano"]
+    medium = models.RTMDET_PERSON_BY_SIZE["medium"]
+    tiny = models.RTMDET_COCO_BY_SIZE["tiny"]
+    _plant_artifact(root, nano, 1, "fp32", _det_graph)
+    _plant_artifact(root, medium, 1, "fp16", _det_graph)
+    _plant_artifact(root, tiny, 1, "fp32", _det_graph)
+
+    payload = sidecar.build_sidecar(models.FAMILY_RTMDET_PERSON, root)
+    assert payload["model_id"] == "rtmdet-person"
+    assert payload["display_name"] == "RTMDet Person"
+    assert payload["decode"]["may_include_non_person_classes"] is False
+    assert set(payload["sizes"]) == {"nano", "medium"}
+    coco_payload = sidecar.build_sidecar(models.FAMILY_RTMDET, root)
+    assert coco_payload["model_id"] == "rtmdet"
+    assert set(coco_payload["sizes"]) == {"tiny"}
 
 
 def test_pose_sidecar_schema(tmp_path):
@@ -143,7 +163,7 @@ def test_pose_sidecar_schema(tmp_path):
 
 def test_sidecar_family_mismatch_raises(tmp_path):
     root = tmp_path / "exports"
-    identity = models.RTMDET_BY_SIZE["nano"]
+    identity = models.RTMDET_PERSON_BY_SIZE["nano"]
 
     def other_graph(path):
         inputs = [helper.make_tensor_value_info("input", onnx.TensorProto.FLOAT, ["N", 3, 320, 320])]
@@ -159,19 +179,21 @@ def test_sidecar_family_mismatch_raises(tmp_path):
     _plant_artifact(root, identity, 1, "fp32", _det_graph)
     _plant_artifact(root, identity, 1, "fp16", other_graph)
     with pytest.raises(sidecar.SidecarError):
-        sidecar.build_sidecar(models.FAMILY_RTMDET, root)
+        sidecar.build_sidecar(models.FAMILY_RTMDET_PERSON, root)
 
 
 def test_sidecar_requires_artifacts(tmp_path):
     with pytest.raises(sidecar.SidecarError):
         sidecar.build_sidecar(models.FAMILY_RTMDET, tmp_path)
     with pytest.raises(sidecar.SidecarError):
+        sidecar.build_sidecar(models.FAMILY_RTMDET_PERSON, tmp_path)
+    with pytest.raises(sidecar.SidecarError):
         sidecar.build_sidecar(models.FAMILY_RTMDET, tmp_path / "missing")
 
 
 def test_write_sidecar_yaml_roundtrip(tmp_path):
     root = tmp_path / "exports"
-    _plant_artifact(root, models.RTMDET_BY_SIZE["small"], 1, "fp32", _det_graph)
+    _plant_artifact(root, models.RTMDET_COCO_BY_SIZE["small"], 1, "fp32", _det_graph)
     path = sidecar.write_sidecar(models.FAMILY_RTMDET, root)
     assert path.name == "rtmdet.yaml"
     text = path.read_text(encoding="utf-8")
@@ -183,5 +205,6 @@ def test_write_sidecar_yaml_roundtrip(tmp_path):
 def test_write_all_sidecars_skips_missing(tmp_path):
     root = tmp_path / "exports"
     _plant_artifact(root, models.RTMW_BY_SIZE["x-384"], 2, "fp16", _pose_graph)
+    _plant_artifact(root, models.RTMDET_PERSON_BY_SIZE["nano"], 1, "fp32", _det_graph)
     written = sidecar.write_all_sidecars(root)
-    assert [p.name for p in written] == ["rtmw-wholebody.yaml"]
+    assert [p.name for p in written] == ["rtmdet-person.yaml", "rtmw-wholebody.yaml"]

@@ -52,21 +52,25 @@ ROLE_LABEL_DETECTION = "detection"
 ROLE_LABEL_POSE = "pose"
 
 FAMILY_RTMDET = "rtmdet"
+FAMILY_RTMDET_PERSON = "rtmdet-person"
 FAMILY_RTMW = "rtmw-wholebody"
 
 WHOLEBODY_KEYPOINT_COUNT = 133
 
-PRECISIONS = ("fp32", "fp16", "int8")
+PRECISIONS = ("fp32", "fp16")
+ARTIFACT_PRECISIONS = (*PRECISIONS, "int8")
 DEFAULT_PRECISION = "fp16"
 DEFAULT_BATCH_SIZE = 2
 
 _FAMILY_BRANCHES = {
     FAMILY_RTMDET: Path("detectors/object_detectors/rtmdet"),
+    FAMILY_RTMDET_PERSON: Path("detectors/object_detectors/rtmdet-person"),
     FAMILY_RTMW: Path("detectors/keypoint_detectors/rtmw/wholebody"),
 }
 
 _SIDECAR_FILENAMES = {
     FAMILY_RTMDET: "rtmdet.yaml",
+    FAMILY_RTMDET_PERSON: "rtmdet-person.yaml",
     FAMILY_RTMW: "rtmw-wholebody.yaml",
 }
 
@@ -110,7 +114,7 @@ def resolve_coco_cache(cli_value: str | None = None) -> Path:
 class RtmModelIdentity:
     family: str
     size_key: str
-    model_id: str  # artifact name prefix, e.g. "rtmdet-nano"
+    model_id: str  # artifact name prefix, e.g. "rtmdet-tiny"
     display_name: str  # e.g. "RTMDet Nano"
     role: str  # ROLE_OBJECT_DETECTOR | ROLE_POSE_ESTIMATOR
     role_label: str  # ROLE_LABEL_DETECTION | ROLE_LABEL_POSE
@@ -159,16 +163,29 @@ class RtmModelIdentity:
 
 _COCO_80 = 80
 
-RTMDET_MODELS = (
+RTMDET_PERSON_MODELS = (
     RtmModelIdentity(
-        family=FAMILY_RTMDET, size_key="nano", model_id="rtmdet-nano",
-        display_name="RTMDet Nano", role=ROLE_OBJECT_DETECTOR,
+        family=FAMILY_RTMDET_PERSON, size_key="nano", model_id="rtmdet-person-nano",
+        display_name="RTMDet Person Nano", role=ROLE_OBJECT_DETECTOR,
         role_label=ROLE_LABEL_DETECTION, input_height=320, input_width=320,
         num_classes=1, weights="rtmdet_nano_8xb32-100e_coco-obj365-person-05d8511e.pth",
         model_cfg="rtmdet_nano_320-8xb32_coco-person_no-nms.py",
         baseline_model_cfg="rtmdet_nano_320-8xb32_coco-person.py",
         deploy_cfg="detection_onnxruntime_dynamic-320x320.py",
     ),
+    RtmModelIdentity(
+        family=FAMILY_RTMDET_PERSON, size_key="medium", model_id="rtmdet-person-medium",
+        display_name="RTMDet Person Medium", role=ROLE_OBJECT_DETECTOR,
+        role_label=ROLE_LABEL_DETECTION, input_height=640, input_width=640,
+        num_classes=1, weights="rtmdet_m_8xb32-100e_coco-obj365-person-235e8209.pth",
+        model_cfg="rtmdet_m_640-8xb32_coco-person_no-nms.py",
+        baseline_model_cfg="rtmdet_m_640-8xb32_coco-person.py",
+        deploy_cfg="detection_onnxruntime_dynamic-640x640.py",
+        backbone_weights=("cspnext-m_8xb256-rsb-a1-600e_in1k-ecb3bbd9.pth",),
+    ),
+)
+
+RTMDET_COCO_MODELS = (
     RtmModelIdentity(
         family=FAMILY_RTMDET, size_key="tiny", model_id="rtmdet-tiny",
         display_name="RTMDet Tiny", role=ROLE_OBJECT_DETECTOR,
@@ -193,11 +210,10 @@ RTMDET_MODELS = (
         family=FAMILY_RTMDET, size_key="medium", model_id="rtmdet-medium",
         display_name="RTMDet Medium", role=ROLE_OBJECT_DETECTOR,
         role_label=ROLE_LABEL_DETECTION, input_height=640, input_width=640,
-        num_classes=1, weights="rtmdet_m_8xb32-100e_coco-obj365-person-235e8209.pth",
-        model_cfg="rtmdet_m_640-8xb32_coco-person_no-nms.py",
-        baseline_model_cfg="rtmdet_m_640-8xb32_coco-person.py",
+        num_classes=_COCO_80, weights="rtmdet_m_8xb32-300e_coco_20220719_112220-229f527c.pth",
+        model_cfg="rtmdet_m_8xb32-300e_coco_no-nms.py",
+        baseline_model_cfg="rtmdet_m_8xb32-300e_coco.py",
         deploy_cfg="detection_onnxruntime_dynamic-640x640.py",
-        backbone_weights=("cspnext-m_8xb256-rsb-a1-600e_in1k-ecb3bbd9.pth",),
     ),
     RtmModelIdentity(
         family=FAMILY_RTMDET, size_key="large", model_id="rtmdet-large",
@@ -219,7 +235,51 @@ RTMDET_MODELS = (
         baseline_model_cfg="rtmdet_x_8xb32-300e_coco.py",
         deploy_cfg="detection_onnxruntime_dynamic-640x640.py",
     ),
+    RtmModelIdentity(
+        family=FAMILY_RTMDET, size_key="x-p6", model_id="rtmdet-x-p6",
+        display_name="RTMDet X P6", role=ROLE_OBJECT_DETECTOR,
+        role_label=ROLE_LABEL_DETECTION, input_height=1280, input_width=1280,
+        num_classes=_COCO_80, weights="rtmdet_x_p6_4xb8-300e_coco-bf32be58.pth",
+        model_cfg="rtmdet_x_p6_4xb8-300e_coco_no-nms.py",
+        baseline_model_cfg="rtmdet_x_p6_4xb8-300e_coco.py",
+        deploy_cfg="detection_onnxruntime_dynamic-1280x1280.py",
+    ),
+    RtmModelIdentity(
+        family=FAMILY_RTMDET, size_key="l-convnext-b", model_id="rtmdet-l-convnext-b",
+        display_name="RTMDet L ConvNeXt-B", role=ROLE_OBJECT_DETECTOR,
+        role_label=ROLE_LABEL_DETECTION, input_height=640, input_width=640,
+        num_classes=_COCO_80,
+        weights="rtmdet_l_convnext_b_4xb32-100e_coco-d4731b3d.pth",
+        model_cfg="rtmdet_l_convnext_b_4xb32-100e_coco_no-nms.py",
+        baseline_model_cfg="rtmdet_l_convnext_b_4xb32-100e_coco.py",
+        deploy_cfg="detection_onnxruntime_dynamic-640x640.py",
+        backbone_weights=("convnext-base_in21k-pre-3rdparty_in1k-384px_20221219-4570f792.pth",),
+    ),
+    RtmModelIdentity(
+        family=FAMILY_RTMDET, size_key="l-swin-b", model_id="rtmdet-l-swin-b",
+        display_name="RTMDet L Swin-B", role=ROLE_OBJECT_DETECTOR,
+        role_label=ROLE_LABEL_DETECTION, input_height=640, input_width=640,
+        num_classes=_COCO_80,
+        weights="rtmdet_l_swin_b_4xb32-100e_coco-0828ce5d.pth",
+        model_cfg="rtmdet_l_swin_b_4xb32-100e_coco_no-nms.py",
+        baseline_model_cfg="rtmdet_l_swin_b_4xb32-100e_coco.py",
+        deploy_cfg="detection_onnxruntime_dynamic-640x640.py",
+        backbone_weights=("swin_base_patch4_window12_384_22k.pth",),
+    ),
+    RtmModelIdentity(
+        family=FAMILY_RTMDET, size_key="l-swin-b-p6", model_id="rtmdet-l-swin-b-p6",
+        display_name="RTMDet L Swin-B P6", role=ROLE_OBJECT_DETECTOR,
+        role_label=ROLE_LABEL_DETECTION, input_height=1280, input_width=1280,
+        num_classes=_COCO_80,
+        weights="rtmdet_l_swin_b_p6_4xb16-100e_coco-a1486b6f.pth",
+        model_cfg="rtmdet_l_swin_b_p6_4xb16-100e_coco_no-nms.py",
+        baseline_model_cfg="rtmdet_l_swin_b_p6_4xb16-100e_coco.py",
+        deploy_cfg="detection_onnxruntime_dynamic-1280x1280.py",
+        backbone_weights=("swin_base_patch4_window12_384_22k.pth",),
+    ),
 )
+
+RTMDET_MODELS = RTMDET_COCO_MODELS + RTMDET_PERSON_MODELS
 
 RTMW_MODELS = (
     RtmModelIdentity(
@@ -276,16 +336,18 @@ RTMW_MODELS = (
 
 ALL_MODELS = RTMDET_MODELS + RTMW_MODELS
 
-RTMDET_BY_SIZE = {m.size_key: m for m in RTMDET_MODELS}
+RTMDET_COCO_BY_SIZE = {m.size_key: m for m in RTMDET_COCO_MODELS}
+RTMDET_PERSON_BY_SIZE = {m.size_key: m for m in RTMDET_PERSON_MODELS}
 RTMW_BY_SIZE = {m.size_key: m for m in RTMW_MODELS}
 MODEL_BY_ID = {m.model_id: m for m in ALL_MODELS}
 
-DETECTOR_SIZE_KEYS = tuple(m.size_key for m in RTMDET_MODELS)
+DETECTOR_SIZE_KEYS = tuple(dict.fromkeys(m.size_key for m in RTMDET_MODELS))
 POSE_SIZE_KEYS = tuple(m.size_key for m in RTMW_MODELS)
 
-FAMILIES = (FAMILY_RTMDET, FAMILY_RTMW)
+FAMILIES = (FAMILY_RTMDET, FAMILY_RTMDET_PERSON, FAMILY_RTMW)
 FAMILY_IDENTITIES = {
-    FAMILY_RTMDET: RTMDET_MODELS,
+    FAMILY_RTMDET: RTMDET_COCO_MODELS,
+    FAMILY_RTMDET_PERSON: RTMDET_PERSON_MODELS,
     FAMILY_RTMW: RTMW_MODELS,
 }
 
@@ -299,7 +361,7 @@ def selected_identities(
     chosen: list[RtmModelIdentity] = []
     if detectors:
         pool = RTMDET_MODELS if not sizes else tuple(
-            RTMDET_BY_SIZE[s] for s in sizes if s in RTMDET_BY_SIZE
+            model for model in RTMDET_MODELS if model.size_key in sizes
         )
         chosen.extend(pool)
     if pose:
@@ -316,7 +378,7 @@ def selected_identities(
 
 
 def artifact_filename(identity: RtmModelIdentity, batch_size: int, precision: str) -> str:
-    if precision not in PRECISIONS:
+    if precision not in ARTIFACT_PRECISIONS:
         raise ValueError(f"unknown precision: {precision}")
     return f"{identity.model_id}_b{batch_size}_{precision}.onnx"
 
@@ -372,7 +434,7 @@ def variant_display_name(identity: RtmModelIdentity, batch_size: int, precision:
 def artifact_name_re(family: str) -> re.Pattern[str]:
     """Regex matching family artifact names, with batch/precision capture groups."""
     ids = "|".join(re.escape(m.model_id) for m in FAMILY_IDENTITIES[family])
-    precisions = "|".join(PRECISIONS)
+    precisions = "|".join(ARTIFACT_PRECISIONS)
     return re.compile(rf"(?:{ids})_b(\d+)_({precisions})\.onnx$")
 
 

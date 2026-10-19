@@ -152,8 +152,8 @@ uv run python -m exporter.export_all --detectors --pose --batch=1,2,3 --fp32 --f
 
 Flags:
 
-- `--detectors` exports RTMDet models. `--pose` exports RTMW wholebody models. If neither is set, both are exported.
-- `--sizes` accepts a comma/list value: detectors `nano,tiny,small,medium,large,xlarge`; pose `m,l-256,x-256,l-384,x-384`.
+- `--detectors` exports RTMDet models. COCO 80-class and person-only detectors are written to separate `rtmdet/` and `rtmdet-person/` families with independent sidecars. `--pose` exports RTMW wholebody models. If neither is set, both are exported.
+- `--sizes` accepts a comma/list value: detectors `nano,tiny,small,medium,large,xlarge,x-p6,l-convnext-b,l-swin-b,l-swin-b-p6`; pose `m,l-256,x-256,l-384,x-384`. `medium` selects both the 80-class `rtmdet-medium` and person-only `rtmdet-person-medium`, which are emitted to separate families.
 - `--batch` / `--batches` accepts one or more fixed batch sizes (>= 1).
 - `--fp32`, `--fp16`, `--int8` can be combined. If none is set, `fp16` is exported.
 - `--calib-person-only` restricts INT8 calibration to COCO val2017 images that contain at least one person annotation (the `person` category in `instances_val2017.json`). Suits the person-only detectors and the pose models; may hurt AP for the 80-class detectors. Validation always uses the full val2017 set.
@@ -199,11 +199,18 @@ exports/
 ├── report-overview-<UTCstamp>.json
 ├── report-overview-<UTCstamp>.html
 ├── detectors/
-│   ├── object_detectors/rtmdet/
+│   ├── object_detectors/rtmdet/                 # COCO 80-class
 │   │   ├── rtmdet.yaml                          # family sidecar
-│   │   ├── rtmdet-nano_b2_fp16.onnx
-│   │   ├── rtmdet-nano_b2_fp16.report.json
-│   │   ├── rtmdet-nano_b2_fp16.report.html
+│   │   ├── rtmdet-medium_b2_fp16.onnx
+│   │   ├── rtmdet-tiny_b2_fp16.onnx
+│   │   ├── rtmdet-x-p6_b2_fp16.onnx
+│   │   ├── rtmdet-l-convnext-b_b2_fp16.onnx
+│   │   ├── rtmdet-l-swin-b_b2_fp16.onnx
+│   │   ├── rtmdet-l-swin-b-p6_b2_fp16.onnx
+│   │   └── ...
+│   ├── object_detectors/rtmdet-person/          # person-only
+│   │   ├── rtmdet-person.yaml                   # family sidecar
+│   │   ├── rtmdet-person-nano_b2_fp16.onnx
 │   │   └── ...
 │   └── keypoint_detectors/rtmw/wholebody/
 │       ├── rtmw-wholebody.yaml                  # family sidecar
@@ -212,7 +219,7 @@ exports/
 ```
 
 All artifacts include the batch size and end with the precision suffix, e.g.
-`rtmdet-medium_b2_fp16.onnx` or `rtmw-wholebody-m_b1_fp32.onnx`. Raw-head
+`rtmdet-person-medium_b2_fp16.onnx` or `rtmw-wholebody-m_b1_fp32.onnx`. Raw-head
 exports carry no in-graph NMS; the sidecar `decode` block describes the
 consumer-side contract.
 
@@ -223,7 +230,7 @@ the PyTorch fp32 baseline with the converted ONNX on COCO val2017:
 
 - **Performance table:** AP and AR for PyTorch vs converted ONNX, FPS measured
   with CPU ONNX Runtime in fixed-batch drop-last mode, ONNX file size, sha256.
-  Person-only models (rtmdet nano/medium) are headline-reported on the COCO
+  Person-only models (rtmdet-person nano/medium) are headline-reported on the COCO
   person category — standard COCOeval AP averages over all 80 categories, which
   would divide a person model's AP by ~80; the full-dataset AP/AR are kept in
   `metrics_detail` for transparency.
@@ -269,7 +276,7 @@ variants into sortable detector/pose tables with two rows per variant
 
 Each role exports one YAML sidecar per family following the skellytracker
 [sidecar spec](https://github.com/freemocap/skellytracker/blob/philip/sidecar_implementation/specs/sidecar-spec.md):
-`rtmdet.yaml` and `rtmw-wholebody.yaml`.
+`rtmdet.yaml`, `rtmdet-person.yaml`, and `rtmw-wholebody.yaml`.
 
 - **Detectors** (`role: [object_detector]`) declare one `detections` output
   (`shape`/`rank`, `fields: [x1, y1, x2, y2, score]`, xyxy) and a top-level
@@ -299,13 +306,18 @@ different batch size.
 uv run --extra dev pytest
 ```
 
-Host-side unit tests cover the registry/naming, batch specialization, fp16/int8
-quantization (synthetic ONNX), CPU benchmark + drop-last statistics, report and
+Host-side unit tests cover the registry/naming, batch specialization, fp16
+conversion (synthetic ONNX), CPU benchmark + drop-last statistics, report and
 overview payloads/HTML, sidecar schemas (synthetic families), and the CLI matrix
 (including resume/skip). Docker-based export/eval is exercised by running the
 CLI against the built image.
 
 ## Source checkpoints
 
-Detection weights originate from the OpenMMLab model zoo (person-tuned nano /
-medium variants from <https://platform.openmmlab.com/deploee/onnx-detail?search=rtmdet%20person%20static>).
+The `rtmdet/` family covers all nine full-COCO entries in the upstream
+MMDetection RTMDet table, including the medium, P6, ConvNeXt-B and Swin-B
+variants. Person-only nano and medium remain exclusively in `rtmdet-person/`.
+The standard checkpoints come from the OpenMMLab model zoo; P6 and Swin /
+ConvNeXt detector checkpoints come from the URLs recorded in
+`mmdeploy-convert/download_files.py`. Person-tuned checkpoints originate from
+<https://platform.openmmlab.com/deploee/onnx-detail?search=rtmdet%20person%20static>.

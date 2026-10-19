@@ -61,7 +61,15 @@ def test_build_matrix_batch_outer_precision_inner():
 def test_dry_run_prints_matrix(capsys):
     assert export_all.main(["--detectors", "--sizes", "nano", "--batch", "1", "--dry-run"]) == 0
     out = capsys.readouterr().out
-    assert "rtmdet-nano b1 fp16" in out
+    assert "rtmdet-person-nano b1 fp16" in out
+
+
+def test_medium_selection_dry_run_includes_both_families(capsys):
+    assert export_all.main([
+        "--detectors", "--sizes", "medium", "--batch", "1", "--dry-run",
+    ]) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert out == ["rtmdet-medium b1 fp16", "rtmdet-person-medium b1 fp16"]
 
 
 def _fake_modules(monkeypatch, tmp_path):
@@ -124,9 +132,9 @@ def test_main_fp16_happy_path(tmp_path, monkeypatch):
         "--exports-root", str(exports_root), "--coco-cache", str(tmp_path),
     ])
     assert rc == 0
-    assert calls["export_fp32"] == 1 and calls["fp16"] == 1 and calls["int8"] == 0
+    assert calls["export_fp32"] == 1 and calls["fp16"] == 1
     assert calls["baseline"] == 1 and calls["validate"] == 1 and calls["benchmark"] == 1
-    artifact = models.artifact_path(models.RTMDET_BY_SIZE["nano"], 1, "fp16", exports_root)
+    artifact = models.artifact_path(models.RTMDET_PERSON_BY_SIZE["nano"], 1, "fp16", exports_root)
     assert artifact.is_file()
     assert calls["reports"] >= 0
     from exporter import report
@@ -160,7 +168,7 @@ def test_main_skip_validation_flag(tmp_path, monkeypatch):
     ])
     assert rc == 0
     assert calls["baseline"] == 0 and calls["validate"] == 0 and calls["benchmark"] == 0
-    artifact = models.artifact_path(models.RTMDET_BY_SIZE["nano"], 1, "fp32", exports_root)
+    artifact = models.artifact_path(models.RTMDET_PERSON_BY_SIZE["nano"], 1, "fp32", exports_root)
     from exporter import report
     payload = report.load_report(artifact)
     assert payload["performance"]["converted"]["ap"] is None

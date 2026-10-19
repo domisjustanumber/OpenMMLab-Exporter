@@ -17,7 +17,7 @@ def _performance(ap=0.5, ar=0.6):
 
 
 def _payload(tmp_path, identity=None, precision="fp16", batch=2):
-    identity = identity or models.RTMDET_BY_SIZE["medium"]
+    identity = identity or models.RTMDET_PERSON_BY_SIZE["medium"]
     artifact = tmp_path / f"{identity.model_id}_b{batch}_{precision}.onnx"
     artifact.parent.mkdir(parents=True, exist_ok=True)
     artifact.write_bytes(b"onnx-bytes")
@@ -41,7 +41,7 @@ def test_reports_complete_and_load(tmp_path):
     json_path, html_path = report.write_report_files(payload)
     assert report.reports_complete(Path(payload["artifact"]["onnx_path"]))
     loaded = report.load_report(Path(payload["artifact"]["onnx_path"]))
-    assert loaded["artifact"]["model_id"] == "rtmdet-medium_b2_fp16"
+    assert loaded["artifact"]["model_id"] == "rtmdet-person-medium_b2_fp16"
 
     html_path.unlink()
     assert not report.reports_complete(Path(payload["artifact"]["onnx_path"]))
@@ -55,8 +55,8 @@ def test_reports_complete_and_load(tmp_path):
 def test_build_report_payload_schema(tmp_path):
     payload = _payload(tmp_path)
     artifact = payload["artifact"]
-    assert artifact["model_id"] == "rtmdet-medium_b2_fp16"
-    assert artifact["base_model_id"] == "rtmdet-medium"
+    assert artifact["model_id"] == "rtmdet-person-medium_b2_fp16"
+    assert artifact["base_model_id"] == "rtmdet-person-medium"
     assert artifact["role"] == models.ROLE_OBJECT_DETECTOR
     assert artifact["precision"] == "fp16"
     assert artifact["batch_size"] == 2
@@ -114,7 +114,7 @@ def test_overview_two_rows_per_payload(tmp_path):
 
 
 def test_write_overview_relative_links(tmp_path):
-    identity = models.RTMDET_BY_SIZE["small"]
+    identity = models.RTMDET_COCO_BY_SIZE["small"]
     exports_root = tmp_path / "exports"
     artifact = models.artifact_path(identity, 1, "fp32", exports_root)
     artifact.parent.mkdir(parents=True)

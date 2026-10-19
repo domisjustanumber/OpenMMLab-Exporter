@@ -74,19 +74,19 @@ def test_embedded_hash_prefix(downloader):
     assert downloader.embedded_hash_prefix("plain.pth") is None
 
 
-def test_only_three_registry_weights_lack_an_embedded_hash(downloader):
+def test_registry_weights_without_embedded_hash_are_known(downloader):
     """Pin down which downloads cannot be integrity-checked by filename alone."""
     unchecked = sorted(
         name
         for name in downloader.registry_weights()
         if downloader.embedded_hash_prefix(name) is None
     )
-    # These three end in a date (-20231122.pth) where the other twelve carry a
-    # sha256 prefix, so on a cold fetch only their byte count is evidence.
+    # The dated RTMW weights and Swin backbone have no hash in their filenames.
     assert unchecked == [
         "rtmw-dw-l-m_simcc-cocktail14_270e-256x192-20231122.pth",
         "rtmw-dw-x-l_simcc-cocktail14_270e-256x192-20231122.pth",
         "rtmw-dw-x-l_simcc-cocktail14_270e-384x288-20231122.pth",
+        "swin_base_patch4_window12_384_22k.pth",
     ]
 
 

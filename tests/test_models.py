@@ -4,16 +4,28 @@ from exporter import models
 
 
 def test_registry_covers_models_json_entries():
-    assert len(models.RTMDET_MODELS) == 6
+    assert len(models.RTMDET_COCO_MODELS) == 9
+    assert len(models.RTMDET_PERSON_MODELS) == 2
+    assert len(models.RTMDET_MODELS) == 11
     assert len(models.RTMW_MODELS) == 5
-    assert len(models.ALL_MODELS) == 11
-    assert {m.family for m in models.ALL_MODELS} == {models.FAMILY_RTMDET, models.FAMILY_RTMW}
+    assert len(models.ALL_MODELS) == 16
+    assert {m.model_id for m in models.RTMDET_COCO_MODELS} == {
+        "rtmdet-tiny", "rtmdet-small", "rtmdet-medium", "rtmdet-large",
+        "rtmdet-xlarge", "rtmdet-x-p6", "rtmdet-l-convnext-b",
+        "rtmdet-l-swin-b", "rtmdet-l-swin-b-p6",
+    }
+    assert {m.family for m in models.ALL_MODELS} == {
+        models.FAMILY_RTMDET,
+        models.FAMILY_RTMDET_PERSON,
+        models.FAMILY_RTMW,
+    }
 
 
 def test_detector_person_only_flags():
-    person_only = {m.size_key for m in models.RTMDET_MODELS if m.person_only}
+    person_only = {m.size_key for m in models.RTMDET_PERSON_MODELS if m.person_only}
     assert person_only == {"nano", "medium"}
-    assert all(m.num_classes == 80 for m in models.RTMDET_MODELS if not m.person_only)
+    assert all(m.num_classes == 80 for m in models.RTMDET_COCO_MODELS)
+    assert all(m.family == models.FAMILY_RTMDET_PERSON for m in models.RTMDET_PERSON_MODELS)
 
 
 def test_baseline_model_cfg_defaults_to_export_cfg_for_pose():
@@ -22,35 +34,78 @@ def test_baseline_model_cfg_defaults_to_export_cfg_for_pose():
 
 
 def test_artifact_filename_and_paths(tmp_path):
-    identity = models.RTMDET_BY_SIZE["medium"]
-    assert models.artifact_filename(identity, 2, "fp16") == "rtmdet-medium_b2_fp16.onnx"
+    identity = models.RTMDET_PERSON_BY_SIZE["medium"]
+    assert models.artifact_filename(identity, 2, "fp16") == "rtmdet-person-medium_b2_fp16.onnx"
     path = models.artifact_path(identity, 2, "fp16", tmp_path)
-    assert path == tmp_path / "detectors/object_detectors/rtmdet/rtmdet-medium_b2_fp16.onnx"
-    assert models.report_json_path(path).name == "rtmdet-medium_b2_fp16.onnx.report.json"
-    assert models.report_html_path(path).name == "rtmdet-medium_b2_fp16.onnx.report.html"
-    assert models.pipeline_json_path(path).name == "rtmdet-medium_b2_fp16.pipeline.json"
+    assert path == tmp_path / "detectors/object_detectors/rtmdet-person/rtmdet-person-medium_b2_fp16.onnx"
+    assert models.report_json_path(path).name == "rtmdet-person-medium_b2_fp16.onnx.report.json"
+    assert models.report_html_path(path).name == "rtmdet-person-medium_b2_fp16.onnx.report.html"
+    assert models.pipeline_json_path(path).name == "rtmdet-person-medium_b2_fp16.pipeline.json"
+    coco_medium = models.artifact_path(models.RTMDET_COCO_BY_SIZE["medium"], 2, "fp16", tmp_path)
+    assert coco_medium.parent != path.parent
+    assert coco_medium.name == "rtmdet-medium_b2_fp16.onnx"
     with pytest.raises(ValueError):
         models.artifact_filename(identity, 1, "fp64")
 
 
 def test_sidecar_paths():
     assert models.sidecar_path(models.FAMILY_RTMDET).name == "rtmdet.yaml"
+    assert models.sidecar_path(models.FAMILY_RTMDET_PERSON).name == "rtmdet-person.yaml"
+    assert models.family_dir(models.FAMILY_RTMDET) != models.family_dir(models.FAMILY_RTMDET_PERSON)
     assert "keypoint_detectors" in models.sidecar_path(models.FAMILY_RTMW).as_posix()
+
+
+def test_default_coco_cache_uses_shared_datasets_root():
+    assert models._DEFAULT_COCO_CACHE.parts[-3:] == (
+        "_datasets",
+        "coco_data",
+        "coco_val2017",
+    )
 
 
 def test_selected_identities_defaults_to_both_roles():
     identities = models.selected_identities(False, False, None)
-    assert len(identities) == 11
-    assert models.selected_identities(True, False, ("nano",)) == (models.RTMDET_BY_SIZE["nano"],)
+    assert len(identities) == 16
+    assert models.selected_identities(True, False, ("nano",)) == (
+        models.RTMDET_PERSON_BY_SIZE["nano"],
+    )
+    medium_models = models.selected_identities(True, False, ("medium",))
+    assert {model.family for model in medium_models} == {
+        models.FAMILY_RTMDET,
+        models.FAMILY_RTMDET_PERSON,
+    }
+    assert len(medium_models) == 2
+    full_coco = models.selected_identities(True, False, None)
+    assert len([m for m in full_coco if m.family == models.FAMILY_RTMDET]) == 9
+    assert len([m for m in full_coco if m.family == models.FAMILY_RTMDET_PERSON]) == 2
+    assert {m.input_shape[-2:] for m in full_coco if m.size_key.endswith("p6")} == {
+        (1280, 1280),
+    }
     pose_only = models.selected_identities(False, True, ("m", "x-384"))
     assert [m.size_key for m in pose_only] == ["m", "x-384"]
 
 
 def test_find_family_artifacts_roundtrip(tmp_path):
-    identity = models.RTMDET_BY_SIZE["small"]
+    identity = models.RTMDET_COCO_BY_SIZE["small"]
     path = models.artifact_path(identity, 4, "fp32", tmp_path)
     path.parent.mkdir(parents=True)
     path.write_bytes(b"onnx")
     (path.parent / "junk.onnx").write_bytes(b"junk")
     found = models.find_family_artifacts(models.FAMILY_RTMDET, tmp_path)
     assert found == [(path, identity, 4, "fp32")]
+    person_path = models.artifact_path(models.RTMDET_PERSON_BY_SIZE["nano"], 1, "fp32", tmp_path)
+    person_path.parent.mkdir(parents=True)
+    person_path.write_bytes(b"onnx")
+    assert models.find_family_artifacts(models.FAMILY_RTMDET, tmp_path) == [(path, identity, 4, "fp32")]
+    assert models.find_family_artifacts(models.FAMILY_RTMDET_PERSON, tmp_path) == [
+        (person_path, models.RTMDET_PERSON_BY_SIZE["nano"], 1, "fp32")
+    ]
+
+    int8_path = models.artifact_path(
+        models.RTMDET_PERSON_BY_SIZE["nano"], 1, "int8", tmp_path
+    )
+    int8_path.write_bytes(b"onnx")
+    assert models.find_family_artifacts(models.FAMILY_RTMDET_PERSON, tmp_path) == [
+        (person_path, models.RTMDET_PERSON_BY_SIZE["nano"], 1, "fp32"),
+        (int8_path, models.RTMDET_PERSON_BY_SIZE["nano"], 1, "int8"),
+    ]

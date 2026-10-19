@@ -4,6 +4,7 @@ One YAML sidecar per model family, rewritten after every variant so
 interrupted runs converge on a complete catalog:
 
 - exports/detectors/object_detectors/rtmdet/rtmdet.yaml
+- exports/detectors/object_detectors/rtmdet-person/rtmdet-person.yaml
 - exports/detectors/keypoint_detectors/rtmw/wholebody/rtmw-wholebody.yaml
 
 The sidecar declares the shared runtime contract (input, batching, outputs,
@@ -239,7 +240,7 @@ def _sizes_block(family: str, per_size: dict, output_names: list[str]) -> dict:
     return sizes
 
 
-def _detector_decode(per_size: dict) -> dict:
+def _detector_decode(per_size: dict, *, person_only: bool) -> dict:
     """Spec `decode` block for a detector.
 
     `max_detections` is omitted when the graph's box count is dynamic — the spec
@@ -262,7 +263,7 @@ def _detector_decode(per_size: dict) -> dict:
         "class_id_base": 0,
         "person_class_id": 0,
         "score_field": "score",
-        "may_include_non_person_classes": True,
+        "may_include_non_person_classes": not person_only,
         "requires_nms": True,
         "confidence_threshold_default": 0.7,
     }
@@ -313,6 +314,8 @@ def build_sidecar(family: str, exports_root: Path = models.EXPORTS_ROOT) -> dict
         raise SidecarError(f"no artifacts found for family '{family}' under {exports_root}")
 
     is_pose = family == models.FAMILY_RTMW
+    is_person_detector = family == models.FAMILY_RTMDET_PERSON
+    is_detector = family in (models.FAMILY_RTMDET, models.FAMILY_RTMDET_PERSON)
 
     per_size: dict[str, dict[int, dict[str, Path]]] = {}
     contracts: dict[str, dict] = {}
@@ -340,9 +343,17 @@ def build_sidecar(family: str, exports_root: Path = models.EXPORTS_ROOT) -> dict
 
     payload: dict = {
         "schema_version": SCHEMA_VERSION,
-        "model_id": "rtmdet" if family == models.FAMILY_RTMDET else "rtmw-wholebody",
-        "display_name": "RTMDet" if family == models.FAMILY_RTMDET else "RTMW WholeBody",
-        "role": [models.ROLE_OBJECT_DETECTOR] if family == models.FAMILY_RTMDET else [models.ROLE_POSE_ESTIMATOR],
+        "model_id": (
+            "rtmdet-person" if is_person_detector
+            else "rtmdet" if is_detector
+            else "rtmw-wholebody"
+        ),
+        "display_name": (
+            "RTMDet Person" if is_person_detector
+            else "RTMDet" if is_detector
+            else "RTMW WholeBody"
+        ),
+        "role": [models.ROLE_OBJECT_DETECTOR] if is_detector else [models.ROLE_POSE_ESTIMATOR],
         "input": _input_block(contracts, prep, pose=is_pose),
         "batching": {"batch_axis": 0},
         "outputs": _output_blocks(contracts, pose=is_pose, output_names=declared_outputs),
@@ -352,7 +363,7 @@ def build_sidecar(family: str, exports_root: Path = models.EXPORTS_ROOT) -> dict
         payload["pose"] = _pose_block()
         payload["overlay"] = _overlay_block()
     else:
-        payload["decode"] = _detector_decode(per_size)
+        payload["decode"] = _detector_decode(per_size, person_only=is_person_detector)
     payload["sizes"] = _sizes_block(family, per_size, declared_outputs)
     return payload
 

@@ -12,7 +12,7 @@ def _tiny_dynamic_model(path: Path) -> Path:
 
 def test_dynamic_cache_stem_invalidates_on_weights_cfg_and_image(tmp_path, monkeypatch):
     """The cached dynamic graph must not outlive the weights or configs it came from."""
-    identity = models.RTMDET_BY_SIZE["medium"]
+    identity = models.RTMDET_PERSON_BY_SIZE["medium"]
     cfg_dir, deploy_dir = tmp_path / "model_cfgs", tmp_path / "deploy_cfgs"
     cfg_dir.mkdir()
     deploy_dir.mkdir()
@@ -55,7 +55,7 @@ def test_specialize_batch_requires_positive_batch(tmp_path):
 
 
 def test_export_fp32_onnx_uses_worker_and_caches(tmp_path, monkeypatch):
-    identity = models.RTMDET_BY_SIZE["medium"]
+    identity = models.RTMDET_PERSON_BY_SIZE["medium"]
     exports_root = tmp_path / "exports"
     build_root = tmp_path / "build"
     calls = {"count": 0}
