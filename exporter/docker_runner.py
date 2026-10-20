@@ -10,6 +10,10 @@ checkpoints may not stay downloadable. That makes the image the weights root:
 every container process reads them from /data/pth, and the checkout copy under
 mmdeploy-convert/pth/ is only a build input. ensure_image() verifies that the
 two agree before an export runs, so a stale image cannot quietly mix vintages.
+
+The image is also stamped with the sha256 of the Dockerfile it was built from
+(DOCKERFILE_LABEL), so an image built before a Dockerfile change - a newly
+pinned package, say - is detected and rebuilt instead of silently used.
 """
 
 from __future__ import annotations
@@ -27,6 +31,7 @@ DOCKERFILE = models.MMDEPLOY_DIR / "Dockerfile.exporter"
 CONTAINER_REPO = "/repo"
 CONTAINER_COCO = "/repo/coco_cache"
 CONTAINER_PTH = models.CONTAINER_PTH
+DOCKERFILE_LABEL = "openmmlab-exporter.dockerfile-sha256"
 
 # Emits {filename: sha256} for /data/pth as JSON. python3 rather than sha256sum
 # because it is the interpreter the worker entrypoint already depends on, and
@@ -55,6 +60,7 @@ def build_image() -> None:
             "docker", "build",
             "-f", str(DOCKERFILE),
             "-t", models.DOCKER_IMAGE,
+            "--label", f"{DOCKERFILE_LABEL}={dockerfile_sha256()}",
             str(models.REPO_ROOT),
         ],
         stdout=subprocess.PIPE,
@@ -74,6 +80,49 @@ def _sha256_file(path: Path) -> str:
         for chunk in iter(lambda: handle.read(1 << 20), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def dockerfile_sha256() -> str:
+    """sha256 of the checkout's Dockerfile.exporter."""
+    return _sha256_file(DOCKERFILE)
+
+
+def image_dockerfile_sha256() -> str | None:
+    """Dockerfile sha256 the image was built from, or None for an unstamped image."""
+    result = subprocess.run(
+        [
+            "docker", "image", "inspect",
+            "--format", "{{ index .Config.Labels \"%s\" }}" % DOCKERFILE_LABEL,
+            models.DOCKER_IMAGE,
+        ],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        return None
+    value = result.stdout.strip()
+    return value if value and value != "<no value>" else None
+
+
+def _stale_reason() -> str | None:
+    """Why the image no longer matches the checkout's Dockerfile, or None if it does."""
+    built_from = image_dockerfile_sha256()
+    if built_from is None:
+        return f"the {models.DOCKER_IMAGE} image predates Dockerfile stamping"
+    if built_from != dockerfile_sha256():
+        return f"{DOCKERFILE.name} has changed since the {models.DOCKER_IMAGE} image was built"
+    return None
+
+
+def _stale_error(reason: str, cannot_rebuild_because: str) -> str:
+    return "\n".join([
+        f"error: {reason}, and {cannot_rebuild_because}.",
+        "",
+        "  A stale image can be missing packages the configs now need.",
+        "",
+        "    rebuild              --rebuild-image",
+        "    run on it anyway     --use-image-weights",
+    ])
 
 
 @dataclass(frozen=True)
@@ -222,10 +271,12 @@ def ensure_image(
 ) -> WeightsSource:
     """Ensure the image exists and its baked weights agree with the checkout.
 
-    Auto-rebuilds when the checkout holds weights the image lacks, since that
-    rebuild cannot lose anything. Refuses to rebuild when the image holds weights
-    the checkout does not (the image would be their only copy) unless ``force``
-    is set — pass ``use_image_weights`` to skip the comparison and use them as-is.
+    Auto-rebuilds when the checkout holds weights the image lacks, or when the
+    Dockerfile changed since the image was built, since neither rebuild can lose
+    anything. Refuses to rebuild when the image holds weights the checkout does
+    not (the image would be their only copy) unless ``force`` is set — pass
+    ``use_image_weights`` to skip the comparison and use the image as-is.
+    ``build=False`` refuses a stale-Dockerfile rebuild instead of running it.
     """
     global _verified
     if _verified is not None and not rebuild and not force:
@@ -241,8 +292,11 @@ def ensure_image(
 
     image_index = image_weights_index()
     current_id = image_id()
+    stale = _stale_reason()
 
     if use_image_weights:
+        if stale:
+            print(f"warning: {stale}; using it as-is (--use-image-weights)")
         _verified = WeightsSource(current_id, image_index, {}, False)
         return _verified
 
@@ -254,6 +308,10 @@ def ensure_image(
                 "    download them   python mmdeploy-convert/download_files.py\n"
                 "    then rebuild    --rebuild-image"
             )
+        if stale:
+            raise RuntimeError(_stale_error(
+                stale, f"{models.PTH_DIR} is empty, so a rebuild would drop every baked weight"
+            ))
         print(
             f"note: no weights in {models.PTH_DIR}; using the {len(image_index)} "
             f"baked into the {models.DOCKER_IMAGE} image"
@@ -264,14 +322,19 @@ def ensure_image(
     host_index = host_weights_index()
     drift = weights_drift(host_index, image_index)
 
-    if drift.is_clean and not rebuild and not force:
+    if drift.is_clean and not stale and not rebuild and not force:
         _verified = WeightsSource(current_id, image_index, host_index, True)
         return _verified
 
     if not drift.is_clean and not drift.rebuild_is_safe and not force:
         raise RuntimeError(_drift_error(drift))
 
-    if drift.is_clean:
+    if stale and not build and not rebuild and not force:
+        raise RuntimeError(_stale_error(stale, "building is disabled (--no-build)"))
+
+    if drift.is_clean and stale and not rebuild and not force:
+        print(f"{stale}; rebuilding ...")
+    elif drift.is_clean:
         print(f"rebuilding {models.DOCKER_IMAGE} (--rebuild-image) ...")
     elif drift.rebuild_is_safe:
         print(

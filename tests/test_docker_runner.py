@@ -79,10 +79,25 @@ def _reset_verification():
     docker_runner.reset_verification()
 
 
-def _stub_image(monkeypatch, image_index, builds, *, image_present=True, host_index=None):
-    """Point ensure_image at a fake image/host pair and record rebuilds."""
+def _stub_image(
+    monkeypatch, image_index, builds, *, image_present=True, host_index=None,
+    built_from="dockerfile-v1",
+):
+    """Point ensure_image at a fake image/host pair and record rebuilds.
+
+    The checkout's Dockerfile hashes to "dockerfile-v1"; ``built_from`` is the
+    hash stamped on the image (None = unstamped). A build re-stamps it.
+    """
+    stamp = {"value": built_from}
+
+    def fake_build():
+        builds.append("build")
+        stamp["value"] = "dockerfile-v1"
+
     monkeypatch.setattr(docker_runner, "image_exists", lambda: image_present)
-    monkeypatch.setattr(docker_runner, "build_image", lambda: builds.append("build"))
+    monkeypatch.setattr(docker_runner, "build_image", fake_build)
+    monkeypatch.setattr(docker_runner, "dockerfile_sha256", lambda: "dockerfile-v1")
+    monkeypatch.setattr(docker_runner, "image_dockerfile_sha256", lambda: stamp["value"])
     monkeypatch.setattr(docker_runner, "image_id", lambda: f"sha256:{'a' * 64}")
     monkeypatch.setattr(docker_runner, "image_weights_index", lambda: dict(image_index))
     if host_index is not None:
@@ -217,3 +232,66 @@ def test_container_weights_path_treats_empty_index_as_missing_weights():
     source = docker_runner.WeightsSource("sha256:x", {}, {}, False)
     with pytest.raises(RuntimeError, match="not baked into"):
         docker_runner.container_weights_path("a.pth", source)
+
+
+@pytest.mark.parametrize("built_from", ["dockerfile-v0", None])
+def test_ensure_image_rebuilds_when_dockerfile_changed(monkeypatch, built_from):
+    """A Dockerfile edit (e.g. a newly pinned package) must not leave the old image in use."""
+    builds = _stub_image(
+        monkeypatch, {"a.pth": "h"}, [], host_index={"a.pth": "h"}, built_from=built_from
+    )
+    docker_runner.ensure_image()
+    assert builds == ["build"]
+
+
+def test_ensure_image_stale_dockerfile_respects_no_build(monkeypatch):
+    builds = _stub_image(
+        monkeypatch, {"a.pth": "h"}, [], host_index={"a.pth": "h"}, built_from="dockerfile-v0"
+    )
+    with pytest.raises(RuntimeError, match="has changed since") as excinfo:
+        docker_runner.ensure_image(build=False)
+    assert "--rebuild-image" in str(excinfo.value)
+    assert builds == []
+
+
+def test_ensure_image_stale_dockerfile_never_drops_baked_weights(monkeypatch):
+    """The weights-safety rule still wins: a stale image that is the only weights copy is kept."""
+    builds = _stub_image(
+        monkeypatch, {"a.pth": "h", "only-image.pth": "h"}, [], host_index={"a.pth": "h"},
+        built_from="dockerfile-v0",
+    )
+    with pytest.raises(RuntimeError, match="only-image.pth"):
+        docker_runner.ensure_image()
+    assert builds == []
+
+
+def test_ensure_image_stale_with_empty_checkout_refuses(monkeypatch):
+    builds = _stub_image(monkeypatch, {"a.pth": "h"}, [], built_from="dockerfile-v0")
+    with pytest.raises(RuntimeError, match="would drop every baked weight"):
+        docker_runner.ensure_image()
+    assert builds == []
+
+
+def test_ensure_image_stale_with_use_image_weights_warns(monkeypatch, capsys):
+    builds = _stub_image(monkeypatch, {"a.pth": "h"}, [], built_from="dockerfile-v0")
+    docker_runner.ensure_image(use_image_weights=True)
+    assert builds == []
+    assert "has changed since" in capsys.readouterr().out
+
+
+def test_build_image_stamps_dockerfile_hash(monkeypatch):
+    captured = {}
+
+    class FakePopen:
+        def __init__(self, command, **kwargs):
+            captured["command"] = command
+            self.stdout = iter(())
+
+        def wait(self):
+            return 0
+
+    monkeypatch.setattr(docker_runner.subprocess, "Popen", FakePopen)
+    monkeypatch.setattr(docker_runner, "dockerfile_sha256", lambda: "abc123")
+    docker_runner.build_image()
+    command = captured["command"]
+    assert command[command.index("--label") + 1] == f"{docker_runner.DOCKERFILE_LABEL}=abc123"
