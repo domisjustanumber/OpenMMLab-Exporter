@@ -109,3 +109,27 @@ def test_find_family_artifacts_roundtrip(tmp_path):
         (person_path, models.RTMDET_PERSON_BY_SIZE["nano"], 1, "fp32"),
         (int8_path, models.RTMDET_PERSON_BY_SIZE["nano"], 1, "int8"),
     ]
+
+
+def _wh_pair(text: str, pattern: str) -> tuple[int, int]:
+    import re
+
+    match = re.search(pattern + r"\s*=\s*[\[(]\s*(\d+)\s*,\s*(\d+)\s*[\])]", text)
+    assert match, pattern
+    return int(match.group(1)), int(match.group(2))
+
+
+@pytest.mark.parametrize("identity", models.ALL_MODELS, ids=lambda m: m.model_id)
+def test_input_size_matches_configs_width_height_order(identity):
+    """OpenMMLab configs write sizes as (w, h); the registry stores H and W."""
+    from exporter.worker.export_fp32 import onnx_input_shape
+
+    deploy_wh = _wh_pair(identity.deploy_cfg_path.read_text(encoding="utf-8"), "input_shape")
+    assert (identity.input_width, identity.input_height) == deploy_wh
+    # the export worker hands mmdeploy the same (w, h) the deploy config declares
+    assert onnx_input_shape(identity.input_height, identity.input_width) == deploy_wh
+    if identity.role == models.ROLE_POSE_ESTIMATOR:
+        codec_wh = _wh_pair(identity.model_cfg_path.read_text(encoding="utf-8"), "input_size")
+        assert (identity.input_width, identity.input_height) == codec_wh
+        # "256x192" in the name is H x W
+        assert f"{identity.input_height}x{identity.input_width}" in identity.model_cfg

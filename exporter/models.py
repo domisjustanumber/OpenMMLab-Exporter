@@ -120,6 +120,9 @@ class RtmModelIdentity:
     display_name: str  # e.g. "RTMDet Nano"
     role: str  # ROLE_OBJECT_DETECTOR | ROLE_POSE_ESTIMATOR
     role_label: str  # ROLE_LABEL_DETECTION | ROLE_LABEL_POSE
+    # Model input H x W. OpenMMLab names sizes HxW ("256x192" is H=256, W=192)
+    # but writes them as (w, h) in configs: mmpose codec input_size=(192, 256),
+    # mmdeploy onnx_config.input_shape=[192, 256].
     input_height: int
     input_width: int
     num_classes: int  # 1 = person-only, 80 = COCO
@@ -314,7 +317,7 @@ RTMW_MODELS = (
     RtmModelIdentity(
         family=FAMILY_RTMW, size_key="m", model_id="rtmw-wholebody-m",
         display_name="RTMW WholeBody M", role=ROLE_POSE_ESTIMATOR,
-        role_label=ROLE_LABEL_POSE, input_height=192, input_width=256,
+        role_label=ROLE_LABEL_POSE, input_height=256, input_width=192,
         num_classes=1, keypoint_count=WHOLEBODY_KEYPOINT_COUNT,
         weights="rtmw-dw-l-m_simcc-cocktail14_270e-256x192-20231122.pth",
         model_cfg="rtmw-m_8xb1024-270e_cocktail14-256x192.py",
@@ -324,7 +327,7 @@ RTMW_MODELS = (
     RtmModelIdentity(
         family=FAMILY_RTMW, size_key="l-256", model_id="rtmw-wholebody-l-256",
         display_name="RTMW WholeBody L 256x192", role=ROLE_POSE_ESTIMATOR,
-        role_label=ROLE_LABEL_POSE, input_height=192, input_width=256,
+        role_label=ROLE_LABEL_POSE, input_height=256, input_width=192,
         num_classes=1, keypoint_count=WHOLEBODY_KEYPOINT_COUNT,
         weights="rtmw-dw-x-l_simcc-cocktail14_270e-256x192-20231122.pth",
         model_cfg="rtmw-x_8xb704-270e_cocktail14-256x192.py",
@@ -334,7 +337,7 @@ RTMW_MODELS = (
     RtmModelIdentity(
         family=FAMILY_RTMW, size_key="x-256", model_id="rtmw-wholebody-x-256",
         display_name="RTMW WholeBody X 256x192", role=ROLE_POSE_ESTIMATOR,
-        role_label=ROLE_LABEL_POSE, input_height=192, input_width=256,
+        role_label=ROLE_LABEL_POSE, input_height=256, input_width=192,
         num_classes=1, keypoint_count=WHOLEBODY_KEYPOINT_COUNT,
         weights="rtmw-x_simcc-cocktail14_pt-ucoco_270e-256x192-13a2546d_20231208.pth",
         model_cfg="rtmw-x_8xb704-270e_cocktail14-256x192.py",
@@ -344,7 +347,7 @@ RTMW_MODELS = (
     RtmModelIdentity(
         family=FAMILY_RTMW, size_key="l-384", model_id="rtmw-wholebody-l-384",
         display_name="RTMW WholeBody L 384x288", role=ROLE_POSE_ESTIMATOR,
-        role_label=ROLE_LABEL_POSE, input_height=288, input_width=384,
+        role_label=ROLE_LABEL_POSE, input_height=384, input_width=288,
         num_classes=1, keypoint_count=WHOLEBODY_KEYPOINT_COUNT,
         weights="rtmw-dw-x-l_simcc-cocktail14_270e-384x288-20231122.pth",
         model_cfg="rtmw-x_8xb320-270e_cocktail14-384x288.py",
@@ -354,7 +357,7 @@ RTMW_MODELS = (
     RtmModelIdentity(
         family=FAMILY_RTMW, size_key="x-384", model_id="rtmw-wholebody-x-384",
         display_name="RTMW WholeBody X 384x288", role=ROLE_POSE_ESTIMATOR,
-        role_label=ROLE_LABEL_POSE, input_height=288, input_width=384,
+        role_label=ROLE_LABEL_POSE, input_height=384, input_width=288,
         num_classes=1, keypoint_count=WHOLEBODY_KEYPOINT_COUNT,
         weights="rtmw-x_simcc-cocktail14_pt-ucoco_270e-384x288-f840f204_20231122.pth",
         model_cfg="rtmw-x_8xb320-270e_cocktail14-384x288.py",

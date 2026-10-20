@@ -53,6 +53,11 @@ def _resolve_sample_img() -> str:
     return path
 
 
+def onnx_input_shape(img_h: int, img_w: int) -> tuple[int, int]:
+    """mmdeploy's onnx_config.input_shape is (width, height), not (height, width)."""
+    return (img_w, img_h)
+
+
 def _merge_deploy_cfg(deploy_cfg_path: str, img_h: int, img_w: int) -> str:
     from mmengine import Config
 
@@ -63,7 +68,7 @@ def _merge_deploy_cfg(deploy_cfg_path: str, img_h: int, img_w: int) -> str:
     cfg.merge_from_dict(shape_cfg.to_dict())
     # Batch stays dynamic (dim_param); pinning to a fixed batch happens
     # host-side in exporter.export_onnx.specialize_batch.
-    cfg.onnx_config.input_shape = (img_h, img_w)
+    cfg.onnx_config.input_shape = onnx_input_shape(img_h, img_w)
     merged_path = Path(tempfile.mkstemp(suffix=".py", prefix="rtm_deploy_")[1])
     cfg.dump(str(merged_path))
     return str(merged_path)

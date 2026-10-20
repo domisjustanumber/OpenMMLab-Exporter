@@ -25,10 +25,11 @@ def _det_graph(path, batch="N", h=320, w=320):
 
 
 def _pose_graph(path, batch="N"):
-    inputs = [helper.make_tensor_value_info("input", onnx.TensorProto.FLOAT, [batch, 3, 192, 256])]
+    # 256x192 RTMW: input [N, 3, H=256, W=192]; SimCC bins are 2x W and 2x H.
+    inputs = [helper.make_tensor_value_info("input", onnx.TensorProto.FLOAT, [batch, 3, 256, 192])]
     outputs = [
-        helper.make_tensor_value_info("simcc_x", onnx.TensorProto.FLOAT, [batch, 133, 64]),
-        helper.make_tensor_value_info("simcc_y", onnx.TensorProto.FLOAT, [batch, 133, 48]),
+        helper.make_tensor_value_info("simcc_x", onnx.TensorProto.FLOAT, [batch, 133, 384]),
+        helper.make_tensor_value_info("simcc_y", onnx.TensorProto.FLOAT, [batch, 133, 512]),
     ]
     nodes = [
         helper.make_node("ConstantOfShape", [], ["simcc_x"], value=helper.make_tensor("v", onnx.TensorProto.FLOAT, [1], [0.0])),
@@ -141,6 +142,10 @@ def test_pose_sidecar_schema(tmp_path):
     assert "shape" not in inp
     assert inp["resize"]["method"] == "affine_person_crop"  # required for top-down
     assert inp["resize"]["crop_policy"]["expand_ratio"] == 1.25
+
+    m = payload["sizes"]["m"]["input"]
+    assert m["shape"] == [-1, 3, 256, 192]
+    assert m["resize"]["target_size"] == [256, 192]
 
     pose = payload["pose"]
     assert pose["estimator_type"] == "top_down_single_person"
