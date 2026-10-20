@@ -159,6 +159,28 @@ def _consumer_nms(bboxes, labels, scores, score_thr: float = 0.05, iou_thr: floa
     return (bboxes[kept].tolist(), labels_t[kept].tolist(), scores_t[kept].tolist())
 
 
+def label_to_category_id(label: int, cat_ids: list[int]) -> int:
+    """mmdet contiguous label -> COCO category id.
+
+    mmdet's CocoDataset numbers classes 0..K-1 in sorted category-id order, and
+    COCO's 80 ids are non-contiguous (1..90), so ``label + 1`` is only right for
+    a person-only model, whose single label 0 maps to id 1.
+    """
+    return int(cat_ids[int(label)])
+
+
+def _single_category_stats(coco_gt, coco_dt, cat_id: int) -> tuple[float, float]:
+    """Standard COCOeval AP/AR (area=all, maxDets=100) restricted to one category."""
+    from pycocotools.cocoeval import COCOeval
+
+    evaluator = COCOeval(coco_gt, coco_dt, iouType="bbox")
+    evaluator.params.catIds = [cat_id]
+    evaluator.evaluate()
+    evaluator.accumulate()
+    evaluator.summarize()
+    return float(evaluator.stats[0]), float(evaluator.stats[8])
+
+
 def evaluate_pkl(
     pkl_path: str,
     coco_root: str,
@@ -188,6 +210,12 @@ def evaluate_pkl(
     samples = mmengine.load(pkl_path)
     ann = ann_file(coco_root, pose)
     coco_gt = COCO(ann)
+    # Person-only models are trained on classes=('person',), so their label 0 is
+    # the person category, not the first entry of the 80-class list.
+    cat_ids = (
+        coco_gt.getCatIds(catNms=["person"]) if person_only
+        else sorted(coco_gt.getCatIds())
+    )
 
     results: list[dict] = []
     candidate_count = 0
@@ -239,7 +267,7 @@ def evaluate_pkl(
                 results.append(
                     {
                         "image_id": image_id,
-                        "category_id": int(label) + 1,
+                        "category_id": label_to_category_id(label, cat_ids),
                         "bbox": [x1, y1, x2 - x1, y2 - y1],
                         "score": float(score),
                     }
@@ -274,16 +302,10 @@ def evaluate_pkl(
     if pose:
         detail.update({"pose_ap": full_ap, "pose_ar": full_ar})
     elif person_only:
-        person_id = coco_gt.getCatIds(catNms=["person"])[0]
-        person_index = list(evaluator.params.catIds).index(person_id)
-        precision = evaluator.eval["precision"]  # [T, R, K, A, M] (K = axis 2)
-        recall = evaluator.eval["recall"]  # [T, K, A, M] (K = axis 1)
-        person_precision = np.take(precision, person_index, axis=2)
-        person_recall = np.take(recall, person_index, axis=1)
-        valid_precision = person_precision[person_precision >= 0]
-        valid_recall = person_recall[person_recall >= 0]
-        person_ap = float(valid_precision.mean()) if valid_precision.size else 0.0
-        person_ar = float(valid_recall.mean()) if valid_recall.size else 0.0
+        # Re-run restricted to the person category so AP/AR are the standard
+        # stats[0]/stats[8] (area=all, maxDets=100) — what mmdet's CocoMetric
+        # reports for the classes=('person',) configs the model zoo AP comes from.
+        person_ap, person_ar = _single_category_stats(coco_gt, coco_dt, cat_ids[0])
         detail.update({"person_ap": person_ap, "person_ar": person_ar})
         ap, ar = person_ap, person_ar
     else:

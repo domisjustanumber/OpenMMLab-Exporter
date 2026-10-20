@@ -132,6 +132,9 @@ class RtmModelIdentity:
     # e.g. rtmdet_m_640-8xb32_coco-person.py -> CSPNeXt In1k. These are loaded in
     # addition to `weights`, so they belong in the export/baseline fingerprints.
     backbone_weights: tuple[str, ...] = ()
+    # Model-zoo AP the PyTorch baseline must reproduce (0-1 scale), or None when
+    # no comparable figure is published. See PUBLISHED_AP_TOLERANCE.
+    published_ap: float | None = None
 
     @property
     def person_only(self) -> bool:
@@ -165,6 +168,19 @@ class RtmModelIdentity:
 
 _COCO_80 = 80
 
+# A PyTorch baseline further than this from `published_ap` means the eval itself
+# is broken (wrong category mapping, pipeline or dataset), not the model.
+PUBLISHED_AP_TOLERANCE = 0.01
+
+# Published AP sources:
+# - COCO-80 RTMDet: box AP from mmdet configs/rtmdet/README.md (docs/RTMDet_readme.md),
+#   which reflects the post-PR#9494 test_cfg these configs use; mmdet's metafile.yml
+#   still carries the older, ~0.2 lower figures.
+# - Person RTMDet: "Model AP (COCO)" from mmpose projects/rtmpose/README.md; the
+#   configs restrict the dataset to classes=('person',), so it is person bbox AP.
+# - RTMW: none. The published figure is COCO-WholeBody AP, which the COCO-17
+#   keypoint scorer does not compute.
+
 RTMDET_PERSON_MODELS = (
     RtmModelIdentity(
         family=FAMILY_RTMDET_PERSON, size_key="nano", model_id="rtmdet-person-nano",
@@ -174,6 +190,7 @@ RTMDET_PERSON_MODELS = (
         model_cfg="rtmdet_nano_320-8xb32_coco-person_no-nms.py",
         baseline_model_cfg="rtmdet_nano_320-8xb32_coco-person.py",
         deploy_cfg="detection_onnxruntime_dynamic-320x320.py",
+        published_ap=0.403,
     ),
     RtmModelIdentity(
         family=FAMILY_RTMDET_PERSON, size_key="medium", model_id="rtmdet-person-medium",
@@ -183,6 +200,7 @@ RTMDET_PERSON_MODELS = (
         model_cfg="rtmdet_m_640-8xb32_coco-person_no-nms.py",
         baseline_model_cfg="rtmdet_m_640-8xb32_coco-person.py",
         deploy_cfg="detection_onnxruntime_dynamic-640x640.py",
+        published_ap=0.625,
         backbone_weights=("cspnext-m_8xb256-rsb-a1-600e_in1k-ecb3bbd9.pth",),
     ),
 )
@@ -197,6 +215,7 @@ RTMDET_COCO_MODELS = (
         model_cfg="rtmdet_tiny_8xb32-300e_coco_no-nms.py",
         baseline_model_cfg="rtmdet_tiny_8xb32-300e_coco.py",
         deploy_cfg="detection_onnxruntime_dynamic-640x640.py",
+        published_ap=0.411,
     ),
     RtmModelIdentity(
         family=FAMILY_RTMDET, size_key="small", model_id="rtmdet-small",
@@ -207,6 +226,7 @@ RTMDET_COCO_MODELS = (
         model_cfg="rtmdet_s_8xb32-300e_coco_no-nms.py",
         baseline_model_cfg="rtmdet_s_8xb32-300e_coco.py",
         deploy_cfg="detection_onnxruntime_dynamic-640x640.py",
+        published_ap=0.446,
     ),
     RtmModelIdentity(
         family=FAMILY_RTMDET, size_key="medium", model_id="rtmdet-medium",
@@ -216,6 +236,7 @@ RTMDET_COCO_MODELS = (
         model_cfg="rtmdet_m_8xb32-300e_coco_no-nms.py",
         baseline_model_cfg="rtmdet_m_8xb32-300e_coco.py",
         deploy_cfg="detection_onnxruntime_dynamic-640x640.py",
+        published_ap=0.494,
     ),
     RtmModelIdentity(
         family=FAMILY_RTMDET, size_key="large", model_id="rtmdet-large",
@@ -226,6 +247,7 @@ RTMDET_COCO_MODELS = (
         model_cfg="rtmdet_l_8xb32-300e_coco_no-nms.py",
         baseline_model_cfg="rtmdet_l_8xb32-300e_coco.py",
         deploy_cfg="detection_onnxruntime_dynamic-640x640.py",
+        published_ap=0.515,
     ),
     RtmModelIdentity(
         family=FAMILY_RTMDET, size_key="xlarge", model_id="rtmdet-xlarge",
@@ -236,6 +258,7 @@ RTMDET_COCO_MODELS = (
         model_cfg="rtmdet_x_8xb32-300e_coco_no-nms.py",
         baseline_model_cfg="rtmdet_x_8xb32-300e_coco.py",
         deploy_cfg="detection_onnxruntime_dynamic-640x640.py",
+        published_ap=0.528,
     ),
     RtmModelIdentity(
         family=FAMILY_RTMDET, size_key="x-p6", model_id="rtmdet-x-p6",
@@ -245,6 +268,7 @@ RTMDET_COCO_MODELS = (
         model_cfg="rtmdet_x_p6_4xb8-300e_coco_no-nms.py",
         baseline_model_cfg="rtmdet_x_p6_4xb8-300e_coco.py",
         deploy_cfg="detection_onnxruntime_dynamic-1280x1280.py",
+        published_ap=0.549,
     ),
     RtmModelIdentity(
         family=FAMILY_RTMDET, size_key="l-convnext-b", model_id="rtmdet-l-convnext-b",
@@ -255,6 +279,7 @@ RTMDET_COCO_MODELS = (
         model_cfg="rtmdet_l_convnext_b_4xb32-100e_coco_no-nms.py",
         baseline_model_cfg="rtmdet_l_convnext_b_4xb32-100e_coco.py",
         deploy_cfg="detection_onnxruntime_dynamic-640x640.py",
+        published_ap=0.531,
         backbone_weights=("convnext-base_in21k-pre-3rdparty_in1k-384px_20221219-4570f792.pth",),
     ),
     RtmModelIdentity(
@@ -266,6 +291,7 @@ RTMDET_COCO_MODELS = (
         model_cfg="rtmdet_l_swin_b_4xb32-100e_coco_no-nms.py",
         baseline_model_cfg="rtmdet_l_swin_b_4xb32-100e_coco.py",
         deploy_cfg="detection_onnxruntime_dynamic-640x640.py",
+        published_ap=0.524,
         backbone_weights=("swin_base_patch4_window12_384_22k.pth",),
     ),
     RtmModelIdentity(
@@ -277,6 +303,7 @@ RTMDET_COCO_MODELS = (
         model_cfg="rtmdet_l_swin_b_p6_4xb16-100e_coco_no-nms.py",
         baseline_model_cfg="rtmdet_l_swin_b_p6_4xb16-100e_coco.py",
         deploy_cfg="detection_onnxruntime_dynamic-1280x1280.py",
+        published_ap=0.564,
         backbone_weights=("swin_base_patch4_window12_384_22k.pth",),
     ),
 )

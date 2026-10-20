@@ -59,6 +59,9 @@ def test_evaluate_pkl_rejects_empty_detections(
         def createIndex(self):
             self.indexed_annotations = self.dataset["annotations"]
 
+        def getCatIds(self, catNms=None):
+            return [1]
+
         def loadRes(self, results):
             raise AssertionError(f"loadRes should not receive empty results: {results}")
 
@@ -131,7 +134,7 @@ def test_baseline_cache_path_and_flow(tmp_path, monkeypatch):
     def fake_run_worker(script, args, **kwargs):
         calls.append((script, args))
         out = Path(args[args.index("--out") + 1].replace("/repo", str(tmp_path)))
-        _write(out, json.dumps({"ap": 0.5, "ar": 0.6, "metrics_detail": {"box_ap": 0.5, "box_ar": 0.6}}))
+        _write(out, json.dumps({"ap": 0.40, "ar": 0.6, "metrics_detail": {"box_ap": 0.40, "box_ar": 0.6}}))
 
     monkeypatch.setattr(validation, "run_worker", fake_run_worker)
     monkeypatch.setattr(validation, "weights_sha256", lambda p: "sha-1")
@@ -140,7 +143,8 @@ def test_baseline_cache_path_and_flow(tmp_path, monkeypatch):
     baseline = validation.get_or_create_source_baseline(
         identity, 2, coco_cache=tmp_path, build_root=build_root
     )
-    assert baseline["ap"] == 0.5
+    assert baseline["ap"] == 0.40
+    assert baseline["scorer_version"] == validation.BASELINE_SCORER_VERSION
     assert baseline["from_cache"] is False
     assert baseline["weights_sha256"] == "sha-1"
     assert len(calls) == 1
@@ -202,3 +206,168 @@ def test_validate_onnx_fills_drop_last_stats(tmp_path, monkeypatch):
     assert result["dropped_image_count"] == 2
     assert result["batching_policy"] == "drop_last"
     assert result["static_batch_size"] == 4
+
+
+# COCO's 80 category ids are non-contiguous: 12, 26, 29, 30, 45, 66, 68, 69, 71
+# and 83 are unused.
+_COCO80_IDS = [i for i in range(1, 91) if i not in {12, 26, 29, 30, 45, 66, 68, 69, 71, 83}]
+
+
+def test_label_to_category_id_uses_sorted_coco_ids():
+    assert len(_COCO80_IDS) == 80
+    assert _eval_common.label_to_category_id(0, _COCO80_IDS) == 1
+    assert _eval_common.label_to_category_id(11, _COCO80_IDS) == 13  # stop sign, not 12
+    assert _eval_common.label_to_category_id(79, _COCO80_IDS) == 90
+
+
+def _install_fake_coco(monkeypatch, cat_ids, captured, stats):
+    """Fake pycocotools recording what evaluate_pkl hands to COCOeval."""
+
+    class FakeCOCO:
+        def __init__(self, ann_file=None):
+            pass
+
+        def getCatIds(self, catNms=None):
+            return [1] if catNms == ["person"] else list(reversed(cat_ids))
+
+        def loadRes(self, results):
+            captured["results"] = results
+            return "dt"
+
+    class FakeCOCOeval:
+        def __init__(self, gt, dt, iouType):
+            self.params = type("Params", (), {"catIds": list(cat_ids)})()
+            self.stats = stats
+
+        def evaluate(self):
+            captured.setdefault("cat_ids_evaluated", []).append(list(self.params.catIds))
+
+        def accumulate(self):
+            pass
+
+        def summarize(self):
+            pass
+
+    coco_module = ModuleType("pycocotools.coco")
+    coco_module.COCO = FakeCOCO
+    cocoeval_module = ModuleType("pycocotools.cocoeval")
+    cocoeval_module.COCOeval = FakeCOCOeval
+    monkeypatch.setitem(sys.modules, "pycocotools", ModuleType("pycocotools"))
+    monkeypatch.setitem(sys.modules, "pycocotools.coco", coco_module)
+    monkeypatch.setitem(sys.modules, "pycocotools.cocoeval", cocoeval_module)
+
+
+def _install_fake_predictions(monkeypatch, labels):
+    mmengine = ModuleType("mmengine")
+    mmengine.load = lambda path: [
+        {
+            "img_id": 7,
+            "pred_instances": {
+                "bboxes": [[0, 0, 10, 20]] * len(labels),
+                "labels": labels,
+                "scores": [0.9] * len(labels),
+            },
+        }
+    ]
+    monkeypatch.setitem(sys.modules, "mmengine", mmengine)
+
+
+def _stats(ap, ar):
+    return [ap] + [0.0] * 7 + [ar] + [0.0] * 3
+
+
+def test_evaluate_pkl_maps_coco80_labels_to_category_ids(tmp_path, monkeypatch):
+    captured = {}
+    _install_fake_coco(monkeypatch, _COCO80_IDS, captured, _stats(0.41, 0.6))
+    _install_fake_predictions(monkeypatch, [0, 11, 79])
+
+    metrics = _eval_common.evaluate_pkl(
+        str(tmp_path / "p.pkl"), str(tmp_path), batch_size=1, pose=False
+    )
+
+    assert [r["category_id"] for r in captured["results"]] == [1, 13, 90]
+    assert metrics["ap"] == 0.41
+
+
+def test_evaluate_pkl_person_only_uses_standard_person_stats(tmp_path, monkeypatch):
+    captured = {}
+    _install_fake_coco(monkeypatch, _COCO80_IDS, captured, _stats(0.403, 0.55))
+    _install_fake_predictions(monkeypatch, [0, 0])
+
+    metrics = _eval_common.evaluate_pkl(
+        str(tmp_path / "p.pkl"), str(tmp_path), batch_size=1, pose=False, person_only=True
+    )
+
+    assert {r["category_id"] for r in captured["results"]} == {1}
+    # the headline eval is re-run restricted to the person category
+    assert captured["cat_ids_evaluated"][-1] == [1]
+    assert metrics["ap"] == 0.403
+    assert metrics["ar"] == 0.55
+    assert metrics["metrics_detail"]["person_ap"] == 0.403
+
+
+def test_check_published_ap_catches_mapping_bug():
+    tiny = models.RTMDET_COCO_BY_SIZE["tiny"]
+    validation.check_published_ap(tiny, tiny.published_ap + 0.009)
+    with pytest.raises(validation.BaselineMismatchError, match="rtmdet-tiny"):
+        validation.check_published_ap(tiny, 0.066)  # the old label + 1 result
+    with pytest.raises(validation.BaselineMismatchError):
+        validation.check_published_ap(tiny, None)
+
+
+def test_check_published_ap_skips_models_without_reference():
+    rtmw = models.RTMW_BY_SIZE["m"]
+    assert rtmw.published_ap is None
+    validation.check_published_ap(rtmw, 0.01)
+
+
+def test_every_detector_has_published_ap():
+    for identity in models.RTMDET_MODELS:
+        assert identity.published_ap is not None, identity.model_id
+
+
+def _baseline_fixture(tmp_path, monkeypatch, ap):
+    identity = models.RTMDET_COCO_BY_SIZE["tiny"]
+    _fake_weights(tmp_path, identity.weights)
+    monkeypatch.setattr(models, "PTH_DIR", tmp_path / "mmdeploy-convert" / "pth")
+    monkeypatch.setattr(models, "EVAL_CACHE", tmp_path / "eval_cache")
+    monkeypatch.setattr(validation, "weights_sha256", lambda p: "sha")
+    calls = []
+
+    def fake_run_worker(script, args, **kwargs):
+        calls.append(script)
+        out = Path(args[args.index("--out") + 1].replace("/repo", str(tmp_path)))
+        _write(out, json.dumps({"ap": ap, "ar": 0.5, "metrics_detail": {}}))
+
+    monkeypatch.setattr(validation, "run_worker", fake_run_worker)
+    return identity, calls
+
+
+def test_baseline_mismatch_raises_after_caching(tmp_path, monkeypatch):
+    identity, calls = _baseline_fixture(tmp_path, monkeypatch, ap=0.066)
+    for _ in range(2):
+        with pytest.raises(validation.BaselineMismatchError):
+            validation.get_or_create_source_baseline(
+                identity, 1, coco_cache=tmp_path, build_root=tmp_path / "build"
+            )
+    # the bad result is cached, so the second call raises without re-running
+    assert calls == ["eval_pth.py"]
+
+
+def test_baseline_from_older_scorer_is_re_evaluated(tmp_path, monkeypatch):
+    identity, calls = _baseline_fixture(tmp_path, monkeypatch, ap=0.41)
+    validation.get_or_create_source_baseline(
+        identity, 1, coco_cache=tmp_path, build_root=tmp_path / "build"
+    )
+    cache_path = validation.baseline_cache_path(identity, 1)
+    stale = json.loads(cache_path.read_text(encoding="utf-8"))
+    stale.pop("scorer_version")
+    stale["ap"] = 0.066
+    cache_path.write_text(json.dumps(stale), encoding="utf-8")
+
+    baseline = validation.get_or_create_source_baseline(
+        identity, 1, coco_cache=tmp_path, build_root=tmp_path / "build"
+    )
+    assert baseline["from_cache"] is False
+    assert baseline["ap"] == 0.41
+    assert calls == ["eval_pth.py", "eval_pth.py"]

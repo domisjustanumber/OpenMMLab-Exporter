@@ -26,6 +26,32 @@ from exporter.docker_runner import (
 
 POSE_FLAG = {"object_detector": [], "pose_estimator": ["--pose"]}
 
+# Bumped whenever _eval_common's scoring changes, so cached baselines scored by
+# an older (possibly wrong) scorer are re-evaluated instead of reused.
+# 2: COCO category-id mapping (was label + 1) and standard person-only AP/AR.
+BASELINE_SCORER_VERSION = 2
+
+
+class BaselineMismatchError(RuntimeError):
+    """The PyTorch baseline does not reproduce the model zoo's published AP."""
+
+
+def check_published_ap(identity: models.RtmModelIdentity, ap: float | None) -> None:
+    """Fail when the PyTorch baseline AP is not within tolerance of the model zoo.
+
+    The weights are the published ones, so a large gap means the evaluation is
+    wrong (category mapping, preprocessing, dataset), and every AP compared
+    against this baseline would be meaningless.
+    """
+    if identity.published_ap is None:
+        return
+    if ap is None or abs(ap - identity.published_ap) > models.PUBLISHED_AP_TOLERANCE:
+        raise BaselineMismatchError(
+            f"{identity.model_id}: PyTorch baseline AP {ap} is not within "
+            f"{models.PUBLISHED_AP_TOLERANCE} of the published AP {identity.published_ap}; "
+            "the evaluation pipeline is likely broken"
+        )
+
 
 def _role_flags(identity: models.RtmModelIdentity) -> list[str]:
     flags = list(POSE_FLAG[identity.role])
@@ -116,13 +142,22 @@ def get_or_create_source_baseline(
     gpus: bool = True,
     weights_source: WeightsSource | None = None,
 ) -> dict:
-    """PyTorch fp32 COCO val2017 AP/AR for a model, cached per (weights, batch)."""
+    """PyTorch fp32 COCO val2017 AP/AR for a model, cached per (weights, batch, scorer).
+
+    Raises BaselineMismatchError (after caching, so a re-run does not repeat the
+    eval) when the AP is not within tolerance of the published model-zoo AP.
+    """
     weights_sha = _weights_sha(identity, weights_source)
     fingerprint = weights_fingerprint(identity, weights_source)
     cache_path = baseline_cache_path(identity, batch_size)
     cached = _read_json(cache_path)
-    if cached and cached.get("weights_fingerprint") == fingerprint:
+    if (
+        cached
+        and cached.get("weights_fingerprint") == fingerprint
+        and cached.get("scorer_version") == BASELINE_SCORER_VERSION
+    ):
         cached["from_cache"] = True
+        check_published_ap(identity, cached.get("ap"))
         return cached
 
     metrics_path = _metrics_out(build_root, f"{identity.model_id}_pth_b{batch_size}_metrics.json")
@@ -147,6 +182,8 @@ def get_or_create_source_baseline(
         "cache_key": f"{identity.model_id}:fp32:{models.DATASET_NAME}:b{batch_size}",
         "weights_sha256": weights_sha,
         "weights_fingerprint": fingerprint,
+        "scorer_version": BASELINE_SCORER_VERSION,
+        "published_ap": identity.published_ap,
         "ap": metrics.get("ap"),
         "ar": metrics.get("ar"),
         "metrics_detail": metrics.get("metrics_detail", {}),
@@ -156,6 +193,7 @@ def get_or_create_source_baseline(
         "cache_path": str(cache_path),
     }
     _atomic_write_json(cache_path, payload)
+    check_published_ap(identity, payload["ap"])
     return payload
 
 
