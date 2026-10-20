@@ -5,7 +5,6 @@ interrupted runs converge on a complete catalog:
 
 - exports/detectors/object_detectors/rtmdet/rtmdet.yaml
 - exports/detectors/object_detectors/rtmdet-person/rtmdet-person.yaml
-- exports/detectors/object_detectors/rtmdet-rgb/rtmdet-rgb.yaml
 - exports/detectors/keypoint_detectors/rtmw/wholebody/rtmw-wholebody.yaml
 
 The sidecar declares the shared runtime contract (input, batching, outputs,
@@ -322,10 +321,7 @@ def build_sidecar(family: str, exports_root: Path = models.EXPORTS_ROOT) -> dict
 
     is_pose = family == models.FAMILY_RTMW
     is_person_detector = family == models.FAMILY_RTMDET_PERSON
-    is_rgb_detector = family == models.FAMILY_RTMDET_RGB
-    is_detector = family in (
-        models.FAMILY_RTMDET, models.FAMILY_RTMDET_PERSON, models.FAMILY_RTMDET_RGB
-    )
+    is_detector = family in (models.FAMILY_RTMDET, models.FAMILY_RTMDET_PERSON)
 
     per_size: dict[str, dict[int, dict[str, Path]]] = {}
     contracts: dict[str, dict] = {}
@@ -359,13 +355,11 @@ def build_sidecar(family: str, exports_root: Path = models.EXPORTS_ROOT) -> dict
         "schema_version": SCHEMA_VERSION,
         "model_id": (
             "rtmdet-person" if is_person_detector
-            else "rtmdet-rgb" if is_rgb_detector
             else "rtmdet" if is_detector
             else "rtmw-wholebody"
         ),
         "display_name": (
             "RTMDet Person" if is_person_detector
-            else "RTMDet RGB" if is_rgb_detector
             else "RTMDet" if is_detector
             else "RTMW WholeBody"
         ),

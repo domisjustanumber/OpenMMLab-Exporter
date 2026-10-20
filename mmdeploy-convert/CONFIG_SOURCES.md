@@ -22,19 +22,11 @@ mmpose `v1.3.2`, and mmpretrain `1.2.0`. mmdeploy comes from the base image
 | `rtmdet_m_8xb32-300e_coco.py` | One-line shim for the full COCO medium model: `https://github.com/open-mmlab/mmdetection/blob/v3.3.0/configs/rtmdet/rtmdet_m_8xb32-300e_coco.py` |
 | `rtmdet_l_8xb32-300e_coco.py` | Same, for `rtmdet_l`: `https://github.com/open-mmlab/mmdetection/blob/v3.3.0/configs/rtmdet/rtmdet_l_8xb32-300e_coco.py` |
 | `rtmdet_x_8xb32-300e_coco.py` | Same, for `rtmdet_x`: `https://github.com/open-mmlab/mmdetection/blob/v3.3.0/configs/rtmdet/rtmdet_x_8xb32-300e_coco.py` |
-| `rtmdet_x_p6_4xb8-300e_coco.py` | Local evaluation/export config using the mmdet x base plus the upstream P6 backbone/neck/head overrides and 1280x1280 test pipeline: `https://github.com/open-mmlab/mmdetection/blob/main/configs/rtmdet/rtmdet_x_p6_4xb8-300e_coco.py` |
-| `rtmdet_l_convnext_b_4xb32-100e_coco.py` | Local inference config matching the upstream ConvNeXt-B architecture, with pretrained backbone path redirected into `/data/pth`: `https://github.com/open-mmlab/mmdetection/blob/main/configs/rtmdet/rtmdet_l_convnext_b_4xb32-100e_coco.py` |
-| `rtmdet_l_swin_b_4xb32-100e_coco.py` | Local inference config matching the upstream Swin-B architecture, with pretrained backbone path redirected into `/data/pth`: `https://github.com/open-mmlab/mmdetection/blob/main/configs/rtmdet/rtmdet_l_swin_b_4xb32-100e_coco.py` |
-| `rtmdet_l_swin_b_p6_4xb16-100e_coco.py` | Local inference config based on the local Swin-B config, with upstream P6 overrides and a 1280x1280 test pipeline: `https://github.com/open-mmlab/mmdetection/blob/main/configs/rtmdet/rtmdet_l_swin_b_p6_4xb16-100e_coco.py` |
 | `rtmdet_tiny_8xb32-300e_coco_no-nms.py` | **local only.** Inherits the tiny shim and overrides `test_cfg` (`nms.iou_threshold=1.0`, `score_thr=0.0`, `max_per_img=100000`) so the export is a raw head. |
 | `rtmdet_s_8xb32-300e_coco_no-nms.py` | **local only.** As above, for `rtmdet_s`. |
 | `rtmdet_m_8xb32-300e_coco_no-nms.py` | **local only.** Raw-head override of the full COCO medium config. |
 | `rtmdet_l_8xb32-300e_coco_no-nms.py` | **local only.** As above, for `rtmdet_l`. |
 | `rtmdet_x_8xb32-300e_coco_no-nms.py` | **local only.** As above, for `rtmdet_x`. |
-| `rtmdet_x_p6_4xb8-300e_coco_no-nms.py` | **local only.** Raw-head override of the X-P6 config. |
-| `rtmdet_l_convnext_b_4xb32-100e_coco_no-nms.py` | **local only.** Raw-head override of the ConvNeXt-B config. |
-| `rtmdet_l_swin_b_4xb32-100e_coco_no-nms.py` | **local only.** Raw-head override of the Swin-B config. |
-| `rtmdet_l_swin_b_p6_4xb16-100e_coco_no-nms.py` | **local only.** Raw-head override of the Swin-B-P6 config. |
 | `rtmdet_m_640-8xb32_coco-person.py` | Filename matches mmpose's RTMPose person config; content adapted locally (the backbone `init_cfg` points at `/data/pth`). Original: `https://github.com/open-mmlab/mmpose/blob/v1.3.2/projects/rtmpose/rtmdet/person/rtmdet_m_640-8xb32_coco-person.py` |
 | `rtmdet_nano_320-8xb32_coco-person.py` | Filename matches mmpose's RTMPose person config; content adapted locally. Original: `https://github.com/open-mmlab/mmpose/blob/v1.3.2/projects/rtmpose/rtmdet/person/rtmdet_nano_320-8xb32_coco-person.py` |
 | `rtmdet_m_640-8xb32_coco-person_no-nms.py` | **local only.** Raw-head override of the medium person config. |
@@ -53,7 +45,6 @@ medium model uses the vendored `rtmdet_m_8xb32-300e_coco.py` shim.
 |---|---|
 | `detection_onnxruntime_dynamic-320x320.py` | **local only.** 13 lines: `_base_` = mmdeploy `configs/mmdet/_base_/base_static.py`, a fixed `input_shape`, and a dynamic `batch_size` axis. Derived from mmdeploy's `configs/mmdet/detection/detection_onnxruntime_dynamic.py`, which carries no shape suffix. |
 | `detection_onnxruntime_dynamic-640x640.py` | **local only.** As above, at 640x640. |
-| `detection_onnxruntime_dynamic-1280x1280.py` | **local only.** As above, at 1280x1280 for the two P6 variants. |
 | `pose-detection_onnxruntime_dynamic-256x192.py` | **local only.** 11 lines: `_base_` = mmdeploy `configs/mmpose/pose-detection_static.py` plus `input_shape`, `output_names=['simcc_x', 'simcc_y']` and a dynamic batch axis. |
 | `pose-detection_onnxruntime_dynamic-384x288.py` | **local only.** As above, at 384x288. |
 
@@ -63,3 +54,11 @@ medium model uses the vendored `rtmdet_m_8xb32-300e_coco.py` shim.
 by no identity and existed in no upstream tree; they were left over from the
 removed TensorRT pipeline. The guard test now fails if an unreferenced config
 reappears.
+
+`rtmdet_x_p6_4xb8-300e_coco*.py`, `rtmdet_l_convnext_b_4xb32-100e_coco*.py`,
+`rtmdet_l_swin_b_4xb32-100e_coco*.py`, `rtmdet_l_swin_b_p6_4xb16-100e_coco*.py` and
+`detection_onnxruntime_dynamic-1280x1280.py` were removed with the RTMDet X-P6,
+L-ConvNeXt-B, L-Swin-B and L-Swin-B-P6 models: their checkpoints were only ever
+hosted on the third-party `orange0-jp/orange-weights` GitHub releases, which
+now 404 (as does `mim download`, which saves the 404 body as the .pth), and no
+mirror with a matching hash could be found.

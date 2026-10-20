@@ -81,12 +81,11 @@ def test_registry_weights_without_embedded_hash_are_known(downloader):
         for name in downloader.registry_weights()
         if downloader.embedded_hash_prefix(name) is None
     )
-    # The dated RTMW weights and Swin backbone have no hash in their filenames.
+    # The dated RTMW weights have no hash in their filenames.
     assert unchecked == [
         "rtmw-dw-l-m_simcc-cocktail14_270e-256x192-20231122.pth",
         "rtmw-dw-x-l_simcc-cocktail14_270e-256x192-20231122.pth",
         "rtmw-dw-x-l_simcc-cocktail14_270e-384x288-20231122.pth",
-        "swin_base_patch4_window12_384_22k.pth",
     ]
 
 

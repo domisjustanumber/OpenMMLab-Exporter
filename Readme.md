@@ -153,7 +153,7 @@ uv run python -m exporter.export_all --detectors --pose --batch=1,2,3 --fp32 --f
 Flags:
 
 - `--detectors` exports RTMDet models. COCO 80-class and person-only detectors are written to separate `rtmdet/` and `rtmdet-person/` families with independent sidecars. `--pose` exports RTMW wholebody models. If neither is set, both are exported.
-- `--sizes` accepts a comma/list value: detectors `nano,tiny,small,medium,large,xlarge,x-p6,l-convnext-b,l-swin-b,l-swin-b-p6`; pose `m,l-256,x-256,l-384,x-384`. `medium` selects both the 80-class `rtmdet-medium` and person-only `rtmdet-person-medium`, which are emitted to separate families.
+- `--sizes` accepts a comma/list value: detectors `nano,tiny,small,medium,large,xlarge`; pose `m,l-256,x-256,l-384,x-384`. `medium` selects both the 80-class `rtmdet-medium` and person-only `rtmdet-person-medium`, which are emitted to separate families.
 - `--batch` / `--batches` accepts one or more fixed batch sizes (>= 1).
 - `--fp32`, `--fp16` can be combined. If none is set, `fp16` is exported.
 - `--skip-validation` exports artifacts + reports without running COCO val2017 eval (metrics are null).
@@ -197,13 +197,6 @@ exports/
 │   │   ├── rtmdet.yaml                          # family sidecar
 │   │   ├── rtmdet-medium_b2_fp16.onnx
 │   │   ├── rtmdet-tiny_b2_fp16.onnx
-│   │   ├── rtmdet-x-p6_b2_fp16.onnx
-│   │   └── ...
-│   ├── object_detectors/rtmdet-rgb/             # COCO 80-class, RGB input
-│   │   ├── rtmdet-rgb.yaml                      # family sidecar
-│   │   ├── rtmdet-l-convnext-b_b2_fp16.onnx
-│   │   ├── rtmdet-l-swin-b_b2_fp16.onnx
-│   │   ├── rtmdet-l-swin-b-p6_b2_fp16.onnx
 │   │   └── ...
 │   ├── object_detectors/rtmdet-person/          # person-only
 │   │   ├── rtmdet-person.yaml                   # family sidecar
@@ -273,12 +266,12 @@ variants into sortable detector/pose tables with two rows per variant
 
 Each role exports one YAML sidecar per family following the skellytracker
 [sidecar spec](https://github.com/freemocap/skellytracker/blob/philip/sidecar_implementation/specs/sidecar-spec.md):
-`rtmdet.yaml`, `rtmdet-person.yaml`, `rtmdet-rgb.yaml`, and `rtmw-wholebody.yaml`.
+`rtmdet.yaml`, `rtmdet-person.yaml`, and `rtmw-wholebody.yaml`.
 
 A family shares one input contract, so models are grouped by the channel order
-they were trained on: the CSPNeXt RTMDet models (`rtmdet`, `rtmdet-person`)
-consume BGR, while the ConvNeXt-B and Swin-B backbone variants consume RGB and
-form their own `rtmdet-rgb` family.
+they were trained on: the RTMDet models (`rtmdet`, `rtmdet-person`) consume
+BGR and RTMW consumes RGB. Building a sidecar fails if an artifact's
+preprocessing disagrees with its family.
 
 - **Detectors** (`role: [object_detector]`) declare one `detections` output
   (`shape`/`rank`, `fields: [x1, y1, x2, y2, score]`, xyxy) and a top-level
@@ -316,10 +309,11 @@ CLI against the built image.
 
 ## Source checkpoints
 
-The `rtmdet/` family covers all nine full-COCO entries in the upstream
-MMDetection RTMDet table, including the medium, P6, ConvNeXt-B and Swin-B
-variants. Person-only nano and medium remain exclusively in `rtmdet-person/`.
-The standard checkpoints come from the OpenMMLab model zoo; P6 and Swin /
-ConvNeXt detector checkpoints come from the URLs recorded in
+The `rtmdet/` family covers the five CSPNeXt full-COCO entries in the upstream
+MMDetection RTMDet table (tiny, s, m, l, x). Person-only nano and medium remain
+exclusively in `rtmdet-person/`. The X-P6, L-ConvNeXt-B, L-Swin-B and
+L-Swin-B-P6 entries are not exported: their checkpoints were hosted on a
+third-party GitHub release that no longer exists. The standard checkpoints come
+from the OpenMMLab model zoo, at the URLs recorded in
 `mmdeploy-convert/download_files.py`. Person-tuned checkpoints originate from
 <https://platform.openmmlab.com/deploee/onnx-detail?search=rtmdet%20person%20static>.

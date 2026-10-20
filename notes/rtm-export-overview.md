@@ -42,7 +42,6 @@ exports/                                                            # publishabl
 └── detectors/
     ├── object_detectors/rtmdet/        → COCO 80-class models + rtmdet.yaml
     ├── object_detectors/rtmdet-person/ → person-only models + rtmdet-person.yaml
-    ├── object_detectors/rtmdet-rgb/    → RGB-input ConvNeXt-B / Swin-B models + rtmdet-rgb.yaml
     └── keypoint_detectors/rtmw/wholebody/ → rtmw-wholebody.yaml + rtmw-wholebody-<size>_b<N>_<prec>.onnx(...)
 ```
 The per-artifact `pipeline.json`/`env.json` stay in `exports/` because they describe

@@ -55,19 +55,17 @@ ROLE_LABEL_POSE = "pose"
 
 FAMILY_RTMDET = "rtmdet"
 FAMILY_RTMDET_PERSON = "rtmdet-person"
-FAMILY_RTMDET_RGB = "rtmdet-rgb"
 FAMILY_RTMW = "rtmw-wholebody"
 
 # Channel order each family's models consume (the config's data_preprocessor:
 # bgr_to_rgb=False -> BGR, True -> RGB). A family shares one sidecar input
-# contract, so every model in it must agree. The CSPNeXt RTMDet models are BGR;
-# the ConvNeXt-B / Swin-B backbone variants were trained RGB, hence rtmdet-rgb.
+# contract, so every model in it must agree: a model trained on the other order
+# needs a family of its own.
 CHANNEL_ORDER_BGR = "bgr"
 CHANNEL_ORDER_RGB = "rgb"
 FAMILY_CHANNEL_ORDER = {
     FAMILY_RTMDET: CHANNEL_ORDER_BGR,
     FAMILY_RTMDET_PERSON: CHANNEL_ORDER_BGR,
-    FAMILY_RTMDET_RGB: CHANNEL_ORDER_RGB,
     FAMILY_RTMW: CHANNEL_ORDER_RGB,
 }
 
@@ -81,14 +79,12 @@ DEFAULT_BATCH_SIZE = 2
 _FAMILY_BRANCHES = {
     FAMILY_RTMDET: Path("detectors/object_detectors/rtmdet"),
     FAMILY_RTMDET_PERSON: Path("detectors/object_detectors/rtmdet-person"),
-    FAMILY_RTMDET_RGB: Path("detectors/object_detectors/rtmdet-rgb"),
     FAMILY_RTMW: Path("detectors/keypoint_detectors/rtmw/wholebody"),
 }
 
 _SIDECAR_FILENAMES = {
     FAMILY_RTMDET: "rtmdet.yaml",
     FAMILY_RTMDET_PERSON: "rtmdet-person.yaml",
-    FAMILY_RTMDET_RGB: "rtmdet-rgb.yaml",
     FAMILY_RTMW: "rtmw-wholebody.yaml",
 }
 
@@ -284,60 +280,9 @@ RTMDET_COCO_MODELS = (
         deploy_cfg="detection_onnxruntime_dynamic-640x640.py",
         published_ap=0.528,
     ),
-    RtmModelIdentity(
-        family=FAMILY_RTMDET, size_key="x-p6", model_id="rtmdet-x-p6",
-        display_name="RTMDet X P6", role=ROLE_OBJECT_DETECTOR,
-        role_label=ROLE_LABEL_DETECTION, input_height=1280, input_width=1280,
-        num_classes=_COCO_80, weights="rtmdet_x_p6_4xb8-300e_coco-bf32be58.pth",
-        model_cfg="rtmdet_x_p6_4xb8-300e_coco_no-nms.py",
-        baseline_model_cfg="rtmdet_x_p6_4xb8-300e_coco.py",
-        deploy_cfg="detection_onnxruntime_dynamic-1280x1280.py",
-        published_ap=0.549,
-    ),
 )
 
-# COCO 80-class RTMDet with ConvNeXt-B / Swin-B backbones. Same detector head as
-# RTMDET_COCO_MODELS, but trained on RGB input (see FAMILY_CHANNEL_ORDER).
-RTMDET_COCO_RGB_MODELS = (
-    RtmModelIdentity(
-        family=FAMILY_RTMDET_RGB, size_key="l-convnext-b", model_id="rtmdet-l-convnext-b",
-        display_name="RTMDet L ConvNeXt-B", role=ROLE_OBJECT_DETECTOR,
-        role_label=ROLE_LABEL_DETECTION, input_height=640, input_width=640,
-        num_classes=_COCO_80,
-        weights="rtmdet_l_convnext_b_4xb32-100e_coco-d4731b3d.pth",
-        model_cfg="rtmdet_l_convnext_b_4xb32-100e_coco_no-nms.py",
-        baseline_model_cfg="rtmdet_l_convnext_b_4xb32-100e_coco.py",
-        deploy_cfg="detection_onnxruntime_dynamic-640x640.py",
-        published_ap=0.531,
-        backbone_weights=("convnext-base_in21k-pre-3rdparty_in1k-384px_20221219-4570f792.pth",),
-    ),
-    RtmModelIdentity(
-        family=FAMILY_RTMDET_RGB, size_key="l-swin-b", model_id="rtmdet-l-swin-b",
-        display_name="RTMDet L Swin-B", role=ROLE_OBJECT_DETECTOR,
-        role_label=ROLE_LABEL_DETECTION, input_height=640, input_width=640,
-        num_classes=_COCO_80,
-        weights="rtmdet_l_swin_b_4xb32-100e_coco-0828ce5d.pth",
-        model_cfg="rtmdet_l_swin_b_4xb32-100e_coco_no-nms.py",
-        baseline_model_cfg="rtmdet_l_swin_b_4xb32-100e_coco.py",
-        deploy_cfg="detection_onnxruntime_dynamic-640x640.py",
-        published_ap=0.524,
-        backbone_weights=("swin_base_patch4_window12_384_22k.pth",),
-    ),
-    RtmModelIdentity(
-        family=FAMILY_RTMDET_RGB, size_key="l-swin-b-p6", model_id="rtmdet-l-swin-b-p6",
-        display_name="RTMDet L Swin-B P6", role=ROLE_OBJECT_DETECTOR,
-        role_label=ROLE_LABEL_DETECTION, input_height=1280, input_width=1280,
-        num_classes=_COCO_80,
-        weights="rtmdet_l_swin_b_p6_4xb16-100e_coco-a1486b6f.pth",
-        model_cfg="rtmdet_l_swin_b_p6_4xb16-100e_coco_no-nms.py",
-        baseline_model_cfg="rtmdet_l_swin_b_p6_4xb16-100e_coco.py",
-        deploy_cfg="detection_onnxruntime_dynamic-1280x1280.py",
-        published_ap=0.564,
-        backbone_weights=("swin_base_patch4_window12_384_22k.pth",),
-    ),
-)
-
-RTMDET_MODELS = RTMDET_COCO_MODELS + RTMDET_COCO_RGB_MODELS + RTMDET_PERSON_MODELS
+RTMDET_MODELS = RTMDET_COCO_MODELS + RTMDET_PERSON_MODELS
 
 RTMW_MODELS = (
     RtmModelIdentity(
@@ -396,18 +341,16 @@ ALL_MODELS = RTMDET_MODELS + RTMW_MODELS
 
 RTMDET_COCO_BY_SIZE = {m.size_key: m for m in RTMDET_COCO_MODELS}
 RTMDET_PERSON_BY_SIZE = {m.size_key: m for m in RTMDET_PERSON_MODELS}
-RTMDET_COCO_RGB_BY_SIZE = {m.size_key: m for m in RTMDET_COCO_RGB_MODELS}
 RTMW_BY_SIZE = {m.size_key: m for m in RTMW_MODELS}
 MODEL_BY_ID = {m.model_id: m for m in ALL_MODELS}
 
 DETECTOR_SIZE_KEYS = tuple(dict.fromkeys(m.size_key for m in RTMDET_MODELS))
 POSE_SIZE_KEYS = tuple(m.size_key for m in RTMW_MODELS)
 
-FAMILIES = (FAMILY_RTMDET, FAMILY_RTMDET_PERSON, FAMILY_RTMDET_RGB, FAMILY_RTMW)
+FAMILIES = (FAMILY_RTMDET, FAMILY_RTMDET_PERSON, FAMILY_RTMW)
 FAMILY_IDENTITIES = {
     FAMILY_RTMDET: RTMDET_COCO_MODELS,
     FAMILY_RTMDET_PERSON: RTMDET_PERSON_MODELS,
-    FAMILY_RTMDET_RGB: RTMDET_COCO_RGB_MODELS,
     FAMILY_RTMW: RTMW_MODELS,
 }
 
