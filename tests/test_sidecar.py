@@ -213,3 +213,49 @@ def test_write_all_sidecars_skips_missing(tmp_path):
     _plant_artifact(root, models.RTMDET_PERSON_BY_SIZE["nano"], 1, "fp32", _det_graph)
     written = sidecar.write_all_sidecars(root)
     assert [p.name for p in written] == ["rtmdet-person.yaml", "rtmw-wholebody.yaml"]
+
+
+def test_rgb_detector_sidecar_is_separate(tmp_path):
+    root = tmp_path / "exports"
+    _plant_artifact(root, models.RTMDET_COCO_RGB_BY_SIZE["l-swin-b"], 1, "fp32", _det_graph)
+    _plant_artifact(root, models.RTMDET_COCO_RGB_BY_SIZE["l-convnext-b"], 1, "fp16", _det_graph)
+    _plant_artifact(root, models.RTMDET_COCO_BY_SIZE["tiny"], 1, "fp32", _det_graph)
+
+    payload = sidecar.build_sidecar(models.FAMILY_RTMDET_RGB, root)
+    assert payload["model_id"] == "rtmdet-rgb"
+    assert payload["display_name"] == "RTMDet RGB"
+    assert payload["role"] == ["object_detector"]
+    assert payload["input"]["normalization"] == "imagenet_rgb"
+    assert set(payload["sizes"]) == {"l-swin-b", "l-convnext-b"}
+
+    bgr_payload = sidecar.build_sidecar(models.FAMILY_RTMDET, root)
+    assert bgr_payload["input"]["normalization"] == "imagenet_bgr"
+    assert set(bgr_payload["sizes"]) == {"tiny"}
+
+
+def _write_pipeline(artifact, *, to_rgb: bool):
+    import json
+
+    mean = [123.675, 116.28, 103.53] if to_rgb else [103.53, 116.28, 123.675]
+    std = [58.395, 57.12, 57.375] if to_rgb else [57.375, 57.12, 58.395]
+    models.pipeline_json_path(artifact).write_text(
+        json.dumps({"pipeline": {"tasks": [
+            {"type": "Normalize", "mean": mean, "std": std, "to_rgb": to_rgb},
+        ]}}),
+        encoding="utf-8",
+    )
+
+
+@pytest.mark.parametrize(
+    "family, identity, to_rgb",
+    [
+        (models.FAMILY_RTMDET, models.RTMDET_COCO_BY_SIZE["tiny"], True),
+        (models.FAMILY_RTMDET_RGB, models.RTMDET_COCO_RGB_BY_SIZE["l-swin-b"], False),
+    ],
+)
+def test_sidecar_rejects_artifact_with_wrong_channel_order(tmp_path, family, identity, to_rgb):
+    root = tmp_path / "exports"
+    artifact = _plant_artifact(root, identity, 1, "fp32", _det_graph)
+    _write_pipeline(artifact, to_rgb=to_rgb)
+    with pytest.raises(sidecar.SidecarError, match="different family"):
+        sidecar.build_sidecar(family, root)

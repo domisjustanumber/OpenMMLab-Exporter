@@ -193,11 +193,14 @@ exports/
 ├── report-overview-<UTCstamp>.json
 ├── report-overview-<UTCstamp>.html
 ├── detectors/
-│   ├── object_detectors/rtmdet/                 # COCO 80-class
+│   ├── object_detectors/rtmdet/                 # COCO 80-class, BGR input
 │   │   ├── rtmdet.yaml                          # family sidecar
 │   │   ├── rtmdet-medium_b2_fp16.onnx
 │   │   ├── rtmdet-tiny_b2_fp16.onnx
 │   │   ├── rtmdet-x-p6_b2_fp16.onnx
+│   │   └── ...
+│   ├── object_detectors/rtmdet-rgb/             # COCO 80-class, RGB input
+│   │   ├── rtmdet-rgb.yaml                      # family sidecar
 │   │   ├── rtmdet-l-convnext-b_b2_fp16.onnx
 │   │   ├── rtmdet-l-swin-b_b2_fp16.onnx
 │   │   ├── rtmdet-l-swin-b-p6_b2_fp16.onnx
@@ -270,7 +273,12 @@ variants into sortable detector/pose tables with two rows per variant
 
 Each role exports one YAML sidecar per family following the skellytracker
 [sidecar spec](https://github.com/freemocap/skellytracker/blob/philip/sidecar_implementation/specs/sidecar-spec.md):
-`rtmdet.yaml`, `rtmdet-person.yaml`, and `rtmw-wholebody.yaml`.
+`rtmdet.yaml`, `rtmdet-person.yaml`, `rtmdet-rgb.yaml`, and `rtmw-wholebody.yaml`.
+
+A family shares one input contract, so models are grouped by the channel order
+they were trained on: the CSPNeXt RTMDet models (`rtmdet`, `rtmdet-person`)
+consume BGR, while the ConvNeXt-B and Swin-B backbone variants consume RGB and
+form their own `rtmdet-rgb` family.
 
 - **Detectors** (`role: [object_detector]`) declare one `detections` output
   (`shape`/`rank`, `fields: [x1, y1, x2, y2, score]`, xyxy) and a top-level

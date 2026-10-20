@@ -4,19 +4,23 @@ from exporter import models
 
 
 def test_registry_covers_models_json_entries():
-    assert len(models.RTMDET_COCO_MODELS) == 9
+    assert len(models.RTMDET_COCO_MODELS) == 6
+    assert len(models.RTMDET_COCO_RGB_MODELS) == 3
     assert len(models.RTMDET_PERSON_MODELS) == 2
     assert len(models.RTMDET_MODELS) == 11
     assert len(models.RTMW_MODELS) == 5
     assert len(models.ALL_MODELS) == 16
     assert {m.model_id for m in models.RTMDET_COCO_MODELS} == {
         "rtmdet-tiny", "rtmdet-small", "rtmdet-medium", "rtmdet-large",
-        "rtmdet-xlarge", "rtmdet-x-p6", "rtmdet-l-convnext-b",
-        "rtmdet-l-swin-b", "rtmdet-l-swin-b-p6",
+        "rtmdet-xlarge", "rtmdet-x-p6",
     }
-    assert {m.family for m in models.ALL_MODELS} == {
+    assert {m.model_id for m in models.RTMDET_COCO_RGB_MODELS} == {
+        "rtmdet-l-convnext-b", "rtmdet-l-swin-b", "rtmdet-l-swin-b-p6",
+    }
+    assert {m.family for m in models.ALL_MODELS} == set(models.FAMILIES) == {
         models.FAMILY_RTMDET,
         models.FAMILY_RTMDET_PERSON,
+        models.FAMILY_RTMDET_RGB,
         models.FAMILY_RTMW,
     }
 
@@ -24,7 +28,8 @@ def test_registry_covers_models_json_entries():
 def test_detector_person_only_flags():
     person_only = {m.size_key for m in models.RTMDET_PERSON_MODELS if m.person_only}
     assert person_only == {"nano", "medium"}
-    assert all(m.num_classes == 80 for m in models.RTMDET_COCO_MODELS)
+    assert all(m.num_classes == 80 for m in models.RTMDET_COCO_MODELS + models.RTMDET_COCO_RGB_MODELS)
+    assert all(m.family == models.FAMILY_RTMDET_RGB for m in models.RTMDET_COCO_RGB_MODELS)
     assert all(m.family == models.FAMILY_RTMDET_PERSON for m in models.RTMDET_PERSON_MODELS)
 
 
@@ -76,7 +81,8 @@ def test_selected_identities_defaults_to_both_roles():
     }
     assert len(medium_models) == 2
     full_coco = models.selected_identities(True, False, None)
-    assert len([m for m in full_coco if m.family == models.FAMILY_RTMDET]) == 9
+    assert len([m for m in full_coco if m.family == models.FAMILY_RTMDET]) == 6
+    assert len([m for m in full_coco if m.family == models.FAMILY_RTMDET_RGB]) == 3
     assert len([m for m in full_coco if m.family == models.FAMILY_RTMDET_PERSON]) == 2
     assert {m.input_shape[-2:] for m in full_coco if m.size_key.endswith("p6")} == {
         (1280, 1280),
@@ -133,3 +139,39 @@ def test_input_size_matches_configs_width_height_order(identity):
         assert (identity.input_width, identity.input_height) == codec_wh
         # "256x192" in the name is H x W
         assert f"{identity.input_height}x{identity.input_width}" in identity.model_cfg
+
+
+def _local_channel_order(cfg_name: str) -> str:
+    """Channel order a model config declares, following its local `_base_` chain.
+
+    The nearest `bgr_to_rgb=` wins. A chain that ends in an upstream mmdet::
+    RTMDet config without declaring one inherits mmdet's CSPNeXt default, BGR.
+    """
+    import re
+
+    name = cfg_name
+    while True:
+        text = (models.MODEL_CFG_DIR / name).read_text(encoding="utf-8")
+        flags = re.findall(r"bgr_to_rgb\s*=\s*(True|False)", text)
+        if flags:
+            return models.CHANNEL_ORDER_RGB if flags[-1] == "True" else models.CHANNEL_ORDER_BGR
+        base = re.search(r"_base_\s*=\s*\[?\s*'([^']+)'", text)
+        if base is None or base.group(1).startswith("mmdet::"):
+            return models.CHANNEL_ORDER_BGR
+        name = base.group(1).rsplit("/", 1)[-1]
+
+
+@pytest.mark.parametrize("identity", models.ALL_MODELS, ids=lambda m: m.model_id)
+def test_family_channel_order_matches_configs(identity):
+    """Every model sits in a family whose channel order its configs were trained on."""
+    for cfg in (identity.model_cfg, identity.baseline_model_cfg or identity.model_cfg):
+        assert _local_channel_order(cfg) == identity.channel_order, cfg
+
+
+def test_rgb_detectors_have_their_own_family():
+    assert {m.channel_order for m in models.RTMDET_COCO_RGB_MODELS} == {models.CHANNEL_ORDER_RGB}
+    assert {m.channel_order for m in models.RTMDET_COCO_MODELS + models.RTMDET_PERSON_MODELS} == {
+        models.CHANNEL_ORDER_BGR
+    }
+    assert models.sidecar_path(models.FAMILY_RTMDET_RGB).name == "rtmdet-rgb.yaml"
+    assert models.family_dir(models.FAMILY_RTMDET_RGB).name == "rtmdet-rgb"

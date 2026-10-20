@@ -5,6 +5,7 @@ interrupted runs converge on a complete catalog:
 
 - exports/detectors/object_detectors/rtmdet/rtmdet.yaml
 - exports/detectors/object_detectors/rtmdet-person/rtmdet-person.yaml
+- exports/detectors/object_detectors/rtmdet-rgb/rtmdet-rgb.yaml
 - exports/detectors/keypoint_detectors/rtmw/wholebody/rtmw-wholebody.yaml
 
 The sidecar declares the shared runtime contract (input, batching, outputs,
@@ -118,6 +119,17 @@ def _normalization_mode(prep):
         "mean": [round(float(v), 3) for v in mean],
         "std": [round(float(v), 3) for v in std],
     }
+
+
+def _check_channel_order(family: str, prep, source: Path) -> None:
+    """A sidecar must not declare a channel order its family's models were not trained on."""
+    expected = models.FAMILY_CHANNEL_ORDER[family]
+    actual = models.CHANNEL_ORDER_RGB if prep.bgr_to_rgb else models.CHANNEL_ORDER_BGR
+    if actual != expected:
+        raise SidecarError(
+            f"{source.name}: preprocessing consumes {actual.upper()} but family '{family}' "
+            f"is {expected.upper()}; the model belongs in a different family"
+        )
 
 
 def _input_block(contracts: dict, prep, *, pose: bool) -> dict:
@@ -310,7 +322,10 @@ def build_sidecar(family: str, exports_root: Path = models.EXPORTS_ROOT) -> dict
 
     is_pose = family == models.FAMILY_RTMW
     is_person_detector = family == models.FAMILY_RTMDET_PERSON
-    is_detector = family in (models.FAMILY_RTMDET, models.FAMILY_RTMDET_PERSON)
+    is_rgb_detector = family == models.FAMILY_RTMDET_RGB
+    is_detector = family in (
+        models.FAMILY_RTMDET, models.FAMILY_RTMDET_PERSON, models.FAMILY_RTMDET_RGB
+    )
 
     per_size: dict[str, dict[int, dict[str, Path]]] = {}
     contracts: dict[str, dict] = {}
@@ -334,17 +349,23 @@ def build_sidecar(family: str, exports_root: Path = models.EXPORTS_ROOT) -> dict
 
     first_path, first_identity, _, _ = artifacts[0]
     prep = load_preprocessing(models.pipeline_json_path(first_path), first_identity)
+    for path, identity, _, _ in artifacts:
+        _check_channel_order(
+            family, load_preprocessing(models.pipeline_json_path(path), identity), path
+        )
     declared_outputs = _declared_output_names(contracts, pose=is_pose)
 
     payload: dict = {
         "schema_version": SCHEMA_VERSION,
         "model_id": (
             "rtmdet-person" if is_person_detector
+            else "rtmdet-rgb" if is_rgb_detector
             else "rtmdet" if is_detector
             else "rtmw-wholebody"
         ),
         "display_name": (
             "RTMDet Person" if is_person_detector
+            else "RTMDet RGB" if is_rgb_detector
             else "RTMDet" if is_detector
             else "RTMW WholeBody"
         ),

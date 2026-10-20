@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from exporter.models import RtmModelIdentity
+from exporter.models import CHANNEL_ORDER_BGR, CHANNEL_ORDER_RGB, RtmModelIdentity
 
 _IMAGENET_MEAN = (123.675, 116.28, 103.53)  # RGB order, 0-255 scale
 _IMAGENET_STD = (58.395, 57.12, 57.375)
@@ -52,7 +52,20 @@ class Preprocessing:
 
 
 def fallback_preprocessing(identity: RtmModelIdentity) -> Preprocessing:
-    """Role fallback matching mmdet/mmpose val pipelines (ImageNet stats, letterbox pad 114)."""
+    """Role fallback matching mmdet/mmpose val pipelines (ImageNet stats, letterbox pad 114).
+
+    Mean/std follow the model's channel order (BGR models carry BGR-ordered stats,
+    as mmdet's RTMDet configs do). Identity-like objects without a family (the FPS
+    benchmark's) keep the RGB default; channel order does not affect timing.
+    """
+    if getattr(identity, "channel_order", CHANNEL_ORDER_RGB) == CHANNEL_ORDER_BGR:
+        return Preprocessing(
+            input_h=identity.input_height,
+            input_w=identity.input_width,
+            mean=_IMAGENET_MEAN[::-1],
+            std=_IMAGENET_STD[::-1],
+            bgr_to_rgb=False,
+        )
     return Preprocessing(input_h=identity.input_height, input_w=identity.input_width)
 
 
