@@ -279,6 +279,19 @@ NOTES: tuple[dict, ...] = (
         ),
     },
     {
+        "id": "fps_scope",
+        "title": "FPS is end to end, comparable with NMS-free models",
+        "text": (
+            "FPS = 1000 / (preprocess + inference + postprocess) per image on CPU ONNX Runtime, "
+            "the same stages Ultralytics reports for YOLO26. preprocess is normalization and "
+            "layout (the letterbox is timed separately and excluded, as Ultralytics' dataloader "
+            "excludes it); postprocess is the sidecar's selection: nms decode with onnxruntime's "
+            "NonMaxSuppression at the runtime default threshold "
+            "(max(nms.score_threshold, confidence_threshold_default)) plus unprojection. The "
+            "per-stage times are in performance.converted.speed_breakdown_ms."
+        ),
+    },
+    {
         "id": "batch_size",
         "title": "Throughput depends on batch size",
         "text": (
@@ -460,9 +473,9 @@ def render_overview_html(payload: dict) -> str:
         f"<h1>RTMDet/RTMW Export Overview</h1>"
         f"<p class='meta'>Generated {_esc(payload['generated_at'])}</p>"
         "<p class='note'>PyTorch rows report the fp32 source baseline; ONNX rows report the "
-        "converted artifact. AP/AR measured on COCO val2017; FPS measured with CPU ONNX Runtime "
-        "in fixed-batch drop-last mode. Detector ONNX exports are raw-head (NMS is applied by "
-        "the consumer), so AP depends on the decode settings, and FPS depends on the batch "
+        "converted artifact. AP/AR measured on COCO val2017. ONNX FPS is end to end on CPU "
+        "ONNX Runtime (preprocess + inference + the sidecar's NMS decode at its default "
+        "threshold), comparable with NMS-free models such as YOLO26, and depends on the batch "
         "size. See each variant's report for details.</p>"
         + table("Detector Conversions", "detection")
         + table("Pose Estimator Conversions", "pose")

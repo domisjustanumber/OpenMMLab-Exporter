@@ -248,6 +248,13 @@ read in isolation.
   consumer runs NMS as the sidecar `decode` block declares (the upstream
   `test_cfg`), and validation uses exactly that decode. Pose models contain no
   NMS.
+- **FPS is end to end.** It is `1000 / (preprocess + inference + postprocess)`
+  per image on CPU ONNX Runtime, the stages Ultralytics reports for YOLO26, so
+  it compares directly with NMS-free models. `postprocess` runs the sidecar's
+  `selection: nms` decode with onnxruntime's `NonMaxSuppression` at the runtime
+  default threshold, plus unprojection. The letterbox is timed separately and
+  left out, as Ultralytics' dataloader leaves it out. Per-stage times are in
+  each report's `speed_breakdown_ms`.
 - **FPS depends on batch size.** Throughput is measured at each artifact's
   fixed batch size (CPU ONNX Runtime, drop-last) and the PyTorch baseline is
   evaluated at the same batch size. FPS / ms-per-image scale strongly with

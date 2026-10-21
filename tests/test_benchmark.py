@@ -1,12 +1,9 @@
-from pathlib import Path
-
 import numpy as np
-import onnx
 import pytest
-from onnx import helper
+import yaml
 
-from exporter import benchmark
-from exporter.export_onnx import make_dynamic_test_model
+from exporter import benchmark, export_onnx, nms_cut
+from tests._graphs import make_detector_test_model
 
 
 def test_compute_drop_last_stats():
@@ -28,39 +25,69 @@ def test_compute_drop_last_stats():
         benchmark.compute_drop_last_stats(5, 0)
 
 
-def _tiny_model(path: Path, batch: int) -> Path:
-    input_info = helper.make_tensor_value_info("x", onnx.TensorProto.FLOAT, [batch, 3, 8, 8])
-    output_info = helper.make_tensor_value_info("y", onnx.TensorProto.FLOAT, [batch, 3, 8, 8])
-    node = helper.make_node("Relu", ["x"], ["y"])
-    graph = helper.make_graph([node], "tiny", [input_info], [output_info])
-    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)])
-    model.ir_version = 10
-    onnx.save(model, str(path))
-    return path
+def _person_artifact(tmp_path, batch):
+    """NMS-free single-class detector (8x8 input, 64 rows) and its family sidecar."""
+    raw = make_detector_test_model(tmp_path / "raw.onnx", classes=1)
+    dense = tmp_path / "dense.onnx"
+    nms_cut.cut_nms(raw, dense)
+    artifact = export_onnx.specialize_batch(dense, tmp_path / f"m_b{batch}.onnx", batch)
+    contract = {
+        "input": {
+            "name": "input", "color_format": "bgr", "normalization": "imagenet_bgr",
+            "resize": {"method": "letterbox", "pad_position": "top_left", "rounding": "half_up",
+                       "pad_value": 114, "interpolation": "linear"},
+        },
+        "outputs": [
+            {"name": "boxes", "shape": [-1, -1, 4], "semantic": "boxes"},
+            {"name": "scores", "shape": [-1, -1], "semantic": "scores"},
+        ],
+        "decode": {
+            "selection": "nms", "boxes_output": "boxes", "scores_output": "scores",
+            "is_person_only": True, "confidence_threshold_default": 0.7, "clamp_boxes": True,
+            "nms": {"iou_threshold": 0.6, "score_threshold": 0.05, "class_agnostic": False,
+                    "post_nms_top_k": 100},
+        },
+        "sizes": {"t": {"input": {"shape": [-1, 3, 8, 8], "resize": {"target_size": [8, 8]}}}},
+    }
+    sidecar = tmp_path / "family.yaml"
+    sidecar.write_text(yaml.safe_dump(contract), encoding="utf-8")
+    return artifact, sidecar
 
 
-def test_benchmark_synthetic_images(tmp_path):
-    artifact = _tiny_model(tmp_path / "m.onnx", 4)
+def test_benchmark_is_end_to_end_with_nms_at_the_sidecar_default(tmp_path):
+    artifact, sidecar = _person_artifact(tmp_path, 4)
     result = benchmark.benchmark_onnx(
-        artifact, 4, input_h=8, input_w=8, coco_cache=None, image_count=10, warmup_batches=1, seed=1
+        artifact, 4, sidecar_path=sidecar, size_key="t", coco_cache=None,
+        image_count=10, warmup_batches=1, seed=1,
     )
     assert result["device"] == "cpu"
-    assert result["fps"] and result["fps"] > 0
+    breakdown = result["speed_breakdown_ms"]
+    assert set(breakdown) == {"preprocess", "inference", "postprocess"}
+    assert breakdown["postprocess"] > 0  # the NMS decode is timed
+    # FPS covers the three Ultralytics stages; the letterbox is reported but excluded
+    assert result["speed_ms_per_image"] == pytest.approx(sum(breakdown.values()), abs=0.01)
+    assert result["fps"] == pytest.approx(1000 / result["speed_ms_per_image"], rel=0.01)
+    assert result["letterbox_ms_per_image"] >= 0
+    # runtime default: max(nms.score_threshold 0.05, confidence_threshold_default 0.7)
+    assert result["nms_score_threshold"] == 0.7
+    assert "NonMaxSuppression" in result["postprocess_scope"]
     assert result["full_image_count"] == 10
     assert result["evaluated_image_count"] == 8
     assert result["dropped_image_count"] == 2
 
 
 def test_benchmark_with_coco_cache_subset(tmp_path):
-    from PIL import Image
+    import cv2
 
     val_dir = tmp_path / "coco" / "images" / "val2017"
     val_dir.mkdir(parents=True)
     for i in range(3):
-        Image.fromarray(np.zeros((8, 8, 3), dtype=np.uint8)).save(val_dir / f"{i:012d}.jpg")
-    artifact = _tiny_model(tmp_path / "m.onnx", 1)
+        cv2.imwrite(str(val_dir / f"{i:012d}.jpg"), np.full((6, 9, 3), 40 * i, np.uint8))
+    artifact, sidecar = _person_artifact(tmp_path, 1)
     result = benchmark.benchmark_onnx(
-        artifact, 1, input_h=8, input_w=8, coco_cache=tmp_path, image_count=2, warmup_batches=0
+        artifact, 1, sidecar_path=sidecar, size_key="t", coco_cache=tmp_path,
+        image_count=2, warmup_batches=0,
     )
     assert result["full_image_count"] == 2
     assert result["evaluated_image_count"] == 2
+    assert result["detections_per_image"] is not None

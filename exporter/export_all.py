@@ -197,9 +197,8 @@ def main(argv: list[str] | None = None) -> int:
             bench = benchmark.benchmark_onnx(
                 artifact,
                 batch,
-                input_h=identity.input_height,
-                input_w=identity.input_width,
-                pipeline_json=models.pipeline_json_path(artifact),
+                sidecar_path=models.sidecar_path(identity.family, exports_root),
+                size_key=identity.size_key,
                 coco_cache=coco_cache,
             )
             performance = {
@@ -217,6 +216,11 @@ def main(argv: list[str] | None = None) -> int:
                     "ar": converted["ar"],
                     "fps": bench["fps"],
                     "speed_ms_per_image": bench["speed_ms_per_image"],
+                    "speed_breakdown_ms": bench["speed_breakdown_ms"],
+                    "letterbox_ms_per_image": bench["letterbox_ms_per_image"],
+                    "postprocess_scope": bench["postprocess_scope"],
+                    "nms_score_threshold": bench["nms_score_threshold"],
+                    "detections_per_image": bench["detections_per_image"],
                     "batching_policy": converted["batching_policy"],
                     "static_batch_size": batch,
                     "full_image_count": bench["full_image_count"],

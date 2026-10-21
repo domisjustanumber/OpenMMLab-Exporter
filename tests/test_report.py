@@ -80,12 +80,13 @@ def test_write_report_html(tmp_path):
 
 def test_report_includes_notes(tmp_path):
     payload = _payload(tmp_path)
-    assert {note["id"] for note in payload["notes"]} == {"nms", "batch_size"}
+    assert {note["id"] for note in payload["notes"]} == {"nms", "fps_scope", "batch_size"}
     _, html_path = report.write_report_files(payload)
     html = html_path.read_text(encoding="utf-8")
     assert "Notes &amp; Caveats" in html
     assert "NMS is applied outside the ONNX graph" in html
     assert "Throughput depends on batch size" in html
+    assert "FPS is end to end" in html
 
 
 def test_environment_merge():

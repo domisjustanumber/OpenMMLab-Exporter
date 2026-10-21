@@ -103,6 +103,9 @@ def _fake_modules(monkeypatch, tmp_path):
     def bench(artifact_path, batch, **kwargs):
         calls["benchmark"] += 1
         return {"fps": 100.0, "speed_ms_per_image": 10.0, "device": "cpu",
+                "speed_breakdown_ms": {"preprocess": 1.0, "inference": 8.0, "postprocess": 1.0},
+                "letterbox_ms_per_image": 0.5, "postprocess_scope": "nms",
+                "nms_score_threshold": 0.7, "detections_per_image": 3.0,
                 "batching_policy": "drop_last", "static_batch_size": batch,
                 "full_image_count": 10, "evaluated_image_count": 10,
                 "dropped_image_count": 0, "dropped_percent": 0.0}
