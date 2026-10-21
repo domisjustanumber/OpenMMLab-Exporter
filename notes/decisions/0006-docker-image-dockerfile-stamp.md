@@ -1,6 +1,8 @@
 # 0006 — The exporter image is stamped with its Dockerfile hash
 
-**Status:** accepted, 2026-10-20 · **Commit:** `185c13f`
+**Status:** accepted, 2026-10-20 · **Commit:** `185c13f`. The reconciliation table is superseded by
+[0030](0030-published-image-workflow.md), and its flags by [0026](0026-cli-changes.md), 2026-10-21.
+The Dockerfile hash label stays.
 
 ## Decision
 

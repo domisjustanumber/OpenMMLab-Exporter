@@ -1,6 +1,8 @@
 # 0014 — Host dependencies: onnxruntime-gpu, CUDA torch and torchvision
 
-**Status:** accepted, 2026-10-20 · **File:** `pyproject.toml`
+**Status:** accepted, 2026-10-20 · **File:** `pyproject.toml`. The torch, torchvision and
+pycocotools parts are superseded by [0027](0027-one-decoder-no-torch-on-host.md), 2026-10-21.
+The `onnxruntime-gpu` and lock-environment parts stay.
 
 ## Decision
 

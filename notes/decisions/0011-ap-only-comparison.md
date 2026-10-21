@@ -1,6 +1,7 @@
 # 0011 — Compare ONNX with PyTorch by whole-run AP only
 
-**Status:** accepted, 2026-10-20 (Dom)
+**Status:** accepted, 2026-10-20 (Dom). The comparison against PyTorch for fp16 and the "Not yet
+done" note are superseded by [0024](0024-comparison-gate.md), 2026-10-21. The AP-only rule stays.
 
 ## Decision
 
