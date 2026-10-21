@@ -36,10 +36,10 @@ Throughput (end to end, images/s): TensorRT RTX ~280, CUDA ~255, CPU ~235, OpenV
 
 ## 2. Remaining work, in order
 
-### A. Report updates: stage timings and the dataset (do this before the re-export in B)
+### A. Report updates: stage timings and the dataset (do this before the re-export in C)
 
 JSON reports are written once. Reports written before this stage cannot gain the new fields, because
-a re-render only reads the JSON. So finish this stage, then do the full re-export in B.
+a re-render only reads the JSON. So finish this stage, then do the full re-export in C.
 
 **Requirements (user, 2026-10-21):**
 
@@ -61,7 +61,7 @@ a re-render only reads the JSON. So finish this stage, then do the full re-expor
 | Dataset, benchmark reports | A `dataset` block is present (`name: coco-val2017`, images used, selection, hashes) and shown on the benchmark page. The name does not state the annotation file or the category subset (person only). Performance reports have `annotation_sha256: null`. |
 | Dataset, model reports | **Missing** as its own field. It exists only inside the embedded accuracy snapshots. The model page and the family overview do not say which dataset or categories the AP is measured on. |
 
-**Work in skellybench** (on branch `exporter-plain-data-api`, before stage C merges and pins it). The
+**Work in skellybench** (on branch `exporter-plain-data-api`, before stage D merges and pins it). The
 new fields are required, so **bump skellybench to 0.4.0**. Reports written with 0.3.0 then fail
 validation and readers skip them. That is acceptable: only scratch smoke reports use 0.3.0. Delete
 them, do not migrate them.
@@ -97,6 +97,9 @@ them, do not migrate them.
      "All rows" table; the breakdown in the hover text. Rename the batch latency column to
      "p50 ms per batch", so nobody reads it as ms per image.
    - Run summary: FPS and ms/image for each artifact.
+   - Model page "Methods" table: render the `decode` block as a readable key/value list (nested
+     blocks such as `nms` indented), not as a raw Python dict. The benchmark page "Decode" row too.
+     A renderer test checks that no `{'` text appears.
 4. Tests for the validators and renderers, `capabilities` entries, `CHANGELOG.md`,
    `REPORT_CONTRACT.md`, `docs/api_documentation.md`.
 
@@ -123,9 +126,55 @@ them, do not migrate them.
 10. Back-port the new fields to the architecture prompt (§7.3 benchmark report, §7.5 model report,
     §10 benchmark pipeline). They are general, not OpenMMLab-specific.
 
-### B. Finish P8 (needs a GPU, Docker and the dataset; about 1–2 h)
+### B. Config and runtime clean-ups (before the re-export in C)
 
-Do stage A first.
+These change the export and source keys, so do them before the full re-export.
+
+**B1. Point the backbone `init_cfg` back at the upstream URL.** Four configs still name
+`/data/pth/<backbone>` files that the image no longer holds (0032):
+
+| Config | Backbone file it names |
+|---|---|
+| `rtmdet_m_640-8xb32_coco-person.py` | `cspnext-m_8xb256-rsb-a1-600e_in1k-ecb3bbd9.pth` |
+| `rtmw-m_8xb1024-270e_cocktail14-256x192.py` | `rtmpose-m_simcc-ucoco_dw-ucoco_270e-256x192-c8b76419_20230728.pth` |
+| `rtmw-x_8xb704-270e_cocktail14-256x192.py` | `rtmpose-x_simcc-ucoco_pt-aic-coco_270e-256x192-05f5bcb7_20230822.pth` |
+| `rtmw-x_8xb320-270e_cocktail14-384x288.py` | `rtmpose-x_simcc-ucoco_pt-aic-coco_270e-384x288-f5b50679_20230822.pth` |
+
+Reason: a path to a missing file misleads a reader, and the upstream URL brings the config closer to
+the upstream file (0007). The RTMW-L and RTMO configs already keep their upstream URL.
+
+1. Copy each `checkpoint=` line exactly from the same config in the mmpose v1.3.2 tree in the image
+   (`/root/workspace/mmpose/...`). Do not type the URL by hand.
+2. Update `mmdeploy-convert/CONFIG_SOURCES.md`: these rows no longer say "repointed at `/data/pth`".
+3. The config SHA-256 changes, so the export keys and the source keys change. The planner then marks
+   every published artifact of these models as stale (by design). The `--force` re-export in C
+   covers this.
+4. Verify that the change has no effect on the graph. Export rtmdet-person medium b1, RTMW m b1 and
+   RTMW x-256 b1 with `docker run --network none`. Compare the mmdeploy-export SHA-256 with 0032:
+   `172bad21…`, `00aa0597…`, `3312bdb1…`. They must be equal.
+5. Record the result in decision 0032 (or a short new entry).
+
+**B2. Remove the ONNX Runtime warning** "No registered plugin EP device found for
+'CUDAExecutionProvider' with device_id=0".
+
+- Cause (measured 2026-10-21, onnxruntime-gpu 1.31.0): the warning appears only when the CUDA provider
+  options hold `device_id`. ORT then looks for a plugin EP device, finds none (built-in CUDA is not a
+  plugin; `ort.get_ep_devices()` lists only the CPU), warns, and continues on the built-in provider.
+  Other options, or no options, give no warning. `SessionOptions.log_severity_level` does not stop it,
+  because the default logger writes it.
+- Fix in `onnx_runtime/session.py` (`create_session`; `pipeline/decoders.py` and `NmsDecoder` use it
+  too): leave out `device_id` when it is 0, the provider default. Keep it for another index. The
+  warning is then correct, because that case really asks for another device.
+- Do not lower the global ORT log level. That would hide real warnings.
+- Test: the provider options for CUDA device 0 hold no `device_id`, and those for device 1 hold it.
+  Check the strict provider check and the GPU UUID mapping for device 0 (they do not read the option).
+- Verify on a real run that the log has no such line. On Windows, ORT writes its log lines to a
+  redirected stderr as wide characters, which shows as spaced-out text in the logs. With the warning
+  gone, most of this noise goes too.
+
+### C. Finish P8 (needs a GPU, Docker and the dataset; about 1–2 h)
+
+Do stages A and B first.
 
 1. Read `.claude/skills/run-exports/SKILL.md`.
 2. Back up `exports/` again if it changed after the 2026-10-21 backup.
@@ -153,18 +202,18 @@ Do stage A first.
 8. Fact-check `Readme.md` (462 lines, written by a sub-agent) against the code and the new reports.
 9. Update `CLAUDE.md` "Migration status", the plan §9 P8, and decision 0033 (or a new entry).
 
-### C. skellybench (needs the user's OK to push)
+### D. skellybench (needs the user's OK to push)
 
 1. Review branch `exporter-plain-data-api`, including the stage A changes. Its 93 tests passed before stage A. Merge it to skellybench `main` and push.
 2. Pin the merged commit in this repo: `skellybench = { git = "https://github.com/domisjustanumber/skellybench.git", rev = "<sha>" }`. Remove the TEMPORARY path source and its comment, run `uv lock`, `uv sync --extra dev`, `uv run pytest`.
 3. The other exporters (RF-DETR, Ultralytics, Qualcomm) move to 0.4.0 later. The changes since 0.2.0 are not backward compatible: `accuracy.method`, the model report `dataset` and the stage timings are required, and every performance `protocol_id` changes. See its `CHANGELOG.md`.
 
-### D. Publish the migration (needs the user's OK)
+### E. Publish the migration (needs the user's OK)
 
 1. Push `schema3-migration` and open a PR into `onnx-only` (or `main`).
 2. Decide whether the tag `pre-schema3` is pushed. Three evidence scripts run only at that tag (`notes/decisions/scripts/README.md`).
 
-### E. Decision log gaps
+### F. Decision log gaps
 
 The plan (§10) reserved entries 0021–0027. They are not written yet. Numbers 0028–0033 exist.
 
@@ -180,11 +229,9 @@ The plan (§10) reserved entries 0021–0027. They are not written yet. Numbers 
 
 Also mark 0006, 0011 and 0014 as superseded where these entries replace them.
 
-### F. Later (not part of the migration)
+### G. Later (not part of the migration)
 
 - **Pose accuracy:** skellybench needs a keypoint predictions format and OKS AP. Then RTMW (COCO-WholeBody vs COCO-17, person-box source) and RTMO (plan §8 flagged items: NMS caps, dynamic rows, fp16 with in-graph NMS, the spec's `fit` text).
-- **Configs:** the RTMDet and RTMW-M/X configs still point their `init_cfg` at `/data/pth/<backbone>` files that the image no longer holds. This is harmless: the export does not read them (0032). Change them to the upstream URL only with a reason, because the config SHA-256 is part of the export and source keys.
-- **Cosmetic:** the model page renders the decode block as a raw Python dict, and ONNX Runtime prints a "no registered plugin EP device" warning.
 - **Sidecar `schema_version: vNEXT`:** waits for a released skellytracker version string.
 - `.opencode/plans/nms-tool-PLAN.md` (in-graph NMS variants) is out of scope. It conflicts with 0008/0016 unless it uses separate identities.
 
@@ -192,6 +239,6 @@ Also mark 0006, 0011 and 0014 as superseded where these entries replace them.
 
 - **Supervisor plus sub-agents** (prompt §17.2): Sonnet for well-specified ports, adapters, tests and docs; Opus for orchestration; the supervisor keeps real-environment checks, merges and every publish.
 - **Each sub-agent brief states its base commit**, with `git reset --hard <base>` if the worktree starts elsewhere. Worktrees started on an old base more than once.
-- **In a worktree, `../freemocap/skellybench` does not resolve.** Run the tests from the main checkout, or link the path. This goes away once skellybench is pinned (C2).
+- **In a worktree, `../freemocap/skellybench` does not resolve.** Run the tests from the main checkout, or link the path. This goes away once skellybench is pinned (D2).
 - **Commit in small steps.** Two sessions ended and one hit a usage limit mid-task. A stopped sub-agent resumes with a message; one whose session ended does not.
 - **Verify, do not trust:** run parity checks on real data, check contracts against real graphs, and check fakes against the real tool once. Every real-environment check in this migration found a bug that the unit tests missed: the Unicode crash, the false "published" status, the environment shape, the RTMW axes, the RTMW-L pairing, and stale artifact reuse.
