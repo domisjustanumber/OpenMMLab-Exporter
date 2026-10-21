@@ -152,6 +152,10 @@ full 5,000 images with fixed batches and `drop_last`.
   reports `ap: None`.
 - **Throughput:** `exporter/benchmark.benchmark_onnx` runs CPU onnxruntime over a 200-image
   deterministic subset (or seeded synthetic images), with 10 warm-up batches and drop-last stats.
+  FPS is end to end, `1000 / (preprocess + inference + postprocess)` per image, where
+  postprocess is the sidecar's NMS decode with onnxruntime's `NonMaxSuppression`
+  (`exporter/nms_decode.py`) at the runtime default threshold. That makes it comparable with
+  NMS-free YOLO26 figures ([0018](decisions/0018-end-to-end-fps-with-onnx-nms.md)).
 
 **Reporting:** `exporter/report.py`:
 - `build_report_payload` produces the per-variant JSON:

@@ -28,6 +28,7 @@ superseded rather than rewriting history.
 | [0015](0015-representative-reexport-2026-10-20.md) | Representative re-export through `export_all`: 10 artifacts, all within 0.0003 AP of PyTorch | evidence |
 | [0016](0016-ingraph-nms-at-runtime-thresholds.md) | In-graph NMS at runtime thresholds: +9–11 ms for 80 classes on CUDA, negligible for person or CPU | evidence |
 | [0017](0017-person-detectors-only.md) | Only the person-only RTMDet detectors are exported; COCO-80 `rtmdet` family removed | accepted |
+| [0018](0018-end-to-end-fps-with-onnx-nms.md) | FPS is end to end (preprocess + inference + ONNX NMS decode at the sidecar default), comparable with YOLO26 | accepted |
 
 ## Open work
 
@@ -41,9 +42,12 @@ superseded rather than rewriting history.
 - **Sidecar `schema_version: vNEXT`** waits for the skellytracker spec revision. With only
   person detectors, that means the `boxes` + `scores` layout and per-size row counts
   ([0009](0009-detector-output-layout-and-decode.md), [0017](0017-person-detectors-only.md)).
-- **The FPS benchmark** (`exporter/benchmark.py`) still times CPU onnxruntime with PIL
-  preprocessing. Decide whether it should time the GPU and the host decode
-  (see the timings in [0008](0008-cut-nms-tail.md)).
+  As of 2026-10-20 skellytracker has two plans for it, outside this repo: one for the spec
+  revision itself, and one for implementing `selection: nms` with onnxruntime's
+  `NonMaxSuppression`. The Roboflow draft's wrong RTMW sizes are resolved: that draft was
+  deleted, and the spec's RTMW example is correct.
+- **Pose FPS** times only preprocess and inference; the SimCC decode is not timed yet
+  ([0018](0018-end-to-end-fps-with-onnx-nms.md)).
 - **Torch may no longer be needed.** With only person detectors, a torch-free host NMS would
   do ([0017](0017-person-detectors-only.md)); dropping torch saves about 3 GB.
 - **Cache hygiene:** `build/upstream_probe/` and the pre-cut dynamic graphs in `build/dynamic/`
