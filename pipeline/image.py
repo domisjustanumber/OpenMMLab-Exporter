@@ -28,6 +28,9 @@ from typing import Protocol, runtime_checkable
 class ImageService(Protocol):
     """The image operations that the pipeline uses. Tests supply a fake."""
 
+    def ref(self) -> str:
+        """Return the image reference that this checkout wants (``<repository>:df-<sha>``)."""
+
     def lookup_weights(self) -> dict[str, str] | None:
         """Return the weights label of the image without a pull, a run or a build, or ``None``."""
 
@@ -40,6 +43,11 @@ class ImageService(Protocol):
 
 class DockerImage:
     """The :class:`ImageService` of ``exporter.docker_runner``."""
+
+    def ref(self) -> str:
+        from exporter import docker_runner
+
+        return docker_runner.image_ref()
 
     def lookup_weights(self) -> dict[str, str] | None:
         from exporter import docker_runner
