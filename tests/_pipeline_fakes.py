@@ -248,6 +248,7 @@ class FakeImage:
         self.index = dict(index)
         self.label = dict(index) if label == "same" else label
         self.calls: list[Any] = []
+        self.required: list[list[str]] = []
 
     def ref(self) -> str:
         return "domscott/openmmlab-exporter:df-abc"
@@ -256,12 +257,13 @@ class FakeImage:
         self.calls.append("lookup")
         return dict(self.label) if self.label is not None else None
 
-    def ensure(self, *, build, rebuild):
+    def ensure(self, *, build, rebuild, required=()):
+        self.required.append(list(required))
         self.calls.append(("ensure", build, rebuild))
         self.settings.events.append("ensure")
         return dict(self.index)
 
-    def plan(self, *, build, rebuild):
+    def plan(self, *, build, rebuild, required=()):
         self.calls.append(("plan", build, rebuild))
         return "image plan: build needed"
 

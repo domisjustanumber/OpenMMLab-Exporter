@@ -234,7 +234,7 @@ def test_rebuild_docker_runs_the_workflow_even_when_everything_is_reused(tmp_pat
             "--exports-root", str(tmp_path / "exports"), "--coco-cache", str(tmp_path)]
     assert export_all.main(argv) == 0
     assert export_all.main(argv + ["--rebuild-docker"]) == 0
-    assert calls["ensure_image"][-1][1] == {"build": True, "rebuild": True}
+    assert calls["ensure_image"][-1][1] .items() >= {"build": True, "rebuild": True}.items()
 
 
 def test_no_docker_build_reaches_the_image_workflow(tmp_path, monkeypatch):
@@ -244,4 +244,4 @@ def test_no_docker_build_reaches_the_image_workflow(tmp_path, monkeypatch):
         "--no-docker-build", "--exports-root", str(tmp_path / "exports"),
         "--coco-cache", str(tmp_path),
     ]) == 0
-    assert calls["ensure_image"][0][1] == {"build": False, "rebuild": False}
+    assert calls["ensure_image"][0][1] .items() >= {"build": False, "rebuild": False}.items()

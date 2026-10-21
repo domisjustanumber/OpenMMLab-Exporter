@@ -632,3 +632,69 @@ def test_echo_survives_a_console_without_unicode(monkeypatch):
     monkeypatch.setattr(docker_runner.sys, "stdout", console)
     docker_runner._echo("#10 1.0 ━━━━ 1.2 MB done\n")
     assert raw.getvalue() == b"#10 1.0 ???? 1.2 MB done\n"
+
+
+# --- required checkpoints (D29): a needed manifest weight missing from the image starts the rebuild
+
+
+def _gap_setup(env):
+    """pth/ and the image hold alpha and beta. gamma is in the manifest only (the RTMO case)."""
+    env.put(*[n for n in env.all[:2]])
+    env.fake.add_local(env.ref, env.image_files(*env.all[:2]))
+    env.downloadable = {env.all[2]: env.files[env.all[2]]}
+
+
+def test_without_required_the_gap_is_not_noticed(env):
+    _gap_setup(env)
+    docker_runner.ensure_image()
+    assert env.fake.count("buildx build") == 0 and env.downloads == []
+
+
+def test_required_manifest_weight_missing_from_image_and_pth_downloads_then_builds(env):
+    _gap_setup(env)
+    source = docker_runner.ensure_image(required=[env.all[2]])
+    assert env.downloads == ["download"]
+    assert len(env.fake.builds()) == 2 and env.fake.count("push") == 2
+    assert set(source.index) == set(env.all)
+    assert set(json.loads(env.fake.local[env.ref]["Config"]["Labels"][docker_runner.WEIGHTS_LABEL])) == set(env.all)
+    docker_runner.reset_verification()
+    docker_runner.ensure_image(required=[env.all[2]])  # now baked: nothing more
+    assert len(env.fake.builds()) == 2
+
+
+def test_required_weight_is_recovered_from_the_image_before_downloading(env):
+    env.put(env.all[0])
+    env.fake.add_local(env.ref, env.image_files(*env.all[:2]))
+    env.downloadable = {env.all[2]: env.files[env.all[2]]}
+    docker_runner.ensure_image(required=[env.all[1], env.all[2]])
+    assert (env.pth / env.all[1]).is_file() and env.downloads == ["download"]
+
+
+def test_required_gap_with_no_docker_build_stops_without_building(env):
+    _gap_setup(env)
+    with pytest.raises(RuntimeError, match="--no-docker-build"):
+        docker_runner.ensure_image(build=False, required=[env.all[2]])
+    assert env.fake.count("buildx build") == 0 and env.downloads == []
+
+
+def test_required_name_outside_the_manifest_does_not_rebuild(env):
+    _gap_setup(env)
+    docker_runner.ensure_image(required=["not-in-manifest.pth"])
+    assert env.fake.count("buildx build") == 0
+
+
+def test_cached_verification_does_not_hide_a_later_required_gap(env):
+    _gap_setup(env)
+    docker_runner.ensure_image()
+    docker_runner.ensure_image(required=[env.all[2]])
+    assert len(env.fake.builds()) == 2
+
+
+def test_dry_run_reports_the_required_gap(env):
+    _gap_setup(env)
+    assert not docker_runner.plan_image().will_build
+    plan = docker_runner.plan_image(required=[env.all[2]])
+    text = plan.render()
+    assert plan.will_build and env.all[2] in text and "download" in text and "build base" in text
+    assert docker_runner.plan_image(build=False, required=[env.all[2]]).error
+    assert env.fake.mutating() == [] and env.downloads == []

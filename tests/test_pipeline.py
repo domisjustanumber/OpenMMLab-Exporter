@@ -410,6 +410,12 @@ def test_rebuild_docker_rebuilds_when_everything_is_reused(world: World) -> None
     assert len(world.settings.exports) == 1
 
 
+def test_image_workflow_gets_the_needed_checkpoint_filenames(world: World) -> None:
+    assert world.run("--sizes", "nano,medium") == 0
+    assert len(world.image.required) == 1
+    assert len(world.image.required[0]) == 2 and world.image.required[0] == sorted(world.image.required[0])
+
+
 def test_no_docker_build_is_passed_to_the_image_workflow(world: World) -> None:
     assert world.run("--sizes", "nano", "--no-docker-build") == 0
     assert _ensures(world) == [("ensure", False, False)]

@@ -319,9 +319,17 @@ def execute(
     return exit_code
 
 
-def _ensure_image(args: Any, image: ImageService, reasons: Sequence[str]) -> dict[str, str]:
+def _needed_weights(specs: Sequence[ArtifactSpec], needed: set[tuple[str, str]]) -> list[str]:
+    """The checkpoint filenames of the needed identities. The image workflow must supply them (D29)."""
+    return sorted({identity.weights for adapter, identity in _identities(specs)
+                   if _identity_key(adapter, identity) in needed and getattr(identity, "weights", None)})
+
+
+def _ensure_image(args: Any, image: ImageService, reasons: Sequence[str],
+                  required: Sequence[str] = ()) -> dict[str, str]:
     LOGGER.info("image workflow: %s", "; ".join(reasons) if reasons else "--rebuild-docker")
-    return image.ensure(build=not bool(args.no_docker_build), rebuild=bool(args.rebuild_docker))
+    return image.ensure(build=not bool(args.no_docker_build), rebuild=bool(args.rebuild_docker),
+                        required=list(required))
 
 
 def _run(args: Any, specs: Sequence[ArtifactSpec], ctx: RunContext, image: ImageService,
@@ -349,7 +357,7 @@ def _run(args: Any, specs: Sequence[ArtifactSpec], ctx: RunContext, image: Image
     missing = sorted(needed - set(checkpoints))
     if missing or args.rebuild_docker:
         reasons = [f"checkpoint of {family} {size} is not in the image weights label" for family, size in missing]
-        index = _ensure_image(args, image, reasons)
+        index = _ensure_image(args, image, reasons, _needed_weights(specs, needed))
         ensured = True
         checkpoints = resolve_checkpoints(specs, index)
         still = sorted(needed - set(checkpoints))
@@ -361,7 +369,7 @@ def _run(args: Any, specs: Sequence[ArtifactSpec], ctx: RunContext, image: Image
     plan = plan_run(specs, exports_root=exports_root, build_root=build_root, checkpoints=checkpoints,
                     accuracy=accuracy, force=force, limit=args.limit)
     if plan.needs_container and not ensured:
-        index = _ensure_image(args, image, plan.container_reasons)
+        index = _ensure_image(args, image, plan.container_reasons, _needed_weights(specs, needed))
         image_weights.set(index)
 
     # Step 6: lineage checks and exports.
@@ -627,7 +635,8 @@ def describe_plan(
     reasons += plan.container_reasons
     if reasons or args.rebuild_docker:
         lines.append("the run needs the container: " + ("; ".join(reasons) or "--rebuild-docker"))
-        lines.append(image.plan(build=not bool(args.no_docker_build), rebuild=bool(args.rebuild_docker)))
+        lines.append(image.plan(build=not bool(args.no_docker_build), rebuild=bool(args.rebuild_docker),
+                              required=_needed_weights(run_specs, needed)))
     else:
         lines.append("image: not needed (every export and source pass is reused)")
     return lines

@@ -20,7 +20,7 @@ It returns the index that the pipeline knows now, and raises before the pipeline
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Protocol, runtime_checkable
 
 
@@ -34,10 +34,14 @@ class ImageService(Protocol):
     def lookup_weights(self) -> dict[str, str] | None:
         """Return the weights label of the image without a pull, a run or a build, or ``None``."""
 
-    def ensure(self, *, build: bool, rebuild: bool) -> dict[str, str]:
-        """Make the image available (pull, build, publish as needed). Return its weights index."""
+    def ensure(self, *, build: bool, rebuild: bool, required: Iterable[str] = ()) -> dict[str, str]:
+        """Make the image available (pull, build, publish as needed). Return its weights index.
 
-    def plan(self, *, build: bool, rebuild: bool) -> str:
+        *required* lists the checkpoint filenames that the run needs. One that the image lacks starts
+        the rebuild (D29).
+        """
+
+    def plan(self, *, build: bool, rebuild: bool, required: Iterable[str] = ()) -> str:
         """Return the text of what :meth:`ensure` would do. Change nothing."""
 
 
@@ -54,15 +58,15 @@ class DockerImage:
 
         return docker_runner.lookup_weights_index()
 
-    def ensure(self, *, build: bool, rebuild: bool) -> dict[str, str]:
+    def ensure(self, *, build: bool, rebuild: bool, required: Iterable[str] = ()) -> dict[str, str]:
         from exporter import docker_runner
 
-        return dict(docker_runner.ensure_image(build, rebuild=rebuild).index)
+        return dict(docker_runner.ensure_image(build, rebuild=rebuild, required=required).index)
 
-    def plan(self, *, build: bool, rebuild: bool) -> str:
+    def plan(self, *, build: bool, rebuild: bool, required: Iterable[str] = ()) -> str:
         from exporter import docker_runner
 
-        plan = docker_runner.plan_image(build=build, rebuild=rebuild)
+        plan = docker_runner.plan_image(build=build, rebuild=rebuild, required=required)
         return plan.render()
 
 

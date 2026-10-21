@@ -31,7 +31,7 @@ import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Iterable, Mapping
 
 from exporter import models
 
@@ -425,8 +425,15 @@ class ImagePlan:
         return "\n".join(lines)
 
 
-def plan_image(*, build: bool = True, rebuild: bool = False) -> ImagePlan:
+def _required_missing(required: Iterable[str], index: Mapping[str, str] | None) -> list[str]:
+    """Manifest checkpoints that the run needs and the image label lacks (D29)."""
+    manifest = manifest_checkpoints()
+    return sorted(name for name in set(required) if name in manifest and name not in (index or {}))
+
+
+def plan_image(*, build: bool = True, rebuild: bool = False, required: Iterable[str] = ()) -> ImagePlan:
     """Describe what ensure_image would do. Nothing is pulled, copied, downloaded, built or pushed."""
+    required = list(required)
     ref = image_ref()
     plan = ImagePlan(ref)
     host = host_weights_index(warn=False)
@@ -461,7 +468,8 @@ def plan_image(*, build: bool = True, rebuild: bool = False) -> ImagePlan:
                 )
                 index = published
                 missing = sorted(set(host) - set(index))
-    plan.will_build = rebuild or index is None or bool(missing)
+    needed_missing = _required_missing(required, index) if index is not None else []
+    plan.will_build = rebuild or index is None or bool(missing) or bool(needed_missing)
     if not plan.will_build:
         if local is not None and not is_published(image_ref(), local):
             plan.actions.append("retry docker push (the registry does not hold the local image)")
@@ -469,7 +477,9 @@ def plan_image(*, build: bool = True, rebuild: bool = False) -> ImagePlan:
     reason = (
         "--rebuild-docker" if rebuild
         else "the tag is absent in the registry" if index is None
-        else f"{len(missing)} weight(s) in pth/ are missing from the image"
+        else f"{len(missing)} weight(s) in pth/ are missing from the image" if missing
+        else f"the run needs {len(needed_missing)} manifest checkpoint(s) the image lacks: "
+             + ", ".join(needed_missing)
     )
     if not build:
         plan.error = f"--no-docker-build is set, but a build is needed: {reason}"
@@ -704,14 +714,18 @@ def reset_verification() -> None:
     _verified = None
 
 
-def ensure_image(build: bool = True, *, rebuild: bool = False) -> WeightsSource:
+def ensure_image(build: bool = True, *, rebuild: bool = False, required: Iterable[str] = ()) -> WeightsSource:
     """Make the image for this checkout available locally and return its weights (plan section 6).
 
     ``build=False`` (``--no-docker-build``) still pulls, but stops where a build would be needed.
     ``rebuild=True`` (``--rebuild-docker``) always rebuilds and publishes.
+    ``required`` names the checkpoints that the run needs. One that is in the manifest but not in
+    the image label starts the rebuild (recover, download, build, publish), even when pth/ lacks it
+    too (D29).
     """
     global _verified
-    if _verified is not None and not rebuild:
+    required = list(required)
+    if _verified is not None and not rebuild and not _required_missing(required, _verified.index):
         return _verified
 
     ref = image_ref()
@@ -738,11 +752,14 @@ def ensure_image(build: bool = True, *, rebuild: bool = False) -> WeightsSource:
                 raise RuntimeError(_conflict_error(conflicts))
             missing = sorted(set(host) - set(index))
 
-    if rebuild or index is None or missing:
+    needed_missing = _required_missing(required, index) if index is not None else []
+    if rebuild or index is None or missing or needed_missing:
         reason = (
             "--rebuild-docker" if rebuild
             else f"{ref} is not in the registry" if index is None
-            else f"{len(missing)} weight(s) in {models.PTH_DIR} are not in the image"
+            else f"{len(missing)} weight(s) in {models.PTH_DIR} are not in the image" if missing
+            else f"the run needs {len(needed_missing)} checkpoint(s) the image lacks: "
+                 + ", ".join(needed_missing)
         )
         if not build:
             raise RuntimeError(f"a docker build is needed ({reason}) but --no-docker-build is set")
