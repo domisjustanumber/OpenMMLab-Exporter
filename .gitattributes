@@ -1,0 +1,3 @@
+# Config SHA-256 values are export and source key inputs. Keep the bytes equal in every checkout.
+mmdeploy-convert/model_cfgs/*.py text eol=lf
+mmdeploy-convert/deploy_cfgs/*.py text eol=lf

@@ -7,7 +7,8 @@ re-fetched. Do not rename them.
 Where a file is marked **local only** there is no upstream counterpart: it cannot
 be re-fetched and must not be deleted as "unused". `tests/test_config_sources.py`
 enforces that every config here is referenced by an identity in
-`exporter/models.py`, and that every config an identity references exists.
+`rtmdet_person/identity.py`, `rtmw/identity.py` or `rtmo/identity.py`, and that every config an
+identity references exists.
 
 Upstream refs match the pins in `Dockerfile.exporter`: mmdetection `v3.3.0`,
 mmpose `v1.3.2`, and mmpretrain `1.2.0`. mmdeploy comes from the base image
@@ -17,9 +18,9 @@ mmpose `v1.3.2`, and mmpretrain `1.2.0`. mmdeploy comes from the base image
 
 | File | Origin |
 |---|---|
-| `rtmdet_m_640-8xb32_coco-person.py` | Filename matches mmpose's RTMPose person config; content adapted locally (the backbone `init_cfg` points at `/data/pth`). Original: `https://github.com/open-mmlab/mmpose/blob/v1.3.2/projects/rtmpose/rtmdet/person/rtmdet_m_640-8xb32_coco-person.py` |
+| `rtmdet_m_640-8xb32_coco-person.py` | Byte copy of mmpose's RTMPose person config. The backbone `init_cfg` keeps its upstream URL: the export does not read it (decision 0032). Original: `https://github.com/open-mmlab/mmpose/blob/v1.3.2/projects/rtmpose/rtmdet/person/rtmdet_m_640-8xb32_coco-person.py` |
 | `rtmdet_nano_320-8xb32_coco-person.py` | Filename matches mmpose's RTMPose person config; content adapted locally. Original: `https://github.com/open-mmlab/mmpose/blob/v1.3.2/projects/rtmpose/rtmdet/person/rtmdet_nano_320-8xb32_coco-person.py` |
-| `rtmw-m_8xb1024-270e_cocktail14-256x192.py` | Full copy of the mmpose RTMW training config with the backbone `init_cfg` checkpoint repointed at `/data/pth`. Original: `https://github.com/open-mmlab/mmpose/blob/v1.3.2/configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-m_8xb1024-270e_cocktail14-256x192.py` |
+| `rtmw-m_8xb1024-270e_cocktail14-256x192.py` | Copy of the mmpose RTMW training config. Changed: `_base_` uses `mmpose::`, and the val image prefix is `data/coco/val2017/`. The backbone `init_cfg` keeps its upstream URL: the export does not read it (decision 0032). Original: `https://github.com/open-mmlab/mmpose/blob/v1.3.2/configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-m_8xb1024-270e_cocktail14-256x192.py` |
 | `rtmw-x_8xb704-270e_cocktail14-256x192.py` | Same, for `rtmw-x` 256x192. Original: `https://github.com/open-mmlab/mmpose/blob/v1.3.2/configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-x_8xb704-270e_cocktail14-256x192.py` |
 | `rtmw-x_8xb320-270e_cocktail14-384x288.py` | Same, for `rtmw-x` 384x288. Original: `https://github.com/open-mmlab/mmpose/blob/v1.3.2/configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-x_8xb320-270e_cocktail14-384x288.py` |
 | `rtmw-l_8xb1024-270e_cocktail14-256x192.py` | Copy of the mmpose RTMW-L training config. Changed: `_base_` uses `mmpose::`, and the val image prefix is `data/coco/val2017/`. The backbone `init_cfg` keeps its upstream URL: the export does not read it (decision 0032). Original: `https://github.com/open-mmlab/mmpose/blob/v1.3.2/configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-l_8xb1024-270e_cocktail14-256x192.py` |

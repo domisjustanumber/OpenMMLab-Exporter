@@ -64,6 +64,38 @@ and without the backbones for rtmdet-person nano (`195772fd…`) and medium (`17
 checked the files were absent). A 200-image `tools/test.py` source pass (rtmdet-person nano, batch 3)
 gave the same twelve metrics with both images (AP 0.42061).
 
+## Follow-up: upstream URLs restored (2026-10-21)
+
+The four configs that named `/data/pth/<backbone>` now keep the upstream `checkpoint=` lines of
+mmpose v1.3.2. The lines were copied from `/root/workspace/mmpose` in the image, not typed:
+
+| Config | Change |
+|---|---|
+| `rtmdet_m_640-8xb32_coco-person.py` | The upstream `checkpoint = '…cspnext-m…'` variable and `init_cfg` line. The file now equals upstream. |
+| `rtmw-m_8xb1024-270e_cocktail14-256x192.py` | The upstream two-line URL. |
+| `rtmw-x_8xb704-270e_cocktail14-256x192.py` | The upstream two-line URL. |
+| `rtmw-x_8xb320-270e_cocktail14-384x288.py` | The upstream two-line URL, and the upstream `decode_visibility=True` in `codec`. The local copy had lost this line, and `CONFIG_SOURCES.md` did not list the change. |
+
+The RTMW configs keep only the two documented changes: the `mmpose::` `_base_` and the val image
+prefix. The config SHA-256 changes, so the export and source keys of these models change.
+
+Evidence: exports at batch 1, fp32, with the published image `df-dcab32049439` and
+`docker run --network none` on every worker container. The mmdeploy-export SHA-256 (first 16 hex
+digits, from the creation records) is equal to the values above:
+
+| Case | mmdeploy-export SHA-256 | Earlier value |
+|---|---|---|
+| rtmdet-person medium | `172bad2101b7e4ee` | `172bad21…` |
+| RTMW m | `00aa05970c82c3ff` | `00aa0597…` |
+| RTMW x-256 | `3312bdb199bddaf0` | `3312bdb1…` |
+| RTMW x-384 (with `decode_visibility=True`) | `2a8a38678a77eade` | `2a8a38678a77eade` |
+
+The init_cfg URL and the codec `decode_visibility` flag do not change the exported graph.
+
+The config SHA-256 is a hash of the working-tree bytes. The RTMO configs were CRLF in a Windows
+checkout with `core.autocrlf=true`, so their keys depended on the checkout. `.gitattributes` now
+sets `eol=lf` for `mmdeploy-convert/model_cfgs/*.py` and `deploy_cfgs/*.py`, as in upstream.
+
 ## Consequences
 
 - The RTMW-L artifacts in the 2026-10-21 pose smoke run (`l-256`, `l-384`) are wrong. Export them
