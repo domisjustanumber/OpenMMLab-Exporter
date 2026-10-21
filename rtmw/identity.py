@@ -10,8 +10,9 @@ manifest ``mmdeploy-convert/download_files.py`` and ``mmdeploy-convert/CONFIG_SO
 The input sizes are true height and width (decision 0003). OpenMMLab names a size H x W: ``256x192``
 means height 256 and width 192. Its configs write the pair as (w, h).
 
-The ``l-256`` model uses the RTMW-X config with its own L checkpoint, as in the legacy registry. The
-weights are in the Docker image under ``/data/pth``. ``rtmw.adapter`` reads the checkpoint URL from
+Each checkpoint uses the config that the upstream metafile pairs it with (``rtmw_cocktail14.yml``).
+The legacy registry used the RTMW-X configs for the L checkpoints. That kept part of each L model
+randomly initialised (decision 0032). The weights are in the Docker image under ``/data/pth``. ``rtmw.adapter`` reads the checkpoint URL from
 the download manifest, so that the manifest stays the only source.
 """
 
@@ -97,7 +98,7 @@ IDENTITIES: tuple[RtmwIdentity, ...] = (
         input_height=256,
         input_width=192,
         weights="rtmw-dw-x-l_simcc-cocktail14_270e-256x192-20231122.pth",
-        model_cfg="rtmw-x_8xb704-270e_cocktail14-256x192.py",
+        model_cfg="rtmw-l_8xb1024-270e_cocktail14-256x192.py",
         deploy_cfg="pose-detection_onnxruntime_dynamic-256x192.py",
         size_rank=1,
     ),
@@ -119,7 +120,7 @@ IDENTITIES: tuple[RtmwIdentity, ...] = (
         input_height=384,
         input_width=288,
         weights="rtmw-dw-x-l_simcc-cocktail14_270e-384x288-20231122.pth",
-        model_cfg="rtmw-x_8xb320-270e_cocktail14-384x288.py",
+        model_cfg="rtmw-l_8xb320-270e_cocktail14-384x288.py",
         deploy_cfg="pose-detection_onnxruntime_dynamic-384x288.py",
         size_rank=3,
     ),

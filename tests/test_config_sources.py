@@ -8,6 +8,7 @@ from CONFIG_SOURCES.md fails so the provenance doc cannot rot.
 
 from exporter import models
 from rtmo.identity import IDENTITIES as RTMO_IDENTITIES
+from rtmw.identity import IDENTITIES as RTMW_IDENTITIES
 
 DOC = models.MMDEPLOY_DIR / "CONFIG_SOURCES.md"
 
@@ -15,8 +16,9 @@ DOC = models.MMDEPLOY_DIR / "CONFIG_SOURCES.md"
 def _referenced() -> tuple[set[str], set[str]]:
     model_cfgs: set[str] = set()
     deploy_cfgs: set[str] = set()
-    # The RTMO body7 family lives in its adapter, not in the legacy registry.
-    for identity in (*models.ALL_MODELS, *RTMO_IDENTITIES):
+    # The adapters are the source of truth. The legacy registry paired the RTMW-L checkpoints with
+    # the RTMW-X configs (decision 0032), so the RTMW configs come from the rtmw adapter.
+    for identity in (*models.ALL_MODELS, *RTMW_IDENTITIES, *RTMO_IDENTITIES):
         model_cfgs.add(identity.model_cfg)
         deploy_cfgs.add(identity.deploy_cfg)
     return model_cfgs, deploy_cfgs

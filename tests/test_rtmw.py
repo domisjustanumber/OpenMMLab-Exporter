@@ -56,7 +56,9 @@ def test_identities_match_the_legacy_registry() -> None:
     for identity, old in zip(IDENTITIES, models.RTMW_MODELS):
         assert (identity.model_id, identity.display_name) == (old.model_id, old.display_name)
         assert (identity.input_height, identity.input_width) == (old.input_height, old.input_width)
-        assert (identity.weights, identity.model_cfg, identity.deploy_cfg) == (old.weights, old.model_cfg, old.deploy_cfg)
+        # model_cfg is not compared: the legacy registry paired the L checkpoints with the X configs
+        # (decision 0032). test_each_checkpoint_uses_its_upstream_config checks the pairs.
+        assert (identity.weights, identity.deploy_cfg) == (old.weights, old.deploy_cfg)
         assert identity.keypoint_count == old.keypoint_count == 133
         assert identity.channel_order == old.channel_order == "rgb"
         assert identity.family == old.family
@@ -370,3 +372,23 @@ def test_sidecar_rejects_empty_and_wrong_outputs(adapter, tmp_path: Path) -> Non
     onnx.save(_pose_graph(M, 1, outputs=["simcc_x", "boxes"]), str(path))
     with pytest.raises(SidecarError, match="SimCC layout"):
         adapter.sidecar([{"identity": M, "batch": 1, "precision": "fp32", "path": path, "sha256": "0" * 64}])
+
+
+# (config, checkpoint) pairs from mmpose v1.3.2 configs/wholebody_2d_keypoint/rtmpose/cocktail14/
+# rtmw_cocktail14.yml (Name -> Weights). A checkpoint loaded into another config's architecture keeps
+# part of the model randomly initialised: the export then differs on every run (decision 0032).
+UPSTREAM_PAIRS = {
+    "rtmw-m_8xb1024-270e_cocktail14-256x192.py": "rtmw-dw-l-m_simcc-cocktail14_270e-256x192-20231122.pth",
+    "rtmw-l_8xb1024-270e_cocktail14-256x192.py": "rtmw-dw-x-l_simcc-cocktail14_270e-256x192-20231122.pth",
+    "rtmw-x_8xb704-270e_cocktail14-256x192.py": "rtmw-x_simcc-cocktail14_pt-ucoco_270e-256x192-13a2546d_20231208.pth",
+    "rtmw-l_8xb320-270e_cocktail14-384x288.py": "rtmw-dw-x-l_simcc-cocktail14_270e-384x288-20231122.pth",
+    "rtmw-x_8xb320-270e_cocktail14-384x288.py": "rtmw-x_simcc-cocktail14_pt-ucoco_270e-384x288-f840f204_20231122.pth",
+}
+
+
+def test_each_checkpoint_uses_its_upstream_config() -> None:
+    from rtmw.identity import IDENTITIES
+
+    assert {i.model_cfg: i.weights for i in IDENTITIES} == UPSTREAM_PAIRS
+    for identity in IDENTITIES:
+        assert identity.model_cfg_path.is_file(), identity.model_cfg
