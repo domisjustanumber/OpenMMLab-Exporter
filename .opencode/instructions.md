@@ -10,28 +10,32 @@ Use jCodeMunch MCP tools for code exploration instead of native Read/Grep/Glob.
 - **Relationships**: `find_importers`, `find_references`, `get_blast_radius`, `get_dependency_graph`
 - **After editing**: `index_file` to refresh the index (or rely on the file watcher — `watch: true` in `.jcodemunch.jsonc`)
 
-# opencode — Test Instructions
+## Project
 
-Host-side unit tests (no GPU/Docker needed):
+Read `AGENTS.md` and `CLAUDE.md` before any change. `Readme.md` has the CLI and the layout.
 
-```sh
-uv run --extra dev pytest
-```
-
-## Migration in progress
-
-The repo is moving to the skellybench schema-3 architecture on branch `schema3-migration`.
-Read `plans/architecture-migration-PLAN.md` and `CLAUDE.md` before any change. The plan's
-decisions override older instructions.
-
-Legacy (until the plan's P8): full ONNX export + COCO val2017 validation:
+Host-side unit tests (no GPU, Docker or network needed):
 
 ```sh
-uv run python -m exporter.export_all --detectors --pose --batch=2 --fp16
+uv sync --extra dev
+uv run pytest
 ```
 
-This legacy command needs a local Docker image. There is none until the plan's P2a publishes the
-first `df-<sha>` image.
+Export CLI (needs Docker and, for accuracy, a CUDA GPU and COCO val2017):
+
+```sh
+uv run python export_all.py --help
+uv run python export_all.py --detectors --dry-run
+```
+
+Layout: `export_all.py` (CLI), `pipeline/`, the adapters `rtmdet_person/`, `rtmw/` and `rtmo/`,
+`onnx_runtime/`, `onnx_convert/`, `report_core/`, and `exporter/` (Docker bridge only).
+The removed legacy `python -m exporter.export_all` exists only at git tag `pre-schema3`.
+
+## Migration status
+
+P8 remainder: the full re-export with `--force`, and the removal of the pre-schema-3 reports in
+`exports/`. See `CLAUDE.md`.
 
 ## Playwright Screenshots
 
