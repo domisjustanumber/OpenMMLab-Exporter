@@ -79,7 +79,7 @@ def create_session(
     Args:
         artifact: ONNX model path, or serialized model bytes.
         provider: canonical provider key (``cpu``, ``openvino_gpu``, ``cuda``, ``tensorrt_rtx``).
-        device_id: CUDA device index for CUDA provider options.
+        device_id: CUDA device index. The option is left out for device 0, the provider default.
         cpu_threads: ORT intra/inter-op threads. ``0`` keeps the defaults.
         precision: used for OpenVINO precision hints.
         batch_size: used for OpenVINO performance hints and the first inference.
@@ -116,7 +116,10 @@ def create_session(
         batch_size=batch_size,
         cache_root=cache_root,
     )
-    if provider == "cuda":
+    if provider == "cuda" and device_id != 0:
+        # Set "device_id" only for a non-default device. ORT 1.31 warns "No registered plugin EP
+        # device found" when "device_id" is set for the built-in CUDA provider, even for device 0,
+        # which is the default. Do not lower the ORT log level to hide this.
         options["device_id"] = str(device_id)
     session_options = _session_options(ort, provider=provider, cpu_threads=cpu_threads)
 

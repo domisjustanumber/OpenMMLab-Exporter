@@ -257,6 +257,23 @@ def test_create_cuda_session_uses_string_device_id(tmp_path: Path) -> None:
     assert bundle.provider_options["device_id"] == "2"
 
 
+def test_create_cuda_session_leaves_out_device_id_for_device_0(tmp_path: Path) -> None:
+    fake = _FakeOrt(providers=["CUDAExecutionProvider", "CPUExecutionProvider"])
+    bundle = create_session(
+        _write(tmp_path), provider="cuda", device_id=0, ort_module=fake, run_first_inference=False
+    )
+    assert bundle.providers[0] == "CUDAExecutionProvider"
+    assert "device_id" not in bundle.provider_options
+
+
+def test_create_cuda_session_keeps_device_id_for_device_1(tmp_path: Path) -> None:
+    fake = _FakeOrt(providers=["CUDAExecutionProvider", "CPUExecutionProvider"])
+    bundle = create_session(
+        _write(tmp_path), provider="cuda", device_id=1, ort_module=fake, run_first_inference=False
+    )
+    assert bundle.provider_options["device_id"] == "1"
+
+
 def test_create_session_rejects_a_silent_cpu_fallback(tmp_path: Path) -> None:
     fake = _FakeOrt()  # session reports only the CPU provider
     resolution = ProviderResolution(True, "available", None, None, "CUDAExecutionProvider")
