@@ -13,6 +13,7 @@ GENERIC_PACKAGES = ("report_core", "onnx_runtime", "onnx_convert")
 BANNED_IN_GENERIC = {"skellybench", "torch", "torchvision", "exporter", "rtmdet_person", "rtmw", "rtmo"}
 ADAPTER_PACKAGES = ("rtmdet_person", "rtmw", "rtmo")
 BANNED_IN_ADAPTER = {"pipeline", "onnx_runtime", "onnxruntime", "skellybench", "torch", "torchvision", "faster_coco_eval"}
+HOST_TORCH_FREE = ("pipeline", "report_core", "onnx_runtime", "onnx_convert", *ADAPTER_PACKAGES)
 SKIPPED_DIRS = {".venv", ".git", "build", "exports", "__pycache__", ".claude", "node_modules"}
 
 
@@ -72,3 +73,19 @@ def test_only_decision_scripts_import_faster_coco_eval() -> None:
         if "faster_coco_eval" in _imports(source_file):
             offenders.append(str(relative))
     assert not offenders, f"faster_coco_eval imported outside notes/decisions/scripts: {offenders}"
+
+
+def test_pipeline_and_cli_import_no_torch_or_scorer() -> None:
+    """The pipeline may import every package, but not torch (D13) and not faster_coco_eval."""
+    sources = [*sorted((REPO / "pipeline").glob("*.py")), REPO / "export_all.py"]
+    assert len(sources) >= 10
+    for source_file in sources:
+        found = _imports(source_file) & {"torch", "torchvision", "pycocotools", "faster_coco_eval"}
+        assert not found, f"{source_file.name} imports {sorted(found)}"
+
+
+@pytest.mark.parametrize("package", HOST_TORCH_FREE)
+def test_new_host_packages_import_no_torch(package: str) -> None:
+    for source_file in sorted((REPO / package).glob("*.py")):
+        found = _imports(source_file) & {"torch", "torchvision", "pycocotools"}
+        assert not found, f"{source_file.name} imports {sorted(found)}"
