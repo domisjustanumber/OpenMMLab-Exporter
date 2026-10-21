@@ -7,6 +7,7 @@ from CONFIG_SOURCES.md fails so the provenance doc cannot rot.
 """
 
 from exporter import models
+from rtmo.identity import IDENTITIES as RTMO_IDENTITIES
 
 DOC = models.MMDEPLOY_DIR / "CONFIG_SOURCES.md"
 
@@ -14,7 +15,8 @@ DOC = models.MMDEPLOY_DIR / "CONFIG_SOURCES.md"
 def _referenced() -> tuple[set[str], set[str]]:
     model_cfgs: set[str] = set()
     deploy_cfgs: set[str] = set()
-    for identity in models.ALL_MODELS:
+    # The RTMO body7 family lives in its adapter, not in the legacy registry.
+    for identity in (*models.ALL_MODELS, *RTMO_IDENTITIES):
         model_cfgs.add(identity.model_cfg)
         deploy_cfgs.add(identity.deploy_cfg)
     return model_cfgs, deploy_cfgs
@@ -57,6 +59,8 @@ def test_config_sources_marks_locally_authored_configs():
     for name in (
         "detection_onnxruntime_dynamic-640x640.py",
         "pose-detection_onnxruntime_dynamic-256x192.py",
+        "pose-detection_rtmo_onnxruntime_dynamic-640x640.py",
+        "pose-detection_rtmo_onnxruntime_dynamic-416x416.py",
     ):
         line = next(line for line in text.splitlines() if name in line)
         assert "local only" in line, name

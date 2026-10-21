@@ -42,6 +42,10 @@ CHECKPOINTS = {
     "rtmpose-m_simcc-ucoco_dw-ucoco_270e-256x192-c8b76419_20230728.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-m_simcc-ucoco_dw-ucoco_270e-256x192-c8b76419_20230728.pth",
     "rtmpose-x_simcc-ucoco_pt-aic-coco_270e-256x192-05f5bcb7_20230822.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmpose-x_simcc-ucoco_pt-aic-coco_270e-256x192-05f5bcb7_20230822.pth",
     "rtmpose-x_simcc-ucoco_pt-aic-coco_270e-384x288-f5b50679_20230822.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmpose-x_simcc-ucoco_pt-aic-coco_270e-384x288-f5b50679_20230822.pth",
+    "rtmo-t_8xb32-600e_body7-416x416-f48f75cb_20231219.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmo/rtmo-t_8xb32-600e_body7-416x416-f48f75cb_20231219.pth",
+    "rtmo-s_8xb32-600e_body7-640x640-dac2bf74_20231211.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmo/rtmo-s_8xb32-600e_body7-640x640-dac2bf74_20231211.pth",
+    "rtmo-m_16xb16-600e_body7-640x640-39e78cc4_20231211.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmo/rtmo-m_16xb16-600e_body7-640x640-39e78cc4_20231211.pth",
+    "rtmo-l_16xb16-600e_body7-640x640-b37118ce_20231211.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmo/rtmo-l_16xb16-600e_body7-640x640-b37118ce_20231211.pth",
 }
 
 
@@ -110,7 +114,11 @@ def registry_weights() -> set[str]:
     sys.path.insert(0, str(REPO_ROOT))
     from exporter import models
 
-    return {name for identity in models.ALL_MODELS for name in identity.all_weights}
+    weights = {name for identity in models.ALL_MODELS for name in identity.all_weights}
+    # The RTMO body7 family is export-only and lives in its adapter, not in the legacy registry.
+    from rtmo.identity import IDENTITIES as RTMO_IDENTITIES
+
+    return weights | {identity.weights for identity in RTMO_IDENTITIES}
 
 
 def download_checkpoints(force: bool = False) -> bool:
