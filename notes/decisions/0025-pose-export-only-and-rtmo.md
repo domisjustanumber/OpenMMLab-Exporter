@@ -49,8 +49,8 @@ real export ([0019](0019-rtmw-real-export-sidecar-contract.md), plan P5).
 - The pose scoring tools do not exist in skellybench yet. Reports that cannot be scored would be
   empty, so the architecture writes none.
 - RTMO has its NMS in the graph (0020), so its row count depends on the image. A static-shape rule
-  would force a cap on the rows, and 0008 measured that such caps lose AP on RTMDet-person-medium
-  (−0.011, from the `rtmo/README.md` and plan section 8).
+  would force a cap on the rows, and [0008](0008-cut-nms-tail.md) measured that such caps lose AP on
+  RTMDet-person-medium (−0.0114).
 
 ## Evidence
 
@@ -74,5 +74,6 @@ These are the items for a full RTMO implementation (`rtmo/README.md`, plan secti
    not describe `fit` yet (0020).
 5. **Pose lineage.** Without model reports, a reused RTMW or RTMO fp16 cannot be checked against its
    fp32 parent. `--force` exports both again (plan section 11).
-6. **RTMO t, s and l exports.** Only RTMO-M was exported before (0020). The RTMO weights are in the
-   image only after the next export run rebuilds and publishes it (plan P5a).
+6. **RTMO t, s and l exports.** Only RTMO-M was exported before (0020). The four RTMO checkpoints are
+   in the published image `df-dcab32049439` (11 weights, [0032](0032-rtmw-l-config-pairing-and-backbones.md)).
+   The full pose re-export of P8 exports all four sizes ([0033](0033-partial-p8-cutover.md)).
