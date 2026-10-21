@@ -227,10 +227,21 @@ def test_contract_accepts_a_valid_artifact(adapter) -> None:
     assert adapter.output_names(M) == ["simcc_x", "simcc_y"]
 
 
-def test_contract_accepts_a_symbolic_bin_axis(adapter) -> None:
+def test_contract_accepts_a_symbolic_keypoint_axis(adapter) -> None:
+    """The real RTMW-M export declares simcc_x as [1, symbolic, 384] (decision 0019)."""
+    model = _pose_graph(M, 1)
+    for output in model.graph.output:
+        output.type.tensor_type.shape.dim[1].dim_param = "keypoints"
+    assert adapter.validate_artifact(model, M, 1) == []
+
+
+def test_contract_rejects_a_symbolic_or_wrong_bin_axis(adapter) -> None:
     model = _pose_graph(M, 1)
     model.graph.output[0].type.tensor_type.shape.dim[2].dim_param = "bins"
-    assert adapter.validate_artifact(model, M, 1) == []
+    assert any("simcc_x" in p and "bins" in p for p in adapter.validate_artifact(model, M, 1))
+    model = _pose_graph(M, 1)
+    model.graph.output[1].type.tensor_type.shape.dim[2].dim_value = 384  # 2 * W, but simcc_y needs 2 * H
+    assert any("simcc_y" in p and "512" in p for p in adapter.validate_artifact(model, M, 1))
 
 
 def test_contract_rejects_wrong_batch_size(adapter) -> None:

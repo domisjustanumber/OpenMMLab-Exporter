@@ -7,9 +7,12 @@ contract holds for every fp32 and fp16 artifact, new or reused:
 
 - One input ``input``: float32, ``[B, 3, H, W]``. All dimensions are static. ``H`` and ``W`` are the
   size of the identity (256x192 or 384x288). ``B`` is the batch of the artifact.
-- Exactly two outputs, in this order: ``simcc_x`` and ``simcc_y``. Both are float32, rank 3. Each has
-  a static batch ``B`` and 133 keypoints on axis 1. The bin axis (axis 2) is not checked: the graph of
-  the real export can declare it symbolic (decision 0019).
+- Exactly two outputs, in this order: ``simcc_x`` and ``simcc_y``. Both are float32, rank 3, with a
+  static batch ``B``.
+- The keypoint axis (axis 1) of the real export is symbolic (decision 0019: ``[1, symbolic, 384]``).
+  A symbolic keypoint axis is accepted. A static one must be 133.
+- The bin axis (axis 2) is static: ``simcc_x`` has ``SIMCC_SPLIT_RATIO * W`` bins and ``simcc_y`` has
+  ``SIMCC_SPLIT_RATIO * H`` bins. The configs set ``simcc_split_ratio=2.0``.
 - ``onnx.checker`` with ``full_check`` accepts the model.
 """
 
@@ -23,6 +26,8 @@ from .identity import KEYPOINT_COUNT, RtmwIdentity
 
 INPUT_NAME = "input"
 OUTPUT_NAMES = ["simcc_x", "simcc_y"]
+# codec.simcc_split_ratio of every RTMW config in mmdeploy-convert/model_cfgs/.
+SIMCC_SPLIT_RATIO = 2
 
 
 def _dims(value_info: Any) -> list[int | None] | None:
@@ -68,8 +73,13 @@ def validate(model: onnx.ModelProto, identity: RtmwIdentity, batch: int) -> list
                 continue
             if dims[0] != batch:
                 problems.append(f"output {value.name!r} has batch {dims[0]}, expected static {batch}")
-            if dims[1] != KEYPOINT_COUNT:
+            if dims[1] is not None and dims[1] != KEYPOINT_COUNT:
                 problems.append(f"output {value.name!r} has keypoint axis {dims[1]}, expected {KEYPOINT_COUNT}")
+            side = identity.input_width if value.name == "simcc_x" else identity.input_height
+            if dims[2] != SIMCC_SPLIT_RATIO * side:
+                problems.append(
+                    f"output {value.name!r} has {dims[2]} bins, expected {SIMCC_SPLIT_RATIO * side}"
+                )
 
     try:
         onnx.checker.check_model(model, full_check=True)
@@ -78,4 +88,4 @@ def validate(model: onnx.ModelProto, identity: RtmwIdentity, batch: int) -> list
     return problems
 
 
-__all__ = ["INPUT_NAME", "OUTPUT_NAMES", "validate"]
+__all__ = ["INPUT_NAME", "OUTPUT_NAMES", "SIMCC_SPLIT_RATIO", "validate"]
