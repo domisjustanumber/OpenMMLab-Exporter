@@ -18,11 +18,20 @@ Host-side unit tests (no GPU/Docker needed):
 uv run --extra dev pytest
 ```
 
-Full ONNX export + COCO val2017 validation (Docker image built automatically):
+## Migration in progress
+
+The repo is moving to the skellybench schema-3 architecture on branch `schema3-migration`.
+Read `plans/architecture-migration-PLAN.md` and `CLAUDE.md` before any change. The plan's
+decisions override older instructions.
+
+Legacy (until the plan's P8): full ONNX export + COCO val2017 validation:
 
 ```sh
 uv run python -m exporter.export_all --detectors --pose --batch=2 --fp16
 ```
+
+This legacy command needs a local Docker image. There is none until the plan's P2a publishes the
+first `df-<sha>` image.
 
 ## Playwright Screenshots
 

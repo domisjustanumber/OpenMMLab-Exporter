@@ -34,6 +34,10 @@ superseded rather than rewriting history.
 
 ## Open work
 
+The schema-3 migration ([`plans/architecture-migration-PLAN.md`](../../plans/architecture-migration-PLAN.md))
+resolves the ΔAP enforcement, the torch dependency and the cache hygiene items below. It also
+adds RTMO to the export matrix. New decision entries start at 0021.
+
 - **ΔAP limits are reported, not enforced.** `validate_onnx_artifact` should fail a variant
   beyond fp32 0.005 / fp16 0.01 ([0011](0011-ap-only-comparison.md)).
 - **RTMW host-side ONNX eval** (top-down: person boxes, affine crop, SimCC decode) is not
