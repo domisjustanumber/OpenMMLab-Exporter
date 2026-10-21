@@ -123,8 +123,7 @@ them, do not migrate them.
      Fix them.
    - Check the benchmark page, the model page, the overview and the run summary with headless
      screenshots.
-10. Back-port the new fields to the architecture prompt (§7.3 benchmark report, §7.5 model report,
-    §10 benchmark pipeline). They are general, not OpenMMLab-specific.
+10. The back-port of these fields to the architecture prompt happens in stage G.
 
 ### B. Config and runtime clean-ups (before the re-export in C)
 
@@ -229,7 +228,46 @@ The plan (§10) reserved entries 0021–0027. They are not written yet. Numbers 
 
 Also mark 0006, 0011 and 0014 as superseded where these entries replace them.
 
-### G. Later (not part of the migration)
+### G. Back-port to the architecture prompt (last migration stage)
+
+Merge the relevant decisions and changes of this repository back into
+`../RoboFlow-Exporter/plans/exporter-architecture-reimplementation-prompt.md` (the "prompt").
+
+**Rules (from the earlier back-ports, 2026-10-21):**
+
+- Back up the prompt first. It is gitignored, so the backup is the only undo.
+- Back-port only **general** rules, true for any exporter family (RF-DETR, RTMPose/RTMDet,
+  Ultralytics, the Qualcomm runtime). Use OpenMMLab facts only as labelled examples.
+- Keep these out (the user excluded them as OpenMMLab-only): export-only families, the in-graph NMS
+  dynamic-row exception, the container image workflow (D24–D32), and repo values such as batch 3, the
+  0.005 fp32 limit, the RTMDet decode settings and `--detectors`/`--pose`.
+- Write in ASD-STE100. Keep the prompt's structure and numbering; add subsections, do not renumber.
+- Add one "Revised" line at the top. Add each lesson to §11 (cause → required fix), §13 tests, §16
+  acceptance and §19 "do not" where it fits.
+- A Sonnet sub-agent can draft it. The supervisor reads every changed section end to end before
+  accepting it, and checks every number and example against the decision log. In the last back-port
+  the sub-agent did not re-read its own edits, and one example was wrong.
+
+**Candidates already known** (check each against the final code and decision log before you add it):
+
+| Source | Rule to back-port | Prompt sections |
+|---|---|---|
+| Stage A | The stage breakdown (preprocess, inference, postprocess) beside end-to-end FPS and ms/image for each provider; stage boundaries defined once and recorded in the protocol; the stage providers; the excluded-stage times; `null` stages when a pass cannot split them; the 10% bound on unattributed time | §7.3, §10, §13 |
+| Stage A | A `dataset` block in model reports (annotation file, categories, images used) that equals the dataset of `accuracy.self`; performance reports state only the image source | §7.3, §7.5 |
+| Stage A | Every page that shows performance shows ms per image; label a batch latency as "per batch" | §6, §7.7 |
+| 226b1f5 | A published artifact is reused only when its raw-export creation record has the current export key. A changed key makes it again (and its fp16 child). No record: reuse and warn. A file changed by hand stops the run through the lineage checks. | §6.2, §6.16, §13 |
+| 0032 | Pin each (config, checkpoint) pair to the upstream metafile in a test. Non-strict checkpoint loading hides an architecture mismatch, and the model keeps random weights. Two exports of the same checkpoint must be byte-identical; a difference means random weights. | §6.3, §11, §13, §18 |
+| 0032 | A byte hash cannot show that an input is unused when the export is not deterministic. Check determinism first. | §11 |
+| Stage B2 | Pass a provider option only when it differs from the default. Example: ORT 1.31 warns for `device_id` 0 on built-in CUDA. Do not lower the global ORT log level. | §6.7, §11 |
+| Stage C | Any lesson from the full re-export (new bugs, timings, the legacy-file clean-up rule: select legacy files by type, never by "no model report") | §11, §14 |
+| Stage D | The skellybench pin: version 0.4.0 and the merged commit. The other exporters must move to it. | §3, §21 |
+| Stage F | Nothing new to back-port: the decision-log rules are in §3.2 and §6.22 | — |
+
+**Done when** the prompt has the new revision line and every candidate is either added or listed in
+the stage report with the reason it stayed out. Then update §1 of this file (the prompt row) and the
+migration plan.
+
+### H. Later (not part of the migration)
 
 - **Pose accuracy:** skellybench needs a keypoint predictions format and OKS AP. Then RTMW (COCO-WholeBody vs COCO-17, person-box source) and RTMO (plan §8 flagged items: NMS caps, dynamic rows, fp16 with in-graph NMS, the spec's `fit` text).
 - **Sidecar `schema_version: vNEXT`:** waits for a released skellytracker version string.
