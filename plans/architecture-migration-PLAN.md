@@ -102,7 +102,7 @@ Module mapping:
 |---|---|
 | `exporter/models.py` | Registry, sizes, `published_ap`, checkpoint URL, config source URL, channel order, NMS `test_cfg` → `<family>/identity.py`. Docker constants stay (D3). Dataset resolution → `pipeline/coco_dataset.py`. |
 | `exporter/export_onnx.py` | `<family>/export.py` (`run_worker(export_fp32.py)`). `specialize_batch` → `onnx_convert/batch.py`. Export keys → `pipeline/reuse.py`. |
-| `exporter/nms_cut.py` | `rtmdet_person/nms_cut.py` (family graph surgery, part of the raw export) |
+| `exporter/nms_cut.py` | `onnx_convert/nms_cut.py`, called by `rtmdet_person/export.py`. It runs the graph once in onnxruntime to read dynamic shapes, and adapters may not import onnxruntime. |
 | `exporter/quantize.py` | `onnx_convert/fp16.py` (merge with the reference repairs, `full_check`, float32 I/O assert, output names as a parameter) |
 | `exporter/preprocess.py` | `rtmdet_person/preprocess.py` (letterbox/normalize parameters + numpy reference) and `onnx_runtime/preprocess.py` (independent runtime copy) |
 | `exporter/onnx_eval.py`, `exporter/nms_decode.py` | `onnx_runtime/session.py`, `onnx_runtime/preprocess.py`, `onnx_runtime/decode_nms.py` |
@@ -380,12 +380,12 @@ Each phase ends with `uv run pytest` green.
   - `.opencode/instructions.md`: the same pointer; mark `python -m exporter.export_all` as legacy.
   - `notes/decisions/README.md` "Open work": point to this plan for the items it resolves.
 
-**P1 — skellybench** (§4, changes 1–8; feature branch, merge, pin)
+**P1 — skellybench** (§4, changes 1–8; feature branch, merge, pin) — **done 2026-10-21:** branch `exporter-plain-data-api` (7 commits, 0.3.0, not pushed), 93 tests pass; the CUDA probe matches `nvidia-smi`.
 - Local clone: `../freemocap/skellybench` (clean `main` at `a1658a0`, 2026-10-21). Work on a new branch from `main`. Leave the old `report-redesign` branch alone.
 - During development, this repo uses a temporary path source: `skellybench = { path = "../freemocap/skellybench", editable = true }`. Mark it temporary in `pyproject.toml` (prompt §3).
 - Before P8, merge the branch, push it (with the user's OK), and replace the path source with the git pin of the merged commit.
 
-**P2 — generic packages**
+**P2 — generic packages** — **done 2026-10-21:** merged (`60e7dbb`). Parity with the legacy code: letterbox and normalization identical on 30 COCO images; NMS decode identical on CPU and CUDA without torch.
 - Port `report_core/`, `onnx_runtime/`, `onnx_convert/` from the reference. Remove RF-DETR names.
 - Merge in our fp16 topo sort and `specialize_batch`.
 - `onnx_runtime/session.py` calls `ort.preload_dlls()` before every session (D13).
@@ -394,7 +394,7 @@ Each phase ends with `uv run pytest` green.
   - add the `evidence` group (torch cu130, torchvision, pycocotools) for `notes/decisions/scripts/`;
   - add the `benchmark` group (OpenVINO, TensorRT RTX EPs).
 
-**P2a — published image workflow** (§6)
+**P2a — published image workflow** (§6) — **code done 2026-10-21:** merged (`fe0df1c`). The real build, determinism check and first publish are in progress.
 - Machine setup, once per building machine (D32). **Done on this machine 2026-10-21:** the classic store was purged and the containerd store is active (`driver-type: io.containerd.snapshotter.v1`, no images, no build cache). Steps for another building machine:
   1. Confirm nothing exists only in Docker: the image's weights label equals `pth/`.
   2. Optional: push the current image under a safety tag.
@@ -417,7 +417,8 @@ Each phase ends with `uv run pytest` green.
 - Worker flags (§5.1).
 
 **P4 — `pipeline` + `export_all.py`**
-- Family protocol, run context and run claim, devices (CUDA probe, D13), artifacts (byte-identical publish, fp16 from the published fp32), reuse (D10, D11), accuracy, benchmark (D8), reports (lineage, supersede, D5 gate, published-AP gate), sidecar gating.
+- The family interface is in `pipeline/family.py` (`f33437f`). Adapters satisfy it structurally and never import `pipeline`.
+- Run context and run claim, devices (CUDA probe, D13), artifacts (byte-identical publish, fp16 from the published fp32), reuse (D10, D11), accuracy, benchmark (D8), reports (lineage, supersede, D5 gate, published-AP gate), sidecar gating.
 - `--render-reports`, `--dry-run`, and `--benchmark-only` with the contract check; the Docker rules of D31.
 - CLI per prompt §15 plus D7, D15, D16, D17, D27.
 
