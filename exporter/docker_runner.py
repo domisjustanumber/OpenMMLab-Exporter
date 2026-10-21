@@ -272,6 +272,22 @@ def image_weights_index(ref: str | None = None) -> dict[str, str]:
     return json.loads(result.stdout.strip() or "{}")
 
 
+def lookup_weights_index(ref: str | None = None) -> dict[str, str] | None:
+    """The weights label of ``ref``, from the local image or else from the registry. Read only.
+
+    Nothing is pulled, run or built (D31). Returns None when neither the local image nor the
+    registry has a weights label for the tag.
+    """
+    ref = ref or image_ref()
+    local = _inspect_local(ref)
+    if local is not None:
+        indexed = _label_weights(_labels(local))
+        if indexed is not None:
+            return indexed
+    registry = _registry_labels(ref)
+    return _label_weights(registry) if registry is not None else None
+
+
 def _repo_digest(inspected: dict | None) -> str | None:
     for entry in (inspected or {}).get("RepoDigests") or []:
         repository, _, digest = entry.partition("@")
