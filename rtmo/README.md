@@ -30,6 +30,6 @@ These items are open. This package does not solve them.
 
 Other open points:
 
-- The model configs keep the backbone `init_cfg` URL of upstream. The export loads the full
-  checkpoint, so the URL must not be needed. No container run has confirmed this for t, s and l.
+- The model configs keep the backbone `init_cfg` URL of upstream. RTMO has no separate backbone
+  checkpoint in the manifest.
 - Only RTMO-M at 640 was exported (decision 0020). The export of t, s and l has not run.

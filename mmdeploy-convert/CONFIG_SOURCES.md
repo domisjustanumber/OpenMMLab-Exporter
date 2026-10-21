@@ -63,7 +63,7 @@ to exporting from the upstream configs unchanged. They overrode `test_cfg` to ne
 mmdeploy's in-graph NMS, but mmdeploy still baked in its default caps (pre-NMS top 5000,
 200 boxes per class) because the deploy configs' `post_processing` sat at the top level,
 where mmdeploy never reads it. The exporter now cuts the NMS tail off the graph instead
-(`exporter/nms_cut.py`); everything the raw-head configs changed lay after that cut, so
+(`onnx_convert/nms_cut.py`); everything the raw-head configs changed lay after that cut, so
 the cut graphs are bit-identical with or without them. The unread `post_processing`
 blocks were removed from the detection deploy configs at the same time.
 

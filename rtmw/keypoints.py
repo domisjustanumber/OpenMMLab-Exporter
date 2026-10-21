@@ -2,9 +2,9 @@
 
 This module uses ASD-STE100 Simplified Technical English.
 
-It is a port of ``exporter/wholebody_schema.py`` (names from rtmlib ``coco133``). The first 17 points
+The names come from rtmlib ``coco133``. The first 17 points
 are the COCO body keypoints in COCO order. Points 17 to 22 are the feet, 23 to 90 the face, 91 to 111
-the left hand and 112 to 132 the right hand. A test compares the data with the legacy module.
+the left hand and 112 to 132 the right hand.
 """
 
 from __future__ import annotations

@@ -4,8 +4,8 @@ This module uses ASD-STE100 Simplified Technical English.
 
 The family has five models: M, L and X at 256x192, and L and X at 384x288. Each is a top-down
 whole-body pose estimator (133 keypoints) from the mmpose RTMW project. The export reads the upstream
-configs unchanged. The values come from the legacy registry ``exporter/models.py``, the download
-manifest ``mmdeploy-convert/download_files.py`` and ``mmdeploy-convert/CONFIG_SOURCES.md``.
+configs unchanged. The values agree with the download manifest ``mmdeploy-convert/download_files.py`` and
+with ``mmdeploy-convert/CONFIG_SOURCES.md``.
 
 The input sizes are true height and width (decision 0003). OpenMMLab names a size H x W: ``256x192``
 means height 256 and width 192. Its configs write the pair as (w, h).
@@ -55,6 +55,7 @@ class RtmwIdentity:
     model_cfg: str
     deploy_cfg: str
     size_rank: int
+    """Extra checkpoints that the config loads with ``init_cfg`` (the backbone pretraining)."""
     family: str = FAMILY
 
     @property
@@ -64,6 +65,11 @@ class RtmwIdentity:
     @property
     def channel_order(self) -> str:
         return CHANNEL_ORDER
+
+    @property
+    def all_weights(self) -> tuple[str, ...]:
+        """Every checkpoint that the export loads."""
+        return (self.weights,)
 
     @property
     def model_cfg_path(self) -> Path:

@@ -17,16 +17,15 @@ import pytest
 import yaml
 from onnx import helper
 
-from exporter import docker_runner, models
-from exporter import sidecar as legacy_sidecar
+from exporter import docker_runner
 from onnx_convert import nms_cut
 from onnx_runtime import preprocess as runtime_preprocess
 from pipeline.family import check_adapter
 from rtmdet_person import ADAPTER, benchmark_contract, contract, export, model_report, source_validation
 from rtmdet_person import preprocess as adapter_preprocess
 from rtmdet_person.identity import BY_SIZE, IDENTITIES, MMDET_TEST_CFG, NMS
+from tests._graphs import det_graph as _det_graph
 from tests._graphs import make_detector_test_model
-from tests.test_sidecar import _det_graph
 
 REPO = Path(__file__).resolve().parent.parent
 NANO = BY_SIZE["nano"]
@@ -54,17 +53,18 @@ def test_adapter_satisfies_the_family_interface() -> None:
     assert ADAPTER.precisions == ("fp32", "fp16")
 
 
-def test_identities_match_the_legacy_registry() -> None:
-    legacy = {m.size_key: m for m in models.RTMDET_PERSON_MODELS}
+def test_identities() -> None:
     assert [i.size_key for i in ADAPTER.identities()] == ["nano", "medium"]
     for identity in IDENTITIES:
-        old = legacy[identity.size_key]
-        assert (identity.model_id, identity.display_name) == (old.model_id, old.display_name)
-        assert (identity.input_height, identity.input_width) == (old.input_height, old.input_width)
-        assert (identity.weights, identity.model_cfg, identity.deploy_cfg) == (old.weights, old.model_cfg, old.deploy_cfg)
-        assert identity.published_ap == old.published_ap
-        assert identity.channel_order == old.channel_order == "bgr"
+        assert identity.channel_order == "bgr"
         assert identity.model_cfg_path.is_file() and identity.deploy_cfg_path.is_file()
+        assert identity.model_id == f"rtmdet-person-{identity.size_key}"
+    assert (NANO.input_height, NANO.input_width) == (320, 320)
+    assert (MEDIUM.input_height, MEDIUM.input_width) == (640, 640)
+    assert NANO.weights == "rtmdet_nano_8xb32-100e_coco-obj365-person-05d8511e.pth"
+    assert MEDIUM.weights == "rtmdet_m_8xb32-100e_coco-obj365-person-235e8209.pth"
+    # The init_cfg backbone checkpoints are not needed (decision 0032).
+    assert MEDIUM.all_weights == (MEDIUM.weights,)
     assert [ADAPTER.size_rank(i) for i in IDENTITIES] == [0, 1]
     assert (NANO.published_ap, MEDIUM.published_ap) == (0.403, 0.625)
 
@@ -74,13 +74,8 @@ def test_anchor_counts() -> None:
     assert MEDIUM.anchors == 8400
 
 
-def test_nms_settings_match_the_legacy_registry_and_the_configs() -> None:
-    old = models.FAMILY_NMS[models.FAMILY_RTMDET_PERSON]
-    assert NMS == {
-        "iou_threshold": old.iou_threshold,
-        "score_threshold": old.score_threshold,
-        "post_nms_top_k": old.post_nms_top_k,
-    }
+def test_nms_settings_match_the_configs() -> None:
+    assert NMS == {"iou_threshold": 0.6, "score_threshold": 0.05, "post_nms_top_k": 100}
     for identity in IDENTITIES:
         text = identity.model_cfg_path.read_text(encoding="utf-8")
         assert f"nms_pre={MMDET_TEST_CFG['nms_pre']}" in text
@@ -93,8 +88,7 @@ def test_layout_and_stems(tmp_path: Path) -> None:
     assert ADAPTER.family_dir(tmp_path) == tmp_path / "detectors" / "object_detectors" / "rtmdet-person"
     assert ADAPTER.artifact_stem(NANO, 3, "fp32") == "rtmdet-person-nano_b3_fp32"
     assert ADAPTER.artifact_stem(MEDIUM, 1, "fp16") == "rtmdet-person-medium_b1_fp16"
-    assert models.family_dir(models.FAMILY_RTMDET_PERSON, tmp_path) == ADAPTER.family_dir(tmp_path)
-    assert ADAPTER.sidecar_filename() == models.sidecar_filename(models.FAMILY_RTMDET_PERSON)
+    assert ADAPTER.sidecar_filename() == "rtmdet-person.yaml"
 
 
 def test_config_urls_are_listed_in_config_sources() -> None:
@@ -475,39 +469,72 @@ def test_notes_have_only_measured_sentences(adapter) -> None:
         assert "<" not in text  # no placeholder left from the plan draft
 
 
-# --------------------------------------------------------------------------- sidecar parity
+# --------------------------------------------------------------------------- sidecar
 
 
-def _legacy_artifacts(root: Path) -> list[dict]:
-    plan = [("nano", 1, "fp32"), ("nano", 1, "fp16"), ("nano", 3, "fp32"), ("nano", 3, "fp16"),
-            ("medium", 1, "fp32"), ("medium", 1, "fp16")]
+def _artifacts(root: Path, plan=None) -> list[dict]:
+    plan = plan or [("nano", 1, "fp32"), ("nano", 1, "fp16"), ("nano", 3, "fp32"), ("nano", 3, "fp16"),
+                    ("medium", 1, "fp32"), ("medium", 1, "fp16")]
     entries = []
     for size, batch, precision in plan:
-        old = models.RTMDET_PERSON_BY_SIZE[size]
-        path = models.artifact_path(old, batch, precision, root)
+        identity = BY_SIZE[size]
+        path = ADAPTER.family_dir(root) / f"{ADAPTER.artifact_stem(identity, batch, precision)}.onnx"
         path.parent.mkdir(parents=True, exist_ok=True)
-        _det_graph(path, batch=batch, h=old.input_height, w=old.input_width, classes=1)
-        entries.append({"identity": BY_SIZE[size], "batch": batch, "precision": precision, "path": path, "sha256": "0" * 64})
+        _det_graph(path, batch=batch, h=identity.input_height, w=identity.input_width, classes=1)
+        entries.append({"identity": identity, "batch": batch, "precision": precision, "path": path, "sha256": "0" * 64})
     return entries
 
 
-def test_sidecar_equals_the_legacy_sidecar(adapter, tmp_path: Path) -> None:
-    entries = _legacy_artifacts(tmp_path)
-    expected = legacy_sidecar.build_sidecar(models.FAMILY_RTMDET_PERSON, tmp_path)
-    actual = adapter.sidecar(entries)
-    assert actual == expected
-    # the YAML text is equal too, so key order matches
-    dump = lambda payload: yaml.safe_dump(payload, explicit_start=True, sort_keys=False, width=120)  # noqa: E731
-    assert dump(actual) == dump(expected)
+def test_sidecar_schema(adapter, tmp_path: Path) -> None:
+    payload = adapter.sidecar(_artifacts(tmp_path))
+    assert list(payload) == ["schema_version", "model_id", "display_name", "role", "input",
+                             "batching", "outputs", "decode", "sizes"]
+    assert payload["model_id"] == "rtmdet-person" and payload["display_name"] == "RTMDet Person"
+    assert payload["role"] == ["object_detector"]
+    assert payload["batching"] == {"batch_axis": 0}
+
+    inp = payload["input"]
+    assert inp["name"] == "input" and inp["layout"] == "NCHW" and inp["color_format"] == "bgr"
+    assert inp["dtype"] == {"fp16": "float32", "fp32": "float32"}
+    assert "shape" not in inp  # the shape is per size only
+    # mmdet's test letterbox, not the stretch that mmdeploy's pipeline.json describes
+    assert inp["resize"] == {"method": "letterbox", "pad_position": "top_left", "rounding": "half_up",
+                             "pad_value": 114, "interpolation": "linear"}
+
+    assert payload["outputs"] == [
+        {"name": "boxes", "dtype": {"fp16": "float32", "fp32": "float32"},
+         "shape": [-1, -1, 4], "rank": 3, "semantic": "boxes"},
+        {"name": "scores", "dtype": {"fp16": "float32", "fp32": "float32"},
+         "shape": [-1, -1], "rank": 2, "semantic": "scores"},
+    ]
+
+    decode = payload["decode"]
+    assert decode["selection"] == "nms"
+    assert decode["boxes_output"] == "boxes" and decode["scores_output"] == "scores"
+    assert "class_logits_output" not in decode
+    assert decode["box_format"] == "xyxy" and decode["box_scale"] == "pixel"
+    assert decode["class_id_base"] == 0 and decode["person_class_id"] == 0
+    assert decode["is_person_only"] is True and decode["clamp_boxes"] is True
+    assert decode["confidence_threshold_default"] == 0.7
+    assert decode["nms"] == {"iou_threshold": 0.6, "score_threshold": 0.05,
+                             "class_agnostic": False, "post_nms_top_k": 100}
+
+    sizes = payload["sizes"]
+    assert set(sizes) == {"nano", "medium"}
+    assert sizes["medium"]["input"]["shape"] == [-1, 3, 640, 640]
+    assert sizes["medium"]["input"]["resize"]["target_size"] == [640, 640]
+    assert sizes["nano"]["input"]["resize"]["target_size"] == [320, 320]
+    batches = sizes["nano"]["onnx"]["batch_artifacts"]
+    assert set(batches) == {"1", "3"}  # string batch keys
+    assert batches["3"]["output_shapes"] == [[3, 2100, 4], [3, 2100]]
+    assert batches["1"]["precision_artifacts"]["fp32"]["filename"] == "rtmdet-person-nano_b1_fp32.onnx"
+    dump = yaml.safe_dump(payload, explicit_start=True, sort_keys=False, width=120)
+    assert dump.startswith("---")
 
 
-def test_sidecar_single_batch_equals_legacy_and_has_no_output_shapes(adapter, tmp_path: Path) -> None:
-    entries = [e for e in _legacy_artifacts(tmp_path) if e["batch"] == 1]
-    for extra in tmp_path.rglob("*_b3_*.onnx"):
-        extra.unlink()
-    expected = legacy_sidecar.build_sidecar(models.FAMILY_RTMDET_PERSON, tmp_path)
+def test_sidecar_single_batch_has_no_output_shapes(adapter, tmp_path: Path) -> None:
+    entries = [e for e in _artifacts(tmp_path) if e["batch"] == 1]
     actual = adapter.sidecar(entries)
-    assert actual == expected
     assert "output_shapes" not in actual["sizes"]["nano"]["onnx"]["batch_artifacts"]["1"]
 
 
@@ -519,4 +546,21 @@ def test_sidecar_rejects_empty_and_wrong_outputs(adapter, tmp_path: Path) -> Non
     path = tmp_path / "bad.onnx"
     _det_graph(path, batch=1, h=320, w=320, classes=80)  # boxes + class_logits
     with pytest.raises(SidecarError, match="NMS-free layout"):
+        adapter.sidecar([{"identity": NANO, "batch": 1, "precision": "fp32", "path": path, "sha256": "0" * 64}])
+
+
+@pytest.mark.parametrize(
+    ("graph_options", "error"),
+    [
+        ({"classes": 80}, "required NMS-free layout"),
+        ({"classes": 1, "box_coordinates": 5}, "boxes must have shape"),
+        ({"classes": 1, "score_rows": 2099}, "scores must match"),
+    ],
+)
+def test_sidecar_rejects_inaccurate_output_contracts(adapter, tmp_path: Path, graph_options, error) -> None:
+    from rtmdet_person.sidecar import SidecarError
+
+    path = tmp_path / "bad.onnx"
+    _det_graph(path, batch=1, h=NANO.input_height, w=NANO.input_width, **graph_options)
+    with pytest.raises(SidecarError, match=error):
         adapter.sidecar([{"identity": NANO, "batch": 1, "precision": "fp32", "path": path, "sha256": "0" * 64}])

@@ -36,12 +36,17 @@ superseded rather than rewriting history.
 | [0030](0030-published-image-workflow.md) | Published image workflow: `df-<sha>` tags, weights label, manifest-only baking, recovery from the image, per-checkpoint layers | accepted; supersedes the reconciliation table of [0006](0006-docker-image-dockerfile-stamp.md) |
 | [0031](0031-per-checkpoint-layers-evidence.md) | First real build: per-checkpoint layers are byte-reproducible across contexts; two Docker bugs fixed | evidence |
 | [0032](0032-rtmw-l-config-pairing-and-backbones.md) | RTMW-L checkpoints need the `rtmw-l` configs (the legacy X pairing left weights random); the four `init_cfg` backbone checkpoints are never read | accepted; fixes a pre-migration bug |
+| [0033](0033-partial-p8-cutover.md) | Partial P8 cutover: legacy modules removed, docs rewritten in ASD-STE100; `exports/` keeps pre-schema-3 reports until the full re-export | accepted |
 
 ## Open work
 
 The schema-3 migration ([`plans/architecture-migration-PLAN.md`](../../plans/architecture-migration-PLAN.md))
 resolves the ΔAP enforcement, the torch dependency and the cache hygiene items below. It also
 adds RTMO to the export matrix. New decision entries start at 0021.
+
+The bullets below were written before the migration. Several are resolved: the ΔAP limits are
+enforced (D5), torch left the host (D13), `exporter/sidecar.py` and `models.FAMILY_NMS` no longer
+exist (the adapters hold those values), and RTMO is in the export matrix.
 
 - **ΔAP limits are reported, not enforced.** `validate_onnx_artifact` should fail a variant
   beyond fp32 0.005 / fp16 0.01 ([0011](0011-ap-only-comparison.md)).

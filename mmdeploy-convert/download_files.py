@@ -33,15 +33,11 @@ PTH_DIR = SCRIPT_DIR / "pth"
 CHECKPOINTS = {
     "rtmdet_m_8xb32-100e_coco-obj365-person-235e8209.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmpose/rtmdet_m_8xb32-100e_coco-obj365-person-235e8209.pth",
     "rtmdet_nano_8xb32-100e_coco-obj365-person-05d8511e.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmpose/rtmdet_nano_8xb32-100e_coco-obj365-person-05d8511e.pth",
-    "cspnext-m_8xb256-rsb-a1-600e_in1k-ecb3bbd9.pth": "https://download.openmmlab.com/mmdetection/v3.0/rtmdet/cspnext_rsb_pretrain/cspnext-m_8xb256-rsb-a1-600e_in1k-ecb3bbd9.pth",
     "rtmw-dw-l-m_simcc-cocktail14_270e-256x192-20231122.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-dw-l-m_simcc-cocktail14_270e-256x192-20231122.pth",
     "rtmw-dw-x-l_simcc-cocktail14_270e-256x192-20231122.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-dw-x-l_simcc-cocktail14_270e-256x192-20231122.pth",
     "rtmw-x_simcc-cocktail14_pt-ucoco_270e-256x192-13a2546d_20231208.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-x_simcc-cocktail14_pt-ucoco_270e-256x192-13a2546d_20231208.pth",
     "rtmw-dw-x-l_simcc-cocktail14_270e-384x288-20231122.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-dw-x-l_simcc-cocktail14_270e-384x288-20231122.pth",
     "rtmw-x_simcc-cocktail14_pt-ucoco_270e-384x288-f840f204_20231122.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-x_simcc-cocktail14_pt-ucoco_270e-384x288-f840f204_20231122.pth",
-    "rtmpose-m_simcc-ucoco_dw-ucoco_270e-256x192-c8b76419_20230728.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-m_simcc-ucoco_dw-ucoco_270e-256x192-c8b76419_20230728.pth",
-    "rtmpose-x_simcc-ucoco_pt-aic-coco_270e-256x192-05f5bcb7_20230822.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmpose-x_simcc-ucoco_pt-aic-coco_270e-256x192-05f5bcb7_20230822.pth",
-    "rtmpose-x_simcc-ucoco_pt-aic-coco_270e-384x288-f5b50679_20230822.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmpose-x_simcc-ucoco_pt-aic-coco_270e-384x288-f5b50679_20230822.pth",
     "rtmo-t_8xb32-600e_body7-416x416-f48f75cb_20231219.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmo/rtmo-t_8xb32-600e_body7-416x416-f48f75cb_20231219.pth",
     "rtmo-s_8xb32-600e_body7-640x640-dac2bf74_20231211.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmo/rtmo-s_8xb32-600e_body7-640x640-dac2bf74_20231211.pth",
     "rtmo-m_16xb16-600e_body7-640x640-39e78cc4_20231211.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmo/rtmo-m_16xb16-600e_body7-640x640-39e78cc4_20231211.pth",
@@ -109,16 +105,18 @@ def download_file(url: str, dest_path: Path, force: bool = False) -> bool:
     return False
 
 
-def registry_weights() -> set[str]:
-    """Every checkpoint the exporter registry loads, main weights and backbone inits."""
+def identity_weights() -> set[str]:
+    """Every checkpoint the family adapters load, main weights and backbone inits."""
     sys.path.insert(0, str(REPO_ROOT))
-    from exporter import models
-
-    weights = {name for identity in models.ALL_MODELS for name in identity.all_weights}
-    # The RTMO body7 family is export-only and lives in its adapter, not in the legacy registry.
+    from rtmdet_person.identity import IDENTITIES as RTMDET_IDENTITIES
     from rtmo.identity import IDENTITIES as RTMO_IDENTITIES
+    from rtmw.identity import IDENTITIES as RTMW_IDENTITIES
 
-    return weights | {identity.weights for identity in RTMO_IDENTITIES}
+    return {
+        name
+        for identity in (*RTMDET_IDENTITIES, *RTMW_IDENTITIES, *RTMO_IDENTITIES)
+        for name in identity.all_weights
+    }
 
 
 def download_checkpoints(force: bool = False) -> bool:
@@ -133,16 +131,16 @@ def download_checkpoints(force: bool = False) -> bool:
 
 
 def verify_checkpoints() -> bool:
-    """Report the checkout, the registry and the baked image. Downloads nothing."""
-    expected = registry_weights()
+    """Report the checkout, the adapter identities and the baked image. Downloads nothing."""
+    expected = identity_weights()
     local = {path.name: sha256_file(path) for path in sorted(PTH_DIR.glob("*.pth"))}
     print(f"checkout: {len(local)} checkpoint(s) in {PTH_DIR}")
-    print(f"registry: {len(expected)} checkpoint(s) loaded by exporter/models.py")
+    print(f"identities: {len(expected)} checkpoint(s) loaded by the family adapters")
 
     ok = True
     for label, names, fatal in (
-        ("in the registry but missing from the checkout", sorted(expected - set(local)), True),
-        ("in the registry but not fetchable by this script", sorted(expected - set(CHECKPOINTS)), True),
+        ("in an adapter identity but missing from the checkout", sorted(expected - set(local)), True),
+        ("in an adapter identity but not fetchable by this script", sorted(expected - set(CHECKPOINTS)), True),
         ("in the checkout but loaded by no identity", sorted(set(local) - expected), False),
     ):
         if names:
@@ -194,7 +192,7 @@ def main() -> int:
     parser.add_argument(
         "--verify",
         action="store_true",
-        help="report against the registry and the baked image; download nothing",
+        help="report against the adapter identities and the baked image; download nothing",
     )
     args = parser.parse_args()
 

@@ -72,6 +72,11 @@ class RtmoIdentity:
         return CHANNEL_ORDER
 
     @property
+    def all_weights(self) -> tuple[str, ...]:
+        """Every checkpoint that the export loads. RTMO has no separate backbone checkpoint."""
+        return (self.weights,)
+
+    @property
     def model_cfg_path(self) -> Path:
         return MODEL_CFG_DIR / self.model_cfg
 

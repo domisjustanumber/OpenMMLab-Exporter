@@ -30,8 +30,10 @@ eval_cache/
 coco_cache/
 pycoco/
 
+# Scratch files of agent sessions and manual checks
+temp/
+
 # Playwright artifacts (screenshots, console logs, page snapshots)
-temp/playwright/
 .playwright-mcp/
 
 # Log files

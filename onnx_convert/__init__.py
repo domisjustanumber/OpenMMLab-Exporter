@@ -1,7 +1,7 @@
 """Generic ONNX graph conversion: fp16 conversion and batch specialization.
 
 This package has no model-family logic. It does not import torch, skellybench, report code,
-an adapter package or the legacy ``exporter`` package.
+an adapter package or the ``exporter`` package.
 """
 
 from __future__ import annotations
