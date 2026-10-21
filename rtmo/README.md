@@ -32,4 +32,6 @@ Other open points:
 
 - The model configs keep the backbone `init_cfg` URL of upstream. RTMO has no separate backbone
   checkpoint in the manifest.
-- Only RTMO-M at 640 was exported (decision 0020). The export of t, s and l has not run.
+- Decision 0020 exported only RTMO-M at 640. The four RTMO checkpoints are now in the published image
+  `df-dcab32049439` (decision 0025). The P8 re-export exports all four sizes (t, s, m and l). The
+  exports of t, s and l are part of that re-export and are not done yet.

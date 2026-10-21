@@ -29,13 +29,14 @@ The values below come from the decision log.
 | `rtmdet-person-nano`, batch 3 | 0.4033 | 0.403 | 0.4036 | 0.4036 |
 | `rtmdet-person-medium`, batch 1 (before schema 3) | 0.6255 | 0.625 | 0.6255 | 0.6254 |
 
-Sources: [0029](notes/decisions/0029-scorer-parity.md) for nano and
+Sources: [0029](notes/decisions/0029-scorer-parity.md) and
+[0034](notes/decisions/0034-stage-timings-and-dataset.md) for nano and
 [0017](notes/decisions/0017-person-detectors-only.md) for medium. The limits are 0.005 for fp32 and
 0.01 for fp16 (see [Accuracy comparison](#accuracy-comparison)).
-Performance on `rtmdet-person-nano`, batch 3, in the schema-3 smoke run
-([plan P7](plans/architecture-migration-PLAN.md)): about 280 images/s with TensorRT RTX, 255 with CUDA,
-235 with CPU and 125 with the OpenVINO iGPU. The time is end to end (see
-[Performance](#performance)).
+Performance on `rtmdet-person-nano`, batch 3, fp32, 120 images, in the full run of
+[0034](notes/decisions/0034-stage-timings-and-dataset.md): 325 images/s with TensorRT RTX, 260 with
+CUDA, 238 with CPU and 196 with the OpenVINO iGPU (`device` mode). The `host` mode gives 329, 259, 246
+and 197. The time is end to end (see [Performance](#performance)).
 
 ## Modules
 
@@ -102,15 +103,15 @@ weights at run time.
   whose SHA-256 starts with the hash in the filename are baked. Other files are ignored with a warning.
 - The checkpoints that the configs name in `init_cfg` (the backbone files `cspnext-m_…` and
   `rtmpose-{m,x}_simcc-ucoco_…`) are not needed (decision 0032). They are not in the manifest. The
-  published image still holds them until its next rebuild, which drops them.
+  current `df-dcab32049439` image does not hold them (see the last row of the table below).
 
 A machine that only runs exports needs no setup. The run pulls the tag of its own `Dockerfile.exporter`.
 
 ### When the image workflow runs
 
 The workflow runs only when the container is needed (D31): for an export, for a source pass that the
-run cannot reuse, or with `--rebuild-docker`. `--dry-run`, `--render-reports` and `--benchmark-only`
-never change Docker state.
+run cannot reuse, or with `--rebuild-docker`. `--dry-run` and `--render-reports` never change Docker
+state. `--benchmark-only` leaves Docker alone unless you also pass `--rebuild-docker`.
 
 1. Look for the tag locally. If it is absent, pull it.
 2. Compare the manifest files in `pth/` with the weights label of the image, by name and SHA-256.
@@ -127,7 +128,8 @@ never change Docker state.
 
 The image is rebuilt and published only in these cases: the tag does not exist in the registry, `pth/`
 has a manifest weight that the image lacks, the run needs a checkpoint that the image lacks, or you
-pass `--rebuild-docker`. A publish needs the approval of the repository owner.
+pass `--rebuild-docker`. If the local image is not in the registry, the run only retries the push.
+A publish needs the approval of the repository owner.
 
 Flags:
 
@@ -216,7 +218,7 @@ uv run --group benchmark python export_all.py --detectors --benchmark-providers 
 | `--fp32`, `--fp16` | `--fp16` | Precisions to create. `--fp16` also creates fp32, its parent. |
 | `--coco-root` | see [Dataset](#dataset) | COCO val2017 root |
 | `--exports-root` | `exports/` | Published artifacts and reports |
-| `--build-root` | `build/` | Raw exports and container work files. It must be inside the repository. |
+| `--build-root` | `build/` | Raw exports, container work files and image build files. It must be inside the repository. |
 | `--cache-root` | `build/cache/` | Execution provider caches |
 | `--skip-validation` | off | Export without accuracy. Writes no model report for new artifacts. |
 | `--limit N` | none | Debug option: a stride sample of N images. No source-pass reuse, no model report. |
@@ -232,7 +234,7 @@ uv run --group benchmark python export_all.py --detectors --benchmark-providers 
 | `--benchmark-max-pass-seconds` | `30.0` | Maximum time of a timed pass |
 | `--benchmark-cpu-threads` | `0` | ORT threads. `0` keeps the ORT default. |
 | `--benchmark-ep-plugin NAME=PATH` | none | Plugin library for `openvino_gpu` or `tensorrt_rtx`. You can repeat it. |
-| `--benchmark-only` | off | Benchmark published artifacts after a contract check. No export, no accuracy. |
+| `--benchmark-only` | off | Benchmark published artifacts after a contract check. No export, no accuracy. It needs `--benchmark-providers`. |
 | `--render-reports` | off | Render every HTML page again from the JSON reports, then exit. Writes no JSON. |
 | `--dry-run` | off | Print the plan. Change nothing. |
 
@@ -244,7 +246,10 @@ Rules:
 - A size key selects that size in every selected family. `--pose --sizes m` selects RTMW-M and
   RTMO-M. The sizes are: `rtmdet-person` `nano`, `medium`; `rtmw-wholebody` `m`, `l-256`, `x-256`,
   `l-384`, `x-384`; `rtmo-body7` `t`, `s`, `m`, `l`. A key that no selected family has exits with 2.
-- An invalid argument exits with code 2 before any work.
+- An invalid argument exits with code 2 before any work. These combinations are invalid:
+  `--benchmark-only` without `--benchmark-providers`, `--benchmark-only` with `--render-reports`,
+  `--render-reports` with `--benchmark-providers`, and `--rebuild-docker` with `--no-docker-build`,
+  `--dry-run` or `--render-reports`.
 - Exit code 1 means a failed accuracy comparison, a lineage error, a claimed run ID or another stop
   condition.
 
@@ -267,7 +272,7 @@ exports/
 │   ├── benchmarks/<subject>/
 │   │   ├── <subject>.accuracy.cuda.<run_id>.json/.html
 │   │   ├── <subject>.accuracy.cuda.<run_id>.predictions.json
-│   │   └── <subject>.performance.<ep>.<run_id>.json/.html
+│   │   └── <subject>.performance.<slug>.<run_id>.json/.html
 │   └── superseded/<created_run_id>/                (only after --force)
 ├── detectors/keypoint_detectors/rtmw/wholebody/    ONNX files + rtmw-wholebody.yaml
 ├── detectors/keypoint_detectors/rtmo/body7/        ONNX files + rtmo-body7.yaml
@@ -275,15 +280,18 @@ exports/
 
 build/                                              disposable
 ├── raw/<stem>.onnx and <stem>.creation.json        raw exports and their creation records
+├── raw/work/<stem>/                                container work files of an export
 ├── source/<model_id>_b<batch>/                     container work files of a source pass
-├── docker/                                         image build files
+├── docker/                                         image build files (layers.json)
 └── cache/                                          execution provider caches
 ```
 
 - Artifacts are named `<model_id>_b<batch>_<precision>.onnx`, for example
   `rtmdet-person-medium_b3_fp16.onnx`.
+- The `<slug>` in a report name is the provider slug: `cpu`, `cuda`, `openvino-gpu` or `tensorrt-rtx`
+  (a hyphen, where the CLI key has an underscore).
 - The source checkpoint subject is `<model_id>_source`. Its accuracy reports use the slug `torch-cuda`
-  and a `.b<batch>` part.
+  and a `.b<batch>` part, for example `rtmdet-person-nano_source.accuracy.torch-cuda.b3.<run_id>.json`.
 - `skellybench` writes and renders all reports. The JSON reports are write-once. HTML pages are
   rendered from the JSON. The run summary and the family overview are HTML only.
 - Every path in a JSON report is relative to the family directory.
@@ -413,10 +421,10 @@ available, or that fails, writes a report with the status `unavailable` or `erro
 |---|---|---|
 | `cpu` | `CPUExecutionProvider` | built in |
 | `cuda` | `CUDAExecutionProvider` | `onnxruntime-gpu` |
-| `openvino_gpu` | `OpenVINOExecutionProvider` | `--group benchmark` |
-| `tensorrt_rtx` | TensorRT for RTX | `--group benchmark` |
+| `openvino_gpu` | `OpenVINOExecutionProvider` (plugin EP) | `--group benchmark` |
+| `tensorrt_rtx` | `nv_tensorrt_rtx` (plugin EP, TensorRT for RTX) | `--group benchmark` (`onnxruntime-ep-nv-tensorrt-rtx-cu13` 0.4.0) |
 
-The OpenVINO plugin is pinned to 1.6.1 in `pyproject.toml`. A requested provider that does not load
+The OpenVINO plugin (`onnxruntime-ep-openvino`) is pinned to 1.6.1 in `pyproject.toml`. A requested provider that does not load
 fails the pass. The program does not time a CPU fallback.
 
 ## Skellytracker sidecars
@@ -447,8 +455,9 @@ A family shares one input contract. The channel order is a property of the famil
   The input uses `fit`, `normalization: none` and BGR. The row axis is dynamic. See
   [0020](notes/decisions/0020-rtmo-sidecar-contract.md).
 - `input` carries a map of the dtype for each precision and a named `normalization`. The shape and
-  `resize.target_size` of each size are under `sizes.<size>`. `sizes.<size>.onnx.batch_artifacts`
-  lists each precision artifact. It adds `output_shapes` when a size has more than one batch.
+  `resize.target_size` of each size are under `sizes.<size>.input`.
+  `sizes.<size>.onnx.batch_artifacts.<batch>.precision_artifacts.<precision>.filename` names each
+  artifact. Each batch entry adds `output_shapes` when a size has more than one batch.
 - `batching` is only `{batch_axis: 0}`. The sidecar does not describe a batch conversion.
 
 ## Migration status
