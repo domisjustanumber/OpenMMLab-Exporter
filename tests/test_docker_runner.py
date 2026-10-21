@@ -1,4 +1,8 @@
 from io import StringIO
+import hashlib
+import json
+import re
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -39,7 +43,7 @@ def test_run_worker_argv(monkeypatch, capsys):
     command = captured["command"]
     assert command[:4] == ["docker", "run", "--rm", "--entrypoint"]
     assert "python3" in command
-    assert command[command.index(models.DOCKER_IMAGE) + 1] == "/repo/exporter/worker/eval_pth.py"
+    assert command[command.index(docker_runner.image_ref()) + 1] == "/repo/exporter/worker/eval_pth.py"
     assert "--gpus" in command
     assert "-e" in command
     assert "PYTHONUNBUFFERED=1" in command
@@ -66,47 +70,6 @@ def test_run_worker_check_raises(monkeypatch):
         docker_runner.run_worker("eval_pth.py", [])
 
 
-# ---------------------------------------------------------------------------
-# Weight verification: the image is the weights root, the checkout is a build
-# input, and the two must agree before an export runs.
-# ---------------------------------------------------------------------------
-
-
-@pytest.fixture(autouse=True)
-def _reset_verification():
-    docker_runner.reset_verification()
-    yield
-    docker_runner.reset_verification()
-
-
-def _stub_image(
-    monkeypatch, image_index, builds, *, image_present=True, host_index=None,
-    built_from="dockerfile-v1",
-):
-    """Point ensure_image at a fake image/host pair and record rebuilds.
-
-    The checkout's Dockerfile hashes to "dockerfile-v1"; ``built_from`` is the
-    hash stamped on the image (None = unstamped). A build re-stamps it.
-    """
-    stamp = {"value": built_from}
-
-    def fake_build():
-        builds.append("build")
-        stamp["value"] = "dockerfile-v1"
-
-    monkeypatch.setattr(docker_runner, "image_exists", lambda: image_present)
-    monkeypatch.setattr(docker_runner, "build_image", fake_build)
-    monkeypatch.setattr(docker_runner, "dockerfile_sha256", lambda: "dockerfile-v1")
-    monkeypatch.setattr(docker_runner, "image_dockerfile_sha256", lambda: stamp["value"])
-    monkeypatch.setattr(docker_runner, "image_id", lambda: f"sha256:{'a' * 64}")
-    monkeypatch.setattr(docker_runner, "image_weights_index", lambda: dict(image_index))
-    if host_index is not None:
-        monkeypatch.setattr(docker_runner, "host_weights_index", lambda: dict(host_index))
-        monkeypatch.setattr(docker_runner, "_host_weights_present", lambda: bool(host_index))
-    else:
-        monkeypatch.setattr(docker_runner, "_host_weights_present", lambda: False)
-    return builds
-
 
 def test_weights_drift_classifies_each_direction():
     drift = docker_runner.weights_drift(
@@ -117,103 +80,13 @@ def test_weights_drift_classifies_each_direction():
     assert drift.only_in_image == {"gone.pth"}
     assert drift.changed == {"edited.pth"}
     assert not drift.is_clean
-    # replacing or dropping baked bytes is not safe; only additions are
-    assert not drift.rebuild_is_safe
 
 
 def test_weights_drift_clean_and_additive():
     clean = docker_runner.weights_drift({"a.pth": "h"}, {"a.pth": "h"})
-    assert clean.is_clean and clean.rebuild_is_safe
+    assert clean.is_clean
     additive = docker_runner.weights_drift({"a.pth": "h", "b.pth": "h"}, {"a.pth": "h"})
     assert not additive.only_in_image and not additive.changed
-    assert additive.rebuild_is_safe
-
-
-def test_ensure_image_in_sync_does_not_rebuild(monkeypatch):
-    builds = _stub_image(monkeypatch, {"a.pth": "h"}, [], host_index={"a.pth": "h"})
-    source = docker_runner.ensure_image()
-    assert builds == []
-    assert source.host_compared is True
-    assert source.sha256("a.pth") == "h"
-
-
-def test_ensure_image_autorebuilds_when_checkout_has_new_weights(monkeypatch):
-    """An added checkpoint cannot lose anything, so it rebuilds without asking."""
-    builds = _stub_image(monkeypatch, {"a.pth": "h"}, [], host_index={"a.pth": "h", "b.pth": "h"})
-    docker_runner.ensure_image()
-    assert builds == ["build"]
-
-
-def test_ensure_image_refuses_rebuild_that_would_drop_baked_weights(monkeypatch):
-    """The image holds a checkpoint the checkout lacks: the image is its only copy."""
-    builds = _stub_image(monkeypatch, {"a.pth": "h", "only-image.pth": "h"}, [], host_index={"a.pth": "h"})
-    with pytest.raises(RuntimeError) as excinfo:
-        docker_runner.ensure_image()
-    message = str(excinfo.value)
-    assert "only-image.pth" in message
-    assert "--rebuild-image --force" in message
-    assert "--use-image-weights" in message
-    assert builds == []
-
-
-def test_ensure_image_refuses_when_bytes_differ(monkeypatch):
-    """Same name, different bytes: a rebuild would overwrite the baked copy."""
-    builds = _stub_image(monkeypatch, {"a.pth": "old"}, [], host_index={"a.pth": "new"})
-    with pytest.raises(RuntimeError, match="differ between image and checkout"):
-        docker_runner.ensure_image()
-    assert builds == []
-
-
-def test_ensure_image_force_rebuilds_anyway(monkeypatch):
-    builds = _stub_image(monkeypatch, {"a.pth": "h", "only-image.pth": "h"}, [], host_index={"a.pth": "h"})
-    docker_runner.ensure_image(force=True)
-    assert builds == ["build"]
-
-
-def test_ensure_image_rebuild_flag_rebuilds_even_when_clean(monkeypatch):
-    builds = _stub_image(monkeypatch, {"a.pth": "h"}, [], host_index={"a.pth": "h"})
-    docker_runner.ensure_image(rebuild=True)
-    assert builds == ["build"]
-
-
-def test_ensure_image_uses_baked_when_checkout_is_empty(monkeypatch):
-    """A restored image on a machine with no checkpoints is the expected path."""
-    builds = _stub_image(monkeypatch, {"a.pth": "h"}, [])
-    source = docker_runner.ensure_image()
-    assert builds == []
-    assert source.host_compared is False
-    assert source.sha256("a.pth") == "h"
-
-
-def test_ensure_image_use_image_weights_skips_comparison(monkeypatch):
-    builds = _stub_image(monkeypatch, {"a.pth": "h", "extra.pth": "h"}, [], host_index={"a.pth": "other"})
-    source = docker_runner.ensure_image(use_image_weights=True)
-    assert builds == []
-    assert source.host_compared is False
-
-
-def test_ensure_image_raises_when_no_weights_exist_anywhere(monkeypatch):
-    """An image built from an empty pth/ bakes nothing; say so instead of exporting."""
-    builds = _stub_image(monkeypatch, {}, [])
-    with pytest.raises(RuntimeError) as excinfo:
-        docker_runner.ensure_image()
-    message = str(excinfo.value)
-    assert "no model weights found" in message
-    assert "download_files.py" in message
-    assert builds == []
-
-
-def test_ensure_image_self_heals_image_built_without_weights(monkeypatch):
-    """Checkout has the weights, image has none: a rebuild can only add."""
-    builds = _stub_image(monkeypatch, {}, [], host_index={"a.pth": "h"})
-    docker_runner.ensure_image()
-    assert builds == ["build"]
-
-
-def test_ensure_image_missing_image_raises_without_build(monkeypatch):
-    _stub_image(monkeypatch, {}, [], image_present=False)
-    with pytest.raises(RuntimeError, match="not found"):
-        docker_runner.ensure_image(build=False)
 
 
 def test_container_weights_path_points_at_the_baked_copy():
@@ -234,64 +107,496 @@ def test_container_weights_path_treats_empty_index_as_missing_weights():
         docker_runner.container_weights_path("a.pth", source)
 
 
-@pytest.mark.parametrize("built_from", ["dockerfile-v0", None])
-def test_ensure_image_rebuilds_when_dockerfile_changed(monkeypatch, built_from):
-    """A Dockerfile edit (e.g. a newly pinned package) must not leave the old image in use."""
-    builds = _stub_image(
-        monkeypatch, {"a.pth": "h"}, [], host_index={"a.pth": "h"}, built_from=built_from
-    )
+
+
+# ---------------------------------------------------------------------------
+# Published image workflow (plan section 6). A fake `docker` replaces
+# docker_runner._docker; no test touches real Docker.
+# ---------------------------------------------------------------------------
+
+DF_SHA = "ab" * 32
+READ_ONLY = {"image inspect", "buildx imagetools", "info"}
+
+
+def _named(stem: str, content: bytes) -> tuple[str, bytes]:
+    """A checkpoint name that carries the sha256 prefix of its content (as OpenMMLab names do)."""
+    salt = 0
+    while True:
+        data = content + str(salt).encode()
+        prefix = hashlib.sha256(data).hexdigest()[:8]
+        if any(c in "abcdef" for c in prefix):
+            return f"{stem}-{prefix}.pth", data
+        salt += 1
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+class FakeDocker:
+    def __init__(self, pth: Path):
+        self.pth = pth
+        self.local: dict[str, dict] = {}
+        self.image_files: dict[str, dict[str, bytes]] = {}
+        self.registry: dict[str, dict] = {}  # ref -> {"labels", "files"}
+        self.containerd = True
+        self.push_ok = True
+        self.layer_salt = ""
+        self.calls: list[tuple[list[str], dict]] = []
+        self.cids: dict[str, str] = {}
+
+    # -- helpers for tests
+    def add_local(self, ref, files: dict[str, bytes], *, digest=True, labels=True):
+        index = {n: _sha(b) for n, b in files.items()}
+        cfg_labels = {docker_runner.WEIGHTS_LABEL: json.dumps(index)} if labels else {}
+        self.local[ref] = {
+            "Id": "sha256:" + "1" * 64,
+            "Config": {"Labels": cfg_labels},
+            "RepoDigests": [f"{models.DOCKER_REPOSITORY}@sha256:{'d' * 64}"] if digest else [],
+            "RootFS": {"Layers": [f"sha256:base{i}" for i in range(2)]},
+        }
+        self.image_files[ref] = dict(files)
+
+    def add_registry(self, ref, files: dict[str, bytes]):
+        index = {n: _sha(b) for n, b in files.items()}
+        self.registry[ref] = {
+            "labels": {docker_runner.WEIGHTS_LABEL: json.dumps(index)}, "files": dict(files)
+        }
+
+    def names(self):
+        return [" ".join(args[:2]) for args, _ in self.calls]
+
+    def count(self, prefix: str) -> int:
+        return sum(1 for n in self.names() if n.startswith(prefix))
+
+    def builds(self):
+        return [(a, e) for a, e in self.calls if a[:2] == ["buildx", "build"]]
+
+    def mutating(self):
+        return [n for n in self.names() if not any(n.startswith(r) for r in READ_ONLY)]
+
+    # -- the fake
+    def __call__(self, args, *, env=None, stream=False):
+        self.calls.append((list(args), dict(env or {})))
+
+        def cp(rc=0, out=""):
+            return subprocess.CompletedProcess(["docker", *args], rc, out, "")
+
+        if args[:2] == ["image", "inspect"]:
+            image = self.local.get(args[2])
+            return cp(0, json.dumps([image])) if image else cp(1)
+        if args[:3] == ["buildx", "imagetools", "inspect"]:
+            entry = self.registry.get(args[3])
+            return cp(0, json.dumps(entry["labels"])) if entry else cp(1)
+        if args[0] == "info":
+            driver = docker_runner.CONTAINERD_SNAPSHOTTER if self.containerd else "overlay2"
+            return cp(0, json.dumps([["driver-type", driver]]))
+        if args[0] == "pull":
+            entry = self.registry.get(args[1])
+            if not entry:
+                return cp(1)
+            self.add_local(args[1], {}, digest=True)
+            self.local[args[1]]["Config"]["Labels"] = entry["labels"]
+            self.image_files[args[1]] = dict(entry["files"])
+            return cp()
+        if args[0] == "create":
+            if args[1] not in self.local:
+                return cp(1)
+            self.cids["cid1"] = args[1]
+            return cp(0, "cid1\n")
+        if args[0] == "cp":
+            container, _, path = args[1].partition(":")
+            name = path.rsplit("/", 1)[-1]
+            files = self.image_files[self.cids[container]]
+            if name not in files:
+                return cp(1)
+            Path(args[2]).write_bytes(files[name])
+            return cp()
+        if args[0] == "rm":
+            return cp()
+        if args[0] == "tag":
+            self.local[args[2]] = self.local[args[1]]
+            return cp()
+        if args[:2] == ["buildx", "build"]:
+            return self._build(args, cp)
+        if args[0] == "push":
+            if not self.push_ok:
+                return cp(1)
+            self.local[args[1]]["RepoDigests"] = [
+                f"{models.DOCKER_REPOSITORY}@sha256:{'e' * 64}"
+            ]
+            return cp()
+        if args[0] == "run":
+            files = self.image_files[args[args.index("-c") - 1]]
+            return cp(0, json.dumps({n: _sha(b) for n, b in files.items()}))
+        raise AssertionError(f"unexpected docker call: {args}")
+
+    def _build(self, args, cp):
+        dockerfile = Path(args[args.index("-f") + 1])
+        output = args[args.index("--output") + 1]
+        if dockerfile.name != "Dockerfile.weights":
+            self.local[docker_runner.base_ref()] = {
+                "Id": "sha256:b", "Config": {"Labels": {}}, "RepoDigests": [],
+                "RootFS": {"Layers": ["sha256:base0", "sha256:base1"]},
+            }
+            return cp()
+        text = dockerfile.read_text(encoding="utf-8")
+        names = re.findall(r"^COPY --link --chmod=0644 mmdeploy-convert/pth/(\S+) ", text, re.M)
+        label_line = next(l for l in text.splitlines() if l.startswith("LABEL "))
+        labels = dict(tok.split("=", 1) for tok in shlex.split(label_line[len("LABEL "):]))
+        layers = ["sha256:base0", "sha256:base1"] + [
+            "sha256:" + _sha(self.pth.joinpath(n).read_bytes() + self.layer_salt.encode())
+            for n in names
+        ]
+        files = {n: self.pth.joinpath(n).read_bytes() for n in names}
+        for ref in re.search(r'"name=([^"]+)"', output).group(1).split(","):
+            self.local[ref] = {
+                "Id": "sha256:" + "2" * 64, "Config": {"Labels": labels},
+                "RepoDigests": [], "RootFS": {"Layers": layers},
+            }
+            self.image_files[ref] = files
+        return cp()
+
+
+@pytest.fixture(autouse=True)
+def _reset_verification():
+    docker_runner.reset_verification()
+    yield
+    docker_runner.reset_verification()
+
+
+class Env:
+    def __init__(self, tmp_path, monkeypatch):
+        self.pth = tmp_path / "pth"
+        self.pth.mkdir()
+        self.fake = FakeDocker(self.pth)
+        self.downloads: list[str] = []
+        self.downloadable: dict[str, bytes] = {}
+        self.files = dict([_named("alpha", b"A"), _named("beta", b"B"), _named("gamma", b"C")])
+        self.manifest = {name: "https://example.invalid/" + name for name in self.files}
+        monkeypatch.setattr(models, "PTH_DIR", self.pth)
+        monkeypatch.setattr(models, "BUILD_ROOT", tmp_path / "build")
+        monkeypatch.setattr(docker_runner, "dockerfile_sha256", lambda: DF_SHA)
+        monkeypatch.setattr(docker_runner, "_docker", self.fake)
+        monkeypatch.setattr(docker_runner, "manifest_checkpoints", lambda: dict(self.manifest))
+        monkeypatch.setattr(docker_runner, "download_missing", self._download)
+        self.ref = docker_runner.image_ref()
+        self.latest = docker_runner.latest_ref()
+
+    def _download(self):
+        self.downloads.append("download")
+        for name, data in self.downloadable.items():
+            target = self.pth / name
+            if not target.exists():
+                target.write_bytes(data)
+        return True
+
+    def put(self, *names):
+        for name in names:
+            (self.pth / name).write_bytes(self.files[name])
+
+    def image_files(self, *names):
+        return {n: self.files[n] for n in names}
+
+    @property
+    def all(self):
+        return sorted(self.files)
+
+
+@pytest.fixture
+def env(tmp_path, monkeypatch):
+    return Env(tmp_path, monkeypatch)
+
+
+def _weights_dockerfile() -> str:
+    return (models.BUILD_ROOT / "docker" / "Dockerfile.weights").read_text(encoding="utf-8")
+
+
+def test_image_ref_uses_repository_and_dockerfile_prefix(env):
+    assert env.ref == f"domscott/openmmlab-exporter:df-{DF_SHA[:12]}"
+    assert env.latest == "domscott/openmmlab-exporter:latest"
+    assert not hasattr(models, "DOCKER_IMAGE")
+
+
+def test_image_tag_ignores_pth_changes(env):
+    before = docker_runner.image_ref()
+    env.put(*env.all)
+    (env.pth / "another.pth").write_bytes(b"x")
+    assert docker_runner.image_ref() == before
+
+
+def test_image_tag_follows_the_real_dockerfile(monkeypatch):
+    monkeypatch.undo()
+    expected = hashlib.sha256(docker_runner.DOCKERFILE.read_bytes()).hexdigest()[:12]
+    assert docker_runner.image_ref().endswith(f":df-{expected}")
+
+
+def test_local_hit_does_nothing(env):
+    env.put(*env.all)
+    env.fake.add_local(env.ref, env.image_files(*env.all))
+    source = docker_runner.ensure_image()
+    assert env.fake.count("pull") == 0 and env.fake.count("buildx build") == 0
+    assert env.fake.count("push") == 0
+    assert set(source.index) == set(env.all)
+
+
+def test_pull_hit_uses_registry_image(env):
+    env.put(*env.all)
+    env.fake.add_registry(env.ref, env.image_files(*env.all))
     docker_runner.ensure_image()
-    assert builds == ["build"]
+    assert env.fake.count("pull") == 1 and env.fake.count("buildx build") == 0
 
 
-def test_ensure_image_stale_dockerfile_respects_no_build(monkeypatch):
-    builds = _stub_image(
-        monkeypatch, {"a.pth": "h"}, [], host_index={"a.pth": "h"}, built_from="dockerfile-v0"
-    )
-    with pytest.raises(RuntimeError, match="has changed since") as excinfo:
+def test_pull_only_works_on_the_classic_store(env):
+    env.fake.containerd = False
+    env.fake.add_registry(env.ref, env.image_files(*env.all))
+    docker_runner.ensure_image()
+    assert env.fake.count("pull") == 1
+
+
+def test_registry_miss_builds_and_publishes(env):
+    env.put(*env.all)
+    source = docker_runner.ensure_image()
+    assert set(source.index) == set(env.all)
+    base, weights = env.fake.builds()
+    assert base[1] == {"SOURCE_DATE_EPOCH": "0"} and weights[1] == {"SOURCE_DATE_EPOCH": "0"}
+    for args, _ in (base, weights):
+        assert "rewrite-timestamp=true" in args[args.index("--output") + 1]
+    assert f"name={docker_runner.base_ref()}," in base[0][base[0].index("--output") + 1]
+    output = weights[0][weights[0].index("--output") + 1]
+    assert output == f'type=image,"name={env.ref},{env.latest}",rewrite-timestamp=true'
+    pushes = [a for a, _ in env.fake.calls if a[0] == "push"]
+    assert pushes == [["push", env.ref], ["push", env.latest]]
+    record = docker_runner.image_record()
+    assert record["published"] is True and record["digest"] == "sha256:" + "e" * 64
+    assert record["tag"] == f"df-{DF_SHA[:12]}" and record["image"] == "domscott/openmmlab-exporter"
+    assert record["dockerfile_sha256"] == DF_SHA
+    assert record["weights"] == {n: _sha(env.files[n]) for n in env.all}
+
+
+def test_generated_dockerfile_has_one_sorted_copy_per_manifest_file(env):
+    env.put(*reversed(env.all))
+    docker_runner.ensure_image()
+    text = _weights_dockerfile()
+    copies = [l for l in text.splitlines() if l.startswith("COPY")]
+    assert copies == [
+        f"COPY --link --chmod=0644 mmdeploy-convert/pth/{n} /data/pth/{n}" for n in env.all
+    ]
+    assert text.startswith("# syntax=docker/dockerfile:1.7")
+    assert f"FROM {docker_runner.base_ref()}" in text
+    assert docker_runner.DOCKERFILE_LABEL in text and docker_runner.WEIGHTS_LABEL in text
+
+
+def test_real_dockerfile_exporter_has_no_weights_copy():
+    text = docker_runner.DOCKERFILE.read_text(encoding="utf-8")
+    assert text.startswith("# syntax=docker/dockerfile:1.")
+    assert not any(l.startswith("COPY") for l in text.splitlines())
+
+
+def test_extra_files_are_ignored_and_never_baked(env, capsys):
+    env.put(*env.all)
+    (env.pth / "extra.pth").write_bytes(b"extra")
+    wrong = "wrong-deadbeef.pth"
+    env.manifest[wrong] = "https://example.invalid/wrong"
+    (env.pth / wrong).write_bytes(b"not matching its name")
+    env.fake.add_local(env.ref, env.image_files(*env.all))
+    docker_runner.ensure_image()
+    out = capsys.readouterr().out
+    assert "extra.pth" in out and wrong in out  # warned
+    assert env.fake.count("buildx build") == 0  # and no rebuild
+    docker_runner.reset_verification()
+    env.downloadable = {}
+    with pytest.raises(RuntimeError):  # the manifest file with wrong bytes counts as missing
+        docker_runner.ensure_image(rebuild=True)
+    del env.manifest[wrong]
+    docker_runner.ensure_image(rebuild=True)
+    assert "extra.pth" not in _weights_dockerfile() and wrong not in _weights_dockerfile()
+
+
+def test_manifest_weight_missing_from_image_repulls_first(env):
+    env.put(*env.all)
+    env.fake.add_local(env.ref, env.image_files(*env.all[:2]))
+    env.fake.add_registry(env.ref, env.image_files(*env.all))
+    source = docker_runner.ensure_image()
+    assert env.fake.count("pull") == 1 and env.fake.count("buildx build") == 0
+    assert set(source.index) == set(env.all)
+
+
+def test_manifest_weight_missing_from_image_rebuilds_after_repull(env):
+    env.put(*env.all)
+    older = env.image_files(*env.all[:2])
+    env.fake.add_local(env.ref, older)
+    env.fake.add_registry(env.ref, older)
+    docker_runner.ensure_image()
+    assert env.fake.count("pull") == 1
+    assert len(env.fake.builds()) == 2 and env.fake.count("push") == 2
+
+
+def test_same_name_different_bytes_stops(env):
+    env.put(*env.all)
+    changed = env.image_files(*env.all)
+    changed[env.all[0]] = b"other bytes"
+    env.fake.add_local(env.ref, changed)
+    with pytest.raises(RuntimeError, match="different bytes"):
+        docker_runner.ensure_image()
+    assert env.fake.count("buildx build") == 0
+
+
+def test_weights_recovered_from_the_image_before_download(env):
+    env.fake.add_local(env.ref, env.image_files(*env.all[:2]))
+    env.put(env.all[0], env.all[2])  # pth/ lacks the second file, has a new third one
+    docker_runner.ensure_image()
+    assert env.downloads == []
+    assert (env.pth / env.all[1]).read_bytes() == env.files[env.all[1]]
+    assert env.fake.count("create") == 1 and env.fake.count("cp") == 1
+    assert env.fake.count("rm") == 1
+    assert len(env.fake.builds()) == 2
+
+
+def test_recovery_uses_latest_when_the_df_image_is_absent(env):
+    env.put(env.all[0], env.all[1])
+    env.fake.add_registry(env.latest, env.image_files(*env.all))
+    docker_runner.ensure_image()
+    assert env.downloads == []
+    assert (env.pth / env.all[2]).exists()
+    assert env.fake.count("pull") == 2  # the df tag (a miss) and latest
+
+
+def test_download_only_runs_for_what_recovery_cannot_supply(env):
+    env.put(env.all[0])
+    env.fake.add_local(env.ref, env.image_files(env.all[0]))
+    env.downloadable = {n: env.files[n] for n in env.all[1:]}
+    docker_runner.ensure_image(rebuild=True)
+    assert env.downloads == ["download"]
+    assert len(env.fake.builds()) == 2
+
+
+def test_no_download_when_everything_is_present(env):
+    env.put(*env.all)
+    docker_runner.ensure_image(rebuild=True)
+    assert env.downloads == []
+
+
+def test_weight_missing_everywhere_blocks_the_build(env):
+    env.put(env.all[0])
+    with pytest.raises(RuntimeError, match="neither the existing image nor the download"):
+        docker_runner.ensure_image()
+    assert env.fake.count("buildx build") == 0
+
+
+def test_recovered_file_failing_its_hash_is_discarded(env):
+    env.put(env.all[0], env.all[1])
+    bad = env.image_files(*env.all)
+    bad[env.all[2]] = b"corrupt"
+    env.fake.add_local(env.ref, bad)
+    env.downloadable = {env.all[2]: env.files[env.all[2]]}
+    docker_runner.ensure_image(rebuild=True)
+    assert env.downloads == ["download"]
+    assert (env.pth / env.all[2]).read_bytes() == env.files[env.all[2]]
+
+
+def test_weights_not_in_the_manifest_are_dropped_and_listed(env, capsys):
+    env.put(*env.all)
+    old = env.image_files(*env.all)
+    old["retired.pth"] = b"old"
+    env.fake.add_local(env.ref, old)
+    docker_runner.ensure_image(rebuild=True)
+    assert "retired.pth" in capsys.readouterr().out
+    assert "retired.pth" not in _weights_dockerfile()
+
+
+def test_classic_store_refuses_to_build(env):
+    env.put(*env.all)
+    env.fake.containerd = False
+    with pytest.raises(RuntimeError, match="containerd image store"):
+        docker_runner.ensure_image()
+    assert env.fake.count("buildx build") == 0 and env.fake.count("create") == 0
+    assert env.fake.count("push") == 0
+
+
+def test_push_failure_warns_and_continues(env, capsys):
+    env.put(*env.all)
+    env.fake.push_ok = False
+    source = docker_runner.ensure_image()
+    assert "could not push" in capsys.readouterr().out
+    assert set(source.index) == set(env.all)
+    assert docker_runner.image_record()["published"] is False
+
+
+def test_publish_is_retried_while_repo_digests_are_empty(env):
+    env.put(*env.all)
+    env.fake.add_local(env.ref, env.image_files(*env.all), digest=False)
+    docker_runner.ensure_image()
+    assert env.fake.count("push") == 2 and env.fake.count("buildx build") == 0
+    assert env.fake.count("tag") == 1
+    docker_runner.reset_verification()
+    docker_runner.ensure_image()
+    assert env.fake.count("push") == 2  # published now; no more retries
+
+
+def test_determinism_log_warns_when_a_layer_digest_changes(env, capsys):
+    env.put(*env.all)
+    docker_runner.ensure_image()
+    log = json.loads((models.BUILD_ROOT / "docker" / "layers.json").read_text())
+    assert set(log) == {_sha(env.files[n]) for n in env.all}
+    assert "layer digest changed" not in capsys.readouterr().out
+    docker_runner.reset_verification()
+    docker_runner.ensure_image(rebuild=True)
+    assert "layer digest changed" not in capsys.readouterr().out  # same digests
+    env.fake.layer_salt = "different"
+    docker_runner.reset_verification()
+    docker_runner.ensure_image(rebuild=True)
+    assert "layer digest changed" in capsys.readouterr().out
+
+
+def test_rebuild_flag_rebuilds_when_nothing_else_needs_it(env):
+    env.put(*env.all)
+    env.fake.add_local(env.ref, env.image_files(*env.all))
+    docker_runner.ensure_image(rebuild=True)
+    assert len(env.fake.builds()) == 2 and env.fake.count("push") == 2
+
+
+def test_no_docker_build_pulls_but_stops_where_a_build_is_needed(env):
+    env.put(*env.all)
+    with pytest.raises(RuntimeError, match="--no-docker-build"):
         docker_runner.ensure_image(build=False)
-    assert "--rebuild-image" in str(excinfo.value)
-    assert builds == []
+    assert env.fake.count("pull") == 1 and env.fake.count("buildx build") == 0
+    env.fake.add_registry(env.ref, env.image_files(*env.all))
+    docker_runner.reset_verification()
+    assert docker_runner.ensure_image(build=False).index
 
 
-def test_ensure_image_stale_dockerfile_never_drops_baked_weights(monkeypatch):
-    """The weights-safety rule still wins: a stale image that is the only weights copy is kept."""
-    builds = _stub_image(
-        monkeypatch, {"a.pth": "h", "only-image.pth": "h"}, [], host_index={"a.pth": "h"},
-        built_from="dockerfile-v0",
-    )
-    with pytest.raises(RuntimeError, match="only-image.pth"):
-        docker_runner.ensure_image()
-    assert builds == []
+def test_dry_run_makes_no_state_changing_call(env):
+    env.put(env.all[0], env.all[1])
+    plan = docker_runner.plan_image()
+    assert plan.will_build
+    text = plan.render()
+    assert "build base" in text and "recover from" in text
+    env.fake.add_registry(env.ref, env.image_files(*env.all))
+    plan = docker_runner.plan_image()
+    assert "pull" in plan.render() and not plan.will_build
+    env.fake.add_local(env.ref, env.image_files(*env.all), digest=False)
+    assert "retry docker push" in docker_runner.plan_image().render()
+    assert docker_runner.plan_image(build=False, rebuild=True).error
+    assert env.fake.mutating() == []
 
 
-def test_ensure_image_stale_with_empty_checkout_refuses(monkeypatch):
-    builds = _stub_image(monkeypatch, {"a.pth": "h"}, [], built_from="dockerfile-v0")
-    with pytest.raises(RuntimeError, match="would drop every baked weight"):
-        docker_runner.ensure_image()
-    assert builds == []
+def test_dry_run_reports_classic_store_and_conflicts(env):
+    env.put(*env.all)
+    env.fake.containerd = False
+    assert "containerd" in docker_runner.plan_image().error
+    env.fake.add_local(env.ref, {env.all[0]: b"other"})
+    assert "different bytes" in docker_runner.plan_image().error
+    assert env.fake.mutating() == []
 
 
-def test_ensure_image_stale_with_use_image_weights_warns(monkeypatch, capsys):
-    builds = _stub_image(monkeypatch, {"a.pth": "h"}, [], built_from="dockerfile-v0")
-    docker_runner.ensure_image(use_image_weights=True)
-    assert builds == []
-    assert "has changed since" in capsys.readouterr().out
+def test_image_weights_index_prefers_the_label(env):
+    env.fake.add_local(env.ref, env.image_files(*env.all))
+    assert docker_runner.image_weights_index() == {n: _sha(env.files[n]) for n in env.all}
+    assert env.fake.count("run") == 0
 
 
-def test_build_image_stamps_dockerfile_hash(monkeypatch):
-    captured = {}
-
-    class FakePopen:
-        def __init__(self, command, **kwargs):
-            captured["command"] = command
-            self.stdout = iter(())
-
-        def wait(self):
-            return 0
-
-    monkeypatch.setattr(docker_runner.subprocess, "Popen", FakePopen)
-    monkeypatch.setattr(docker_runner, "dockerfile_sha256", lambda: "abc123")
-    docker_runner.build_image()
-    command = captured["command"]
-    assert command[command.index("--label") + 1] == f"{docker_runner.DOCKERFILE_LABEL}=abc123"
+def test_image_weights_index_falls_back_to_hashing_without_a_label(env):
+    env.fake.add_local(env.ref, env.image_files(*env.all), labels=False)
+    assert docker_runner.image_weights_index() == {n: _sha(env.files[n]) for n in env.all}
+    assert env.fake.count("run") == 1

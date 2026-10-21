@@ -65,16 +65,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--build-root", type=Path, default=models.BUILD_ROOT,
                         help="disposable intermediates: dynamic-graph cache and eval metrics")
     parser.add_argument("--skip-validation", action="store_true")
-    parser.add_argument("--no-build", action="store_true", help="do not build the docker image")
-    parser.add_argument("--rebuild-image", action="store_true",
-                        help="rebuild the openmmlab-exporter image (verifies baked weights first)")
-    parser.add_argument("--force", action="store_true",
-                        help="allow a rebuild that drops weights the checkout does not have")
-    parser.add_argument("--use-image-weights", action="store_true",
-                        help="use the weights baked in the image as-is; skip the checkout comparison")
-    parser.add_argument("--dry-run", action="store_true", help="print the matrix and exit")
+    parser.add_argument("--rebuild-docker", action="store_true",
+                        help="always rebuild and publish the Docker image, even when no export needs it")
+    parser.add_argument("--no-docker-build", action="store_true",
+                        help="pull the image if needed, but stop where a build would be required")
+    parser.add_argument("--dry-run", action="store_true", help="print the matrix and the image plan; change nothing")
     args = parser.parse_args(argv)
 
+    if args.rebuild_docker and (args.no_docker_build or args.dry_run):
+        parser.error("--rebuild-docker cannot be combined with --no-docker-build or --dry-run")
     if args.sizes:
         sizes = _parse_list(args.sizes)
         known = set(models.DETECTOR_SIZE_KEYS) | set(models.POSE_SIZE_KEYS)
@@ -135,19 +134,24 @@ def main(argv: list[str] | None = None) -> int:
     if args.dry_run:
         for identity, batch, precision in matrix:
             print(f"{identity.model_id} b{batch} {precision}")
+        if matrix:
+            print(docker_runner.plan_image(build=not args.no_docker_build).render())
         return 0
 
     coco_cache = models.resolve_coco_cache(args.coco_cache)
     exports_root = Path(args.exports_root)
     build_root = Path(args.build_root)
-    # Resolve and verify the weights once, up front: it decides the dynamic-graph
-    # cache keys, and a stale image should fail before any export work happens.
-    weights_source = docker_runner.ensure_image(
-        build=not args.no_build,
-        rebuild=args.rebuild_image,
-        force=args.force,
-        use_image_weights=args.use_image_weights,
+    # The image workflow runs only when an export or source pass needs the container, or
+    # with --rebuild-docker (D31). Skipped-only runs never touch Docker.
+    needs_container = any(
+        not report.reports_complete(models.artifact_path(identity, batch, precision, exports_root))
+        for identity, batch, precision in matrix
     )
+    weights_source = None
+    if needs_container or args.rebuild_docker:
+        weights_source = docker_runner.ensure_image(
+            build=not args.no_docker_build, rebuild=args.rebuild_docker
+        )
     payloads: list[dict] = []
     baselines: dict[tuple[str, int], dict] = {}
 
@@ -165,7 +169,7 @@ def main(argv: list[str] | None = None) -> int:
             continue
 
         fp32_artifact = export_onnx.export_fp32_onnx(
-            identity, batch, exports_root, build_root=build_root, build=not args.no_build,
+            identity, batch, exports_root, build_root=build_root, build=not args.no_docker_build,
             weights_source=weights_source,
         )
         if precision == "fp16":

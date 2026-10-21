@@ -31,7 +31,9 @@ BUILD_ROOT = REPO_ROOT / "build"
 # holds: the sibling UltraLytics project's model_cache/ holds actual .pt weights.
 EVAL_CACHE = REPO_ROOT / "eval_cache"
 
-DOCKER_IMAGE = "openmmlab-exporter"
+# Published image repository (Docker Hub). The tag is df-<sha of Dockerfile.exporter>; see
+# docker_runner.image_ref().
+DOCKER_REPOSITORY = "domscott/openmmlab-exporter"
 CONTAINER_DATA = "/data"
 # Weights are baked into the image (they may not stay downloadable upstream), so
 # /data/pth is the only weights root a container process reads; the checkout copy

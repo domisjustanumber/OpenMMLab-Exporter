@@ -48,32 +48,24 @@ python mmdeploy-convert/download_files.py            # fetch anything missing
 python mmdeploy-convert/download_files.py --verify   # report only; downloads nothing
 ```
 
-So each run first compares the two sets by name and sha256, and either proceeds,
-rebuilds, or stops:
+The image is the weights root at run time. `mmdeploy-convert/pth/` is only a build input, and only
+files in the `download_files.py` manifest whose sha256 matches the hash in their filename are
+baked. Other `.pth` files are ignored with a warning. Each run (only when an export needs the
+container, or with `--rebuild-docker`):
 
-| checkout vs image | result |
-|---|---|
-| identical | proceed |
-| checkout has weights the image lacks | **auto-rebuild** — that rebuild cannot lose anything |
-| image has weights the checkout lacks | **stop** — the image is their only copy |
-| same name, different bytes | **stop** — a rebuild would overwrite the baked bytes |
-| `mmdeploy-convert/pth/` empty | proceed on the baked weights (restored-image case) |
+1. uses the local `domscott/openmmlab-exporter:df-<sha>` image, or pulls it;
+2. compares the manifest files in `pth/` with the image's `openmmlab-exporter.weights-sha256`
+   label by name and sha256. Same name with different bytes stops the run;
+3. if `pth/` has a manifest weight the image lacks, pulls the tag again (another machine may have
+   published it), and otherwise rebuilds;
+4. before a rebuild, copies each weight missing from `pth/` out of the existing image (or
+   `:latest`), then downloads what is still missing. A weight found nowhere stops the run before
+   the build;
+5. builds the base image and one reproducible `COPY --link` layer per checkpoint, then pushes
+   `df-<sha>` and `latest`. A failed push only warns, and a later run retries it.
 
-```
-error: the openmmlab-exporter image and .../mmdeploy-convert/pth disagree about weights.
-  baked into the image only (1): a rebuild would drop them
-    rtmdet_m_8xb32-100e_coco-obj365-person-235e8209.pth
-
-    rebuild anyway       --rebuild-image --force
-    use the baked ones   --use-image-weights
-    refetch checkpoints  python mmdeploy-convert/download_files.py
-```
-
-- `--rebuild-image` rebuilds the image (verifying first), and refuses when the
-  checkout is missing weights the image holds.
-- `--force` allows that rebuild anyway, dropping or replacing the baked weights.
-- `--use-image-weights` skips the comparison and uses the baked weights as-is.
-- `--no-build` fails instead of building when the image is absent.
+Building needs Docker's containerd image store (Docker Desktop -> Settings -> General -> "Use
+containerd for pulling and storing images"). Pulling does not.
 
 Weights also decide the dynamic-graph cache key in `build/dynamic/`, together
 with both mmdeploy config hashes and the image ID, so swapping a checkpoint
@@ -83,37 +75,13 @@ checkpoint sha256 they were produced from.
 
 ## Publishing the image
 
-The image is the durable copy of the weights *and* of the pinned mmdet/mmpose
-stack, so it belongs in a registry rather than only on the build machine:
+The exporter builds and publishes the image itself (see Model weights). Tags are
+`domscott/openmmlab-exporter:df-<first 12 of sha256(Dockerfile.exporter)>` and `latest`. Check a
+published tag without pulling:
 
 ```bash
-docker build -f mmdeploy-convert/Dockerfile.exporter -t openmmlab-exporter .
-docker tag openmmlab-exporter domscott/openmmlab-exporter:latest
-docker push domscott/openmmlab-exporter:latest
+docker buildx imagetools inspect domscott/openmmlab-exporter:latest --format '{{json .Image.Config.Labels}}'
 ```
-
-A fresh machine can then `docker pull domscott/openmmlab-exporter` instead of
-re-running the build. Record the pushed digest when you publish, so a later build
-can be checked against the archive:
-
-```bash
-docker buildx imagetools inspect domscott/openmmlab-exporter:latest --format '{{.Manifest.Digest}}'
-```
-
-Published `2026-10-16`, under tags `latest` and `2026-10-16`:
-
-```
-sha256:50682efb3aa8226660641624c984f77c308ce66f6608539de3de93c77680b070
-```
-
-The base layers are mounted from `openmmlab/mmdeploy` on Docker Hub rather than
-re-uploaded, so a re-publish only transfers this repo's own layers — the
-mmdet/mmpose install and the baked weights.
-
-`tzdata` is the one deliberately unpinned input: pinning it to an exact Ubuntu
-point release breaks the build as soon as the archive drops that version, and it
-contributes nothing but the timezone database. Everything that affects the
-exported graph is pinned.
 
 ## COCO val2017
 
@@ -158,9 +126,9 @@ Flags:
 - `--batch` / `--batches` accepts one or more fixed batch sizes (>= 1).
 - `--fp32`, `--fp16` can be combined. If none is set, `fp16` is exported.
 - `--skip-validation` exports artifacts + reports without running COCO val2017 eval (metrics are null).
-- `--no-build` fails instead of building the Docker image when it is missing.
-- `--rebuild-image`, `--force`, and `--use-image-weights` reconcile the image's baked weights with `mmdeploy-convert/pth/` — see [Model weights](#model-weights).
-- `--dry-run` prints the export matrix without doing work.
+- `--rebuild-docker` always rebuilds and publishes the Docker image, even when nothing needs the container. It cannot be combined with `--no-docker-build` or `--dry-run`.
+- `--no-docker-build` may pull the image but stops where a build would be needed — see [Model weights](#model-weights).
+- `--dry-run` prints the export matrix and what the image workflow would do, and changes nothing.
 
 ## Output
 

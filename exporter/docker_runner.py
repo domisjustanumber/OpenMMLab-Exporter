@@ -1,41 +1,53 @@
-"""Docker orchestration for in-container exporter workers.
+"""Docker orchestration: the published exporter image and the in-container workers.
 
-Workers are plain python scripts under exporter/worker/ invoked with the
-repository mounted at /repo and (optionally) the COCO val2017 cache mounted
-read-only at /repo/coco_cache. The openmmlab-exporter image is a slim mmdeploy image
-(see mmdeploy-convert/Dockerfile.exporter) with no ENTRYPOINT.
+Workers are plain python scripts under exporter/worker/ invoked with the repository
+mounted at /repo and (optionally) the COCO val2017 cache mounted read-only at
+/repo/coco_cache. The image has no ENTRYPOINT.
 
-Model weights are *baked into the image* at /data/pth, because the upstream
-checkpoints may not stay downloadable. That makes the image the weights root:
-every container process reads them from /data/pth, and the checkout copy under
-mmdeploy-convert/pth/ is only a build input. ensure_image() verifies that the
-two agree before an export runs, so a stale image cannot quietly mix vintages.
+Published image (plan section 6, D24-D32). The image is ``<DOCKER_REPOSITORY>:df-<sha12>``,
+where sha12 is the start of the sha256 of mmdeploy-convert/Dockerfile.exporter, so a checkout
+always wants the tag of its own Dockerfile. It is built in two parts:
 
-The image is also stamped with the sha256 of the Dockerfile it was built from
-(DOCKERFILE_LABEL), so an image built before a Dockerfile change - a newly
-pinned package, say - is detected and rebuilt instead of silently used.
+1. a base image from Dockerfile.exporter (toolchain, no weights), tagged locally only;
+2. a generated weights Dockerfile (build/docker/) that starts FROM the base and adds one
+   reproducible ``COPY --link --chmod=0644`` layer per checkpoint of the download_files.py
+   manifest, plus two labels: the Dockerfile sha256 and a ``{filename: sha256}`` weights index.
+
+The image is the only weights root at run time (/data/pth). mmdeploy-convert/pth/ is a build
+input. Only manifest files whose sha256 matches the hash prefix in their filename are baked
+(D30). A rebuild first recovers missing weights from the existing image (D29). Every rebuild is
+published (docker push); a failed push only warns, and a later run retries it.
+
+Every Docker call goes through ``_docker`` so tests can replace it.
 """
 
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
+import os
 import subprocess
-from dataclasses import dataclass
+import sys
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Mapping
+from typing import Any, Mapping
 
 from exporter import models
 
 DOCKERFILE = models.MMDEPLOY_DIR / "Dockerfile.exporter"
+DOWNLOADER = models.MMDEPLOY_DIR / "download_files.py"
 CONTAINER_REPO = "/repo"
 CONTAINER_COCO = "/repo/coco_cache"
 CONTAINER_PTH = models.CONTAINER_PTH
 DOCKERFILE_LABEL = "openmmlab-exporter.dockerfile-sha256"
+WEIGHTS_LABEL = "openmmlab-exporter.weights-sha256"
+BASE_REPOSITORY = "openmmlab-exporter-base"
+LATEST_TAG = "latest"
+CONTAINERD_SNAPSHOTTER = "io.containerd.snapshotter.v1"
+SOURCE_DATE_EPOCH = "0"
 
-# Emits {filename: sha256} for /data/pth as JSON. python3 rather than sha256sum
-# because it is the interpreter the worker entrypoint already depends on, and
-# because JSON output needs no parsing.
+# Emits {filename: sha256} for /data/pth as JSON. Only for images without the weights label.
 _HASH_PTH_SCRIPT = (
     "import glob,hashlib,json,os,sys;"
     "d=sys.argv[1];"
@@ -43,35 +55,48 @@ _HASH_PTH_SCRIPT = (
     " for p in sorted(glob.glob(os.path.join(d,'*.pth')))}))"
 )
 
+CLASSIC_STORE_HELP = """error: this machine must build the image, but Docker is not using the containerd image store.
+  With the classic store, `docker push` recompresses layers and the per-checkpoint layers
+  stop being reproducible (plan D32). Machines that only pull do not need this.
 
-def image_exists() -> bool:
-    result = subprocess.run(
-        ["docker", "image", "inspect", models.DOCKER_IMAGE],
-        capture_output=True,
-        text=True,
-    )
-    return result.returncode == 0
+  Docker Desktop -> Settings -> General -> enable "Use containerd for pulling and storing images"
+  -> Apply & restart. Images in the classic store are not migrated; pull or rebuild afterwards.
+  (Docker Engine: set {"features": {"containerd-snapshotter": true}} in /etc/docker/daemon.json.)"""
 
 
-def build_image() -> None:
-    print(f"building docker image {models.DOCKER_IMAGE} ...")
-    process = subprocess.Popen(
-        [
-            "docker", "build",
-            "-f", str(DOCKERFILE),
-            "-t", models.DOCKER_IMAGE,
-            "--label", f"{DOCKERFILE_LABEL}={dockerfile_sha256()}",
-            str(models.REPO_ROOT),
-        ],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-    )
-    assert process.stdout is not None
-    for line in process.stdout:
-        print(line, end="")
-    if process.wait() != 0:
-        raise RuntimeError(f"docker build failed for {models.DOCKER_IMAGE}")
+# ---------------------------------------------------------------------------
+# Low-level Docker access
+# ---------------------------------------------------------------------------
+
+
+def _docker(
+    args: list[str], *, env: Mapping[str, str] | None = None, stream: bool = False
+) -> subprocess.CompletedProcess[str]:
+    """Run ``docker <args>``. ``stream`` echoes the output while it runs."""
+    command = ["docker", *args]
+    run_env = None if env is None else {**os.environ, **env}
+    try:
+        if not stream:
+            return subprocess.run(
+                command, capture_output=True, text=True, env=run_env,
+                encoding="utf-8", errors="replace",
+            )
+        process = subprocess.Popen(
+            command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+            env=run_env, encoding="utf-8", errors="replace",
+        )
+        assert process.stdout is not None
+        lines: list[str] = []
+        for line in process.stdout:
+            lines.append(line)
+            print(line, end="", flush=True)
+        return subprocess.CompletedProcess(command, process.wait(), "".join(lines), "")
+    except FileNotFoundError:
+        return subprocess.CompletedProcess(command, 127, "", "docker executable not found")
+
+
+def _tail(result: subprocess.CompletedProcess[str], lines: int = 20) -> str:
+    return "\n".join((result.stdout + result.stderr).splitlines()[-lines:])
 
 
 def _sha256_file(path: Path) -> str:
@@ -87,51 +112,194 @@ def dockerfile_sha256() -> str:
     return _sha256_file(DOCKERFILE)
 
 
-def image_dockerfile_sha256() -> str | None:
-    """Dockerfile sha256 the image was built from, or None for an unstamped image."""
-    result = subprocess.run(
-        [
-            "docker", "image", "inspect",
-            "--format", "{{ index .Config.Labels \"%s\" }}" % DOCKERFILE_LABEL,
-            models.DOCKER_IMAGE,
-        ],
-        capture_output=True,
-        text=True,
+def image_ref() -> str:
+    """The image this checkout wants: ``<repository>:df-<first 12 of the Dockerfile sha256>``."""
+    return f"{models.DOCKER_REPOSITORY}:df-{dockerfile_sha256()[:12]}"
+
+
+def latest_ref() -> str:
+    return f"{models.DOCKER_REPOSITORY}:{LATEST_TAG}"
+
+
+def base_ref() -> str:
+    """Local-only tag of the weights-free base image."""
+    return f"{BASE_REPOSITORY}:df-{dockerfile_sha256()[:12]}"
+
+
+def docker_build_dir() -> Path:
+    return Path(models.BUILD_ROOT) / "docker"
+
+
+# ---------------------------------------------------------------------------
+# The manifest (D30)
+# ---------------------------------------------------------------------------
+
+
+def _load_downloader() -> Any:
+    spec = importlib.util.spec_from_file_location("openmmlab_download_files", DOWNLOADER)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def manifest_checkpoints() -> dict[str, str]:
+    """The download_files.py manifest: ``{filename: url}``. Only these files are ever baked."""
+    return dict(_load_downloader().CHECKPOINTS)
+
+
+def embedded_hash_prefix(name: str) -> str | None:
+    return _load_downloader().embedded_hash_prefix(name)
+
+
+def _hash_matches_name(name: str, sha256: str) -> bool:
+    prefix = embedded_hash_prefix(name)
+    return prefix is None or sha256.startswith(prefix)
+
+
+def host_weights_index(*, warn: bool = True) -> dict[str, str]:
+    """sha256 of every manifest checkpoint in models.PTH_DIR that passes its hash-prefix check.
+
+    Other .pth files, and manifest files whose bytes do not match the hash in their name,
+    are ignored with a warning: they are never compared, baked or published (D30).
+    """
+    manifest = manifest_checkpoints()
+    index: dict[str, str] = {}
+    if not models.PTH_DIR.is_dir():
+        return index
+    for path in sorted(models.PTH_DIR.glob("*.pth")):
+        if path.name not in manifest:
+            if warn:
+                print(f"warning: ignoring {path.name}: not in the download_files.py manifest")
+            continue
+        sha = _sha256_file(path)
+        if not _hash_matches_name(path.name, sha):
+            if warn:
+                print(f"warning: ignoring {path.name}: sha256 does not match the hash in its name")
+            continue
+        index[path.name] = sha
+    return index
+
+
+# ---------------------------------------------------------------------------
+# Inspecting images (local and registry)
+# ---------------------------------------------------------------------------
+
+
+def _inspect_local(ref: str) -> dict | None:
+    """``docker image inspect`` as a dict, or None when the image is not local."""
+    result = _docker(["image", "inspect", ref])
+    if result.returncode != 0:
+        return None
+    try:
+        parsed = json.loads(result.stdout)
+    except json.JSONDecodeError:
+        return None
+    return parsed[0] if isinstance(parsed, list) and parsed else None
+
+
+def _labels(inspected: dict | None) -> dict[str, str]:
+    return dict(((inspected or {}).get("Config") or {}).get("Labels") or {})
+
+
+def _label_weights(labels: Mapping[str, str]) -> dict[str, str] | None:
+    raw = labels.get(WEIGHTS_LABEL)
+    if not raw:
+        return None
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError:
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
+def _registry_labels(ref: str) -> dict[str, str] | None:
+    """Labels of ``ref`` in the registry without pulling, or None when the tag is absent."""
+    result = _docker(
+        ["buildx", "imagetools", "inspect", ref, "--format", "{{json .Image.Config.Labels}}"]
     )
     if result.returncode != 0:
         return None
-    value = result.stdout.strip()
-    return value if value and value != "<no value>" else None
+    try:
+        parsed = json.loads(result.stdout.strip() or "null")
+    except json.JSONDecodeError:
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
 
 
-def _stale_reason() -> str | None:
-    """Why the image no longer matches the checkout's Dockerfile, or None if it does."""
-    built_from = image_dockerfile_sha256()
-    if built_from is None:
-        return f"the {models.DOCKER_IMAGE} image predates Dockerfile stamping"
-    if built_from != dockerfile_sha256():
-        return f"{DOCKERFILE.name} has changed since the {models.DOCKER_IMAGE} image was built"
+def image_exists() -> bool:
+    return _inspect_local(image_ref()) is not None
+
+
+def image_id() -> str | None:
+    """Image ID (``sha256:...``), or None when the image is absent."""
+    return (_inspect_local(image_ref()) or {}).get("Id") or None
+
+
+def image_dockerfile_sha256() -> str | None:
+    """Dockerfile sha256 the local image was built from, or None."""
+    return _labels(_inspect_local(image_ref())).get(DOCKERFILE_LABEL) or None
+
+
+def image_weights_index(ref: str | None = None) -> dict[str, str]:
+    """sha256 of every checkpoint baked into the image, keyed by name.
+
+    Reads the weights label. Only an image without the label is hashed with ``docker run``.
+    """
+    ref = ref or image_ref()
+    indexed = _label_weights(_labels(_inspect_local(ref)))
+    if indexed is not None:
+        return indexed
+    result = _docker([
+        "run", "--rm", "--entrypoint", "python3", ref, "-c", _HASH_PTH_SCRIPT, CONTAINER_PTH,
+    ])
+    if result.returncode != 0:
+        raise RuntimeError(
+            f"could not read the weights baked at {CONTAINER_PTH}:\n{_tail(result)}"
+        )
+    return json.loads(result.stdout.strip() or "{}")
+
+
+def _repo_digest(inspected: dict | None) -> str | None:
+    for entry in (inspected or {}).get("RepoDigests") or []:
+        repository, _, digest = entry.partition("@")
+        if repository == models.DOCKER_REPOSITORY and digest:
+            return digest
     return None
 
 
-def _stale_error(reason: str, cannot_rebuild_because: str) -> str:
-    return "\n".join([
-        f"error: {reason}, and {cannot_rebuild_because}.",
-        "",
-        "  A stale image can be missing packages the configs now need.",
-        "",
-        "    rebuild              --rebuild-image",
-        "    run on it anyway     --use-image-weights",
-    ])
+def uses_containerd_store() -> bool:
+    result = _docker(["info", "--format", "{{json .DriverStatus}}"])
+    return result.returncode == 0 and CONTAINERD_SNAPSHOTTER in result.stdout
+
+
+def image_record(index: Mapping[str, str] | None = None) -> dict:
+    """Plain data about the local image, for reports (plan section 4, change 1)."""
+    ref = image_ref()
+    inspected = _inspect_local(ref)
+    digest = _repo_digest(inspected)
+    weights = dict(index) if index is not None else (_label_weights(_labels(inspected)) or {})
+    return {
+        "image": models.DOCKER_REPOSITORY,
+        "tag": ref.split(":", 1)[1],
+        "digest": digest,
+        "dockerfile_sha256": dockerfile_sha256(),
+        "published": digest is not None,
+        "weights": weights,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Weights bookkeeping
+# ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
 class WeightsSource:
-    """The weights a container will read, and how they were verified.
+    """The weights a container will read.
 
-    ``index`` is what is baked into the image — authoritative, because that is
-    what workers actually open. ``host_index`` is the checkout copy, kept so
-    drift can be reported and a missing image entry can be detected.
+    ``index`` is what is baked into the image: authoritative, because that is what workers
+    open. ``host_index`` is the manifest part of the checkout's pth/ folder.
     """
 
     image_id: str | None
@@ -156,16 +324,6 @@ class WeightsDrift:
     def is_clean(self) -> bool:
         return not (self.only_in_host or self.only_in_image or self.changed)
 
-    @property
-    def rebuild_is_safe(self) -> bool:
-        """True when rebuilding the image cannot lose any weight.
-
-        Only additions are safe. Anything the image holds that the checkout does
-        not — a name the checkout lacks, or different bytes under a shared name —
-        would be dropped or overwritten, and the image is its only copy.
-        """
-        return not self.only_in_image and not self.changed
-
 
 def weights_drift(host_index: Mapping[str, str], image_index: Mapping[str, str]) -> WeightsDrift:
     """Classify how the checkout's weights differ from the image's."""
@@ -180,178 +338,371 @@ def weights_drift(host_index: Mapping[str, str], image_index: Mapping[str, str])
     )
 
 
-def image_id() -> str | None:
-    """Image ID (``sha256:...``), or None when the image is absent."""
-    result = subprocess.run(
-        ["docker", "image", "inspect", "--format", "{{.Id}}", models.DOCKER_IMAGE],
-        capture_output=True,
-        text=True,
+def _conflicts(host: Mapping[str, str], image: Mapping[str, str]) -> list[str]:
+    return sorted(n for n in host if n in image and host[n] != image[n])
+
+
+def _conflict_error(names: list[str]) -> str:
+    return "\n".join([
+        f"error: {len(names)} weight(s) in {models.PTH_DIR} have the same name as a weight in "
+        f"the {image_ref()} image but different bytes:",
+        *[f"    {name}" for name in names[:10]],
+        "",
+        "  A name must keep its bytes. Delete the odd copies and fetch the originals:",
+        "    python mmdeploy-convert/download_files.py",
+    ])
+
+
+# ---------------------------------------------------------------------------
+# Dry-run planning (D31)
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class ImagePlan:
+    """What the image workflow would do. Built from read-only checks only."""
+
+    ref: str
+    actions: list[str] = field(default_factory=list)
+    error: str | None = None
+    will_build: bool = False
+
+    def render(self) -> str:
+        lines = [f"image {self.ref}:"]
+        lines += [f"  - {action}" for action in (self.actions or ["nothing to do"])]
+        if self.error:
+            lines += ["  " + line for line in self.error.splitlines()]
+        return "\n".join(lines)
+
+
+def plan_image(*, build: bool = True, rebuild: bool = False) -> ImagePlan:
+    """Describe what ensure_image would do. Nothing is pulled, copied, downloaded, built or pushed."""
+    ref = image_ref()
+    plan = ImagePlan(ref)
+    host = host_weights_index(warn=False)
+    local = _inspect_local(ref)
+    index: dict[str, str] | None = None
+    if local is not None:
+        plan.actions.append("use the local image")
+        index = _label_weights(_labels(local))
+        if index is None:
+            plan.actions.append("hash the baked weights with docker run (image has no weights label)")
+            index = {}
+    else:
+        registry = _registry_labels(ref)
+        if registry is None:
+            plan.actions.append(f"tag {ref} is not in the registry")
+        else:
+            plan.actions.append(f"pull {ref}")
+            index = _label_weights(registry) or {}
+    missing = sorted(host)
+    if index is not None:
+        conflicts = _conflicts(host, index)
+        if conflicts:
+            plan.error = _conflict_error(conflicts)
+            return plan
+        missing = sorted(set(host) - set(index))
+        if missing and local is not None:
+            registry = _registry_labels(ref)
+            published = _label_weights(registry) if registry is not None else None
+            if published is not None and not _conflicts(host, published):
+                plan.actions.append(
+                    f"re-pull {ref}: pth/ has {len(missing)} weight(s) the local image lacks"
+                )
+                index = published
+                missing = sorted(set(host) - set(index))
+    plan.will_build = rebuild or index is None or bool(missing)
+    if not plan.will_build:
+        if local is not None and _repo_digest(local) is None:
+            plan.actions.append("retry docker push (the local image has no RepoDigests entry)")
+        return plan
+    reason = (
+        "--rebuild-docker" if rebuild
+        else "the tag is absent in the registry" if index is None
+        else f"{len(missing)} weight(s) in pth/ are missing from the image"
     )
+    if not build:
+        plan.error = f"--no-docker-build is set, but a build is needed: {reason}"
+        return plan
+    plan.actions.append(f"build needed: {reason}")
+    absent = sorted(set(manifest_checkpoints()) - set(host))
+    if absent:
+        source = ref if local is not None else latest_ref()
+        plan.actions.append(f"recover from {source} (docker create, cp, rm): {', '.join(absent)}")
+        plan.actions.append("download what recovery cannot supply (download_files.py)")
+    if not uses_containerd_store():
+        plan.error = CLASSIC_STORE_HELP
+        return plan
+    plan.actions += [
+        f"build base {base_ref()} (docker buildx build)",
+        f"build the weights stack as {ref} and {latest_ref()}",
+        "docker push both tags",
+    ]
+    return plan
+
+
+# ---------------------------------------------------------------------------
+# Pull, recover, build, publish
+# ---------------------------------------------------------------------------
+
+
+def _pull(ref: str) -> bool:
+    print(f"pulling {ref} ...")
+    result = _docker(["pull", ref], stream=True)
     if result.returncode != 0:
-        return None
-    return result.stdout.strip() or None
+        print(f"note: could not pull {ref}")
+    return result.returncode == 0
 
 
-def image_weights_index() -> dict[str, str]:
-    """sha256 of every .pth baked into the image at CONTAINER_PTH, keyed by name."""
-    result = subprocess.run(
-        [
-            "docker", "run", "--rm",
-            "--entrypoint", "python3",
-            models.DOCKER_IMAGE,
-            "-c", _HASH_PTH_SCRIPT,
-            CONTAINER_PTH,
-        ],
-        capture_output=True,
-        text=True,
+def _recovery_source() -> str | None:
+    """Image to copy missing weights from: the local df tag, else latest (pulled if needed)."""
+    for candidate in (image_ref(), latest_ref()):
+        if _inspect_local(candidate) is not None:
+            return candidate
+    return latest_ref() if _pull(latest_ref()) else None
+
+
+def recover_from_image(missing: list[str], source: str) -> list[str]:
+    """Copy ``missing`` checkpoints out of ``source`` into PTH_DIR; return those recovered."""
+    created = _docker(["create", source])
+    container = created.stdout.strip()
+    if created.returncode != 0 or not container:
+        print(f"warning: could not create a container from {source}:\n{_tail(created, 5)}")
+        return []
+    recovered: list[str] = []
+    models.PTH_DIR.mkdir(parents=True, exist_ok=True)
+    try:
+        for name in missing:
+            target = models.PTH_DIR / name
+            result = _docker(["cp", f"{container}:{CONTAINER_PTH}/{name}", str(target)])
+            if result.returncode != 0 or not target.is_file():
+                print(f"note: {name} is not in {source}")
+                continue
+            if not _hash_matches_name(name, _sha256_file(target)):
+                print(f"warning: {name} from {source} fails its hash-prefix check; discarded")
+                target.unlink(missing_ok=True)
+                continue
+            print(f"recovered {name} from {source}")
+            recovered.append(name)
+    finally:
+        _docker(["rm", container])
+    return recovered
+
+
+def download_missing() -> bool:
+    """Run download_files.py in its default mode. It skips files that already exist."""
+    print("downloading the checkpoints still missing ...")
+    process = subprocess.Popen(
+        [sys.executable, str(DOWNLOADER)],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
     )
-    if result.returncode != 0:
-        tail = "\n".join((result.stdout + result.stderr).splitlines()[-20:])
-        raise RuntimeError(f"could not read the weights baked at {CONTAINER_PTH}:\n{tail}")
-    return json.loads(result.stdout.strip() or "{}")
+    assert process.stdout is not None
+    for line in process.stdout:
+        print(line, end="")
+    return process.wait() == 0
 
 
-def host_weights_index() -> dict[str, str]:
-    """sha256 of every .pth in the checkout's models.PTH_DIR, keyed by name."""
-    return {path.name: _sha256_file(path) for path in sorted(models.PTH_DIR.glob("*.pth"))}
-
-
-def _host_weights_present() -> bool:
-    return models.PTH_DIR.is_dir() and any(models.PTH_DIR.glob("*.pth"))
-
-
-def _drift_error(drift: WeightsDrift) -> str:
+def render_weights_dockerfile(weights: Mapping[str, str], base: str, dockerfile_sha: str) -> str:
+    """The generated weights Dockerfile: one sorted, reproducible COPY per manifest file."""
     lines = [
-        f"error: the {models.DOCKER_IMAGE} image and {models.PTH_DIR} disagree about weights.",
-        "",
+        "# syntax=docker/dockerfile:1.7",
+        "# Generated by exporter/docker_runner.py. Do not edit.",
+        f"FROM {base}",
     ]
-    if drift.only_in_image:
+    for name in sorted(weights):
         lines.append(
-            f"  baked into the image only ({len(drift.only_in_image)}): "
-            f"a rebuild would drop them"
+            f"COPY --link --chmod=0644 mmdeploy-convert/pth/{name} {CONTAINER_PTH}/{name}"
         )
-        lines += [f"    {name}" for name in sorted(drift.only_in_image)[:5]]
-    if drift.changed:
-        lines.append(
-            f"  differ between image and checkout ({len(drift.changed)}): "
-            f"a rebuild would replace the baked bytes"
-        )
-        lines += [f"    {name}" for name in sorted(drift.changed)[:5]]
-    if drift.only_in_host:
-        lines.append(
-            f"  in the checkout only ({len(drift.only_in_host)}): safe to add"
-        )
-    lines += [
-        "",
-        "  Rebuilding is not automatic because the image holds weights the checkout",
-        "  does not, and the image is their only copy.",
-        "",
-        "    rebuild anyway       --rebuild-image --force",
-        "    use the baked ones   --use-image-weights",
-        "    refetch checkpoints  python mmdeploy-convert/download_files.py",
+    index = json.dumps({name: weights[name] for name in sorted(weights)}, separators=(",", ":"))
+    lines.append(
+        f"LABEL {DOCKERFILE_LABEL}={json.dumps(dockerfile_sha)} {WEIGHTS_LABEL}={json.dumps(index)}"
+    )
+    return "\n".join(lines) + "\n"
+
+
+def base_build_command() -> list[str]:
+    """Arguments after ``docker`` for the base stage."""
+    return [
+        "buildx", "build",
+        "--provenance=false", "--sbom=false",
+        "-f", str(DOCKERFILE),
+        "--output", f"type=image,name={base_ref()},rewrite-timestamp=true",
+        str(models.REPO_ROOT),
     ]
-    return "\n".join(lines)
+
+
+def weights_build_command(dockerfile: Path) -> list[str]:
+    """Arguments after ``docker`` for the weights stage (two names, so the value is CSV-quoted)."""
+    names = f"{image_ref()},{latest_ref()}"
+    return [
+        "buildx", "build",
+        "--provenance=false", "--sbom=false",
+        "-f", str(dockerfile),
+        "--output", f'type=image,"name={names}",rewrite-timestamp=true',
+        str(models.REPO_ROOT),
+    ]
+
+
+def build_image(weights: Mapping[str, str]) -> None:
+    """Build the base, then the weights stack, tagged image_ref() and latest."""
+    if not uses_containerd_store():
+        raise RuntimeError(CLASSIC_STORE_HELP)
+    env = {"SOURCE_DATE_EPOCH": SOURCE_DATE_EPOCH}
+    print(f"building base image {base_ref()} ...")
+    if _docker(base_build_command(), env=env, stream=True).returncode != 0:
+        raise RuntimeError(f"docker build failed for {base_ref()}")
+    build_dir = docker_build_dir()
+    build_dir.mkdir(parents=True, exist_ok=True)
+    dockerfile = build_dir / "Dockerfile.weights"
+    dockerfile.write_text(
+        render_weights_dockerfile(weights, base_ref(), dockerfile_sha256()),
+        encoding="utf-8", newline="\n",
+    )
+    print(f"building {image_ref()} with {len(weights)} weight layer(s) ...")
+    if _docker(weights_build_command(dockerfile), env=env, stream=True).returncode != 0:
+        raise RuntimeError(f"docker build failed for {image_ref()}")
+
+
+def layers_log_path() -> Path:
+    return docker_build_dir() / "layers.json"
+
+
+def record_layers(weights: Mapping[str, str]) -> None:
+    """Log {file sha256: layer digest}; warn when a known file's layer digest changed."""
+    layers = ((_inspect_local(image_ref()) or {}).get("RootFS") or {}).get("Layers") or []
+    names = sorted(weights)
+    if len(layers) < len(names):
+        print("warning: could not map the weight layers (fewer image layers than weights)")
+        return
+    current = {
+        weights[name]: digest for name, digest in zip(names, layers[len(layers) - len(names):])
+    }
+    path = layers_log_path()
+    previous: dict[str, str] = {}
+    try:
+        previous = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        pass
+    for sha, digest in current.items():
+        if sha in previous and previous[sha] != digest:
+            print(
+                f"warning: layer digest changed for file sha256 {sha[:12]}: "
+                f"{previous[sha][:19]} -> {digest[:19]} (lost build determinism; the push "
+                f"uploads this layer again)"
+            )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({**previous, **current}, indent=2, sort_keys=True), encoding="utf-8")
+
+
+def publish() -> bool:
+    """docker push both tags. A failure warns and returns False; the local image stays usable."""
+    ok = True
+    # `latest` always points at the image being published, never at an older local copy.
+    _docker(["tag", image_ref(), latest_ref()])
+    for ref in (image_ref(), latest_ref()):
+        print(f"pushing {ref} ...")
+        if _docker(["push", ref], stream=True).returncode != 0:
+            ok = False
+            print(
+                f"warning: could not push {ref} (not logged in, no rights, or offline). "
+                f"Continuing with the local image; the next run retries the push."
+            )
+    return ok
+
+
+def _rebuild(host: dict[str, str], old_index: Mapping[str, str] | None) -> dict[str, str]:
+    """Recover and download missing weights, build, record layers. Returns the baked index."""
+    if not uses_containerd_store():
+        raise RuntimeError(CLASSIC_STORE_HELP)
+    manifest = manifest_checkpoints()
+    missing = sorted(set(manifest) - set(host))
+    if missing:
+        source = _recovery_source()
+        if source is not None:
+            recover_from_image(missing, source)
+            if old_index is None:
+                old_index = _label_weights(_labels(_inspect_local(source))) or {}
+        host = host_weights_index()
+        missing = sorted(set(manifest) - set(host))
+    if missing:
+        download_missing()
+        host = host_weights_index()
+        missing = sorted(set(manifest) - set(host))
+    if missing:
+        raise RuntimeError(
+            f"cannot build {image_ref()}: {len(missing)} manifest weight(s) are in neither the "
+            "existing image nor the download source, and a build would drop them:\n"
+            + "\n".join(f"    {name}" for name in missing)
+        )
+    dropped = sorted(set(old_index or {}) - set(manifest))
+    if dropped:
+        print(f"note: {len(dropped)} weight(s) of the old image are not in the manifest and are dropped:")
+        for name in dropped:
+            print(f"    {name}")
+    build_image(host)
+    record_layers(host)
+    return host
 
 
 _verified: WeightsSource | None = None
 
 
 def reset_verification() -> None:
-    """Forget the cached verification (for tests, or after mutating the checkout)."""
+    """Forget the cached result (for tests)."""
     global _verified
     _verified = None
 
 
-def ensure_image(
-    build: bool = True,
-    *,
-    rebuild: bool = False,
-    force: bool = False,
-    use_image_weights: bool = False,
-) -> WeightsSource:
-    """Ensure the image exists and its baked weights agree with the checkout.
+def ensure_image(build: bool = True, *, rebuild: bool = False) -> WeightsSource:
+    """Make the image for this checkout available locally and return its weights (plan section 6).
 
-    Auto-rebuilds when the checkout holds weights the image lacks, or when the
-    Dockerfile changed since the image was built, since neither rebuild can lose
-    anything. Refuses to rebuild when the image holds weights the checkout does
-    not (the image would be their only copy) unless ``force`` is set — pass
-    ``use_image_weights`` to skip the comparison and use the image as-is.
-    ``build=False`` refuses a stale-Dockerfile rebuild instead of running it.
+    ``build=False`` (``--no-docker-build``) still pulls, but stops where a build would be needed.
+    ``rebuild=True`` (``--rebuild-docker``) always rebuilds and publishes.
     """
     global _verified
-    if _verified is not None and not rebuild and not force:
+    if _verified is not None and not rebuild:
         return _verified
 
-    if not image_exists():
+    ref = image_ref()
+    host = host_weights_index()
+    local = _inspect_local(ref)
+    pulled = False
+    if local is None and _pull(ref):
+        pulled = True
+        local = _inspect_local(ref)
+    index = image_weights_index(ref) if local is not None else None
+
+    missing: list[str] = sorted(host)
+    if index is not None:
+        conflicts = _conflicts(host, index)
+        if conflicts:
+            raise RuntimeError(_conflict_error(conflicts))
+        missing = sorted(set(host) - set(index))
+        if missing and not pulled and _pull(ref):
+            # Another machine may have published the missing weights.
+            local = _inspect_local(ref)
+            index = image_weights_index(ref)
+            conflicts = _conflicts(host, index)
+            if conflicts:
+                raise RuntimeError(_conflict_error(conflicts))
+            missing = sorted(set(host) - set(index))
+
+    if rebuild or index is None or missing:
+        reason = (
+            "--rebuild-docker" if rebuild
+            else f"{ref} is not in the registry" if index is None
+            else f"{len(missing)} weight(s) in {models.PTH_DIR} are not in the image"
+        )
         if not build:
-            raise RuntimeError(
-                f"docker image {models.DOCKER_IMAGE} not found; build it first "
-                f"(docker build -f {DOCKERFILE} -t {models.DOCKER_IMAGE} {models.REPO_ROOT})"
-            )
-        build_image()
+            raise RuntimeError(f"a docker build is needed ({reason}) but --no-docker-build is set")
+        print(f"building {ref}: {reason}")
+        index = _rebuild(host, index)
+        publish()
+    elif _repo_digest(local) is None:
+        print(f"{ref} has no RepoDigests entry (never published); retrying the push")
+        publish()
 
-    image_index = image_weights_index()
-    current_id = image_id()
-    stale = _stale_reason()
-
-    if use_image_weights:
-        if stale:
-            print(f"warning: {stale}; using it as-is (--use-image-weights)")
-        _verified = WeightsSource(current_id, image_index, {}, False)
-        return _verified
-
-    if not _host_weights_present():
-        if not image_index:
-            raise RuntimeError(
-                f"no model weights found: {models.PTH_DIR} has none and the "
-                f"{models.DOCKER_IMAGE} image bakes none either.\n"
-                "    download them   python mmdeploy-convert/download_files.py\n"
-                "    then rebuild    --rebuild-image"
-            )
-        if stale:
-            raise RuntimeError(_stale_error(
-                stale, f"{models.PTH_DIR} is empty, so a rebuild would drop every baked weight"
-            ))
-        print(
-            f"note: no weights in {models.PTH_DIR}; using the {len(image_index)} "
-            f"baked into the {models.DOCKER_IMAGE} image"
-        )
-        _verified = WeightsSource(current_id, image_index, {}, False)
-        return _verified
-
-    host_index = host_weights_index()
-    drift = weights_drift(host_index, image_index)
-
-    if drift.is_clean and not stale and not rebuild and not force:
-        _verified = WeightsSource(current_id, image_index, host_index, True)
-        return _verified
-
-    if not drift.is_clean and not drift.rebuild_is_safe and not force:
-        raise RuntimeError(_drift_error(drift))
-
-    if stale and not build and not rebuild and not force:
-        raise RuntimeError(_stale_error(stale, "building is disabled (--no-build)"))
-
-    if drift.is_clean and stale and not rebuild and not force:
-        print(f"{stale}; rebuilding ...")
-    elif drift.is_clean:
-        print(f"rebuilding {models.DOCKER_IMAGE} (--rebuild-image) ...")
-    elif drift.rebuild_is_safe:
-        print(
-            f"{len(drift.only_in_host)} weight(s) in {models.PTH_DIR} are not baked into "
-            f"{models.DOCKER_IMAGE}; rebuilding ..."
-        )
-    else:
-        print(
-            f"rebuilding {models.DOCKER_IMAGE} with --force; "
-            f"{len(drift.only_in_image) + len(drift.changed)} baked weight(s) will be "
-            f"replaced or dropped"
-        )
-    build_image()
-
-    image_index = image_weights_index()
-    current_id = image_id()
-    _verified = WeightsSource(current_id, image_index, host_weights_index(), True)
+    _verified = WeightsSource((_inspect_local(ref) or {}).get("Id"), index, dict(host), True)
     return _verified
 
 
@@ -361,13 +712,13 @@ def container_weights_path(
     """Container path of a baked weight, refusing names the image does not hold.
 
     This is the only path a worker should be handed: reading weights from the
-    bind-mounted checkout would reintroduce the second source that baking is
-    meant to remove. If the name is not baked in, say so instead of falling back.
+    bind-mounted checkout would reintroduce a second source. If the name is not
+    baked in, say so instead of falling back.
     """
     if weights_source is not None and filename not in weights_source.index:
         raise RuntimeError(
-            f"weights {filename!r} are not baked into the {models.DOCKER_IMAGE} image. "
-            f"Restore {models.PTH_DIR / filename} and rebuild (--rebuild-image)."
+            f"weights {filename!r} are not baked into the {image_ref()} image. "
+            f"Add it to the download_files.py manifest and rebuild (--rebuild-docker)."
         )
     return f"{CONTAINER_PTH}/{filename}"
 
@@ -421,7 +772,7 @@ def run_worker(
     if gpus:
         command.append("--gpus")
         command.append("all")
-    command.append(models.DOCKER_IMAGE)
+    command.append(image_ref())
     command.append(f"{CONTAINER_REPO}/exporter/worker/{script}")
     command.extend(args)
     process = subprocess.Popen(

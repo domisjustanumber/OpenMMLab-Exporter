@@ -5,7 +5,23 @@ from types import SimpleNamespace
 
 import pytest
 
-from exporter import export_all, models
+from exporter import docker_runner, export_all, models
+
+
+@pytest.fixture(autouse=True)
+def _no_real_docker(monkeypatch):
+    """No test in this file may reach real Docker: every call is recorded and answered 'absent'."""
+    import subprocess
+
+    calls = []
+
+    def fake(args, *, env=None, stream=False):
+        calls.append(list(args))
+        return subprocess.CompletedProcess(["docker", *args], 1, "", "")
+
+    monkeypatch.setattr(docker_runner, "_docker", fake)
+    monkeypatch.setattr(docker_runner, "manifest_checkpoints", lambda: {})
+    return calls
 
 
 def test_parse_defaults():
@@ -40,11 +56,30 @@ def test_unknown_size_rejected():
         export_all.parse_args(["--sizes", "gigantic"])
 
 
-def test_parse_weights_management_flags():
+def test_parse_docker_flags():
     defaults = export_all.parse_args([])
-    assert not (defaults.rebuild_image or defaults.force or defaults.use_image_weights)
-    args = export_all.parse_args(["--rebuild-image", "--force", "--use-image-weights"])
-    assert args.rebuild_image and args.force and args.use_image_weights
+    assert not (defaults.rebuild_docker or defaults.no_docker_build)
+    args = export_all.parse_args(["--rebuild-docker"])
+    assert args.rebuild_docker and not args.no_docker_build
+    assert export_all.parse_args(["--no-docker-build"]).no_docker_build
+
+
+@pytest.mark.parametrize("flag", ["--no-build", "--rebuild-image", "--use-image-weights", "--force"])
+def test_legacy_docker_flags_are_gone(flag):
+    with pytest.raises(SystemExit) as excinfo:
+        export_all.parse_args([flag])
+    assert excinfo.value.code == 2
+
+
+@pytest.mark.parametrize("other", ["--no-docker-build", "--dry-run"])
+def test_rebuild_docker_contradictions_exit_2_before_any_work(other, monkeypatch):
+    def boom(*args, **kwargs):
+        raise AssertionError("work started")
+
+    monkeypatch.setattr(export_all.docker_runner, "ensure_image", boom)
+    with pytest.raises(SystemExit) as excinfo:
+        export_all.main(["--detectors", "--rebuild-docker", other])
+    assert excinfo.value.code == 2
 
 
 def test_build_matrix_batch_outer_precision_inner():
@@ -62,6 +97,13 @@ def test_dry_run_prints_matrix(capsys):
     assert export_all.main(["--detectors", "--sizes", "nano", "--batch", "1", "--dry-run"]) == 0
     out = capsys.readouterr().out
     assert "rtmdet-person-nano b1 fp16" in out
+    assert "image domscott/openmmlab-exporter:df-" in out
+
+
+def test_dry_run_makes_no_state_changing_docker_call(_no_real_docker, capsys):
+    assert export_all.main(["--detectors", "--sizes", "nano", "--batch", "1", "--dry-run"]) == 0
+    read_only = {("image", "inspect"), ("buildx", "imagetools"), ("info",)}
+    assert all(tuple(args[:2]) in read_only or tuple(args[:1]) in read_only for args in _no_real_docker)
 
 
 def test_medium_selection_dry_run_is_the_person_detector(capsys):
@@ -69,7 +111,8 @@ def test_medium_selection_dry_run_is_the_person_detector(capsys):
         "--detectors", "--sizes", "medium", "--batch", "1", "--dry-run",
     ]) == 0
     out = capsys.readouterr().out.splitlines()
-    assert out == ["rtmdet-person-medium b1 fp16"]
+    assert out[0] == "rtmdet-person-medium b1 fp16"
+    assert out[1].startswith("image ")
 
 
 def _fake_modules(monkeypatch, tmp_path):
@@ -111,7 +154,11 @@ def _fake_modules(monkeypatch, tmp_path):
                 "dropped_image_count": 0, "dropped_percent": 0.0}
 
     monkeypatch.setattr(export_all.export_onnx, "export_fp32_onnx", export_fp32)
-    monkeypatch.setattr(export_all.docker_runner, "ensure_image", lambda *args, **kwargs: None)
+    calls["ensure_image"] = []
+    monkeypatch.setattr(
+        export_all.docker_runner, "ensure_image",
+        lambda *args, **kwargs: calls["ensure_image"].append((args, kwargs)),
+    )
     monkeypatch.setattr(export_all.quantize, "export_fp16", fp16)
     monkeypatch.setattr(export_all.validation, "get_or_create_source_baseline", baseline)
     monkeypatch.setattr(export_all.validation, "validate_onnx_artifact", validate)
@@ -169,3 +216,32 @@ def test_main_skip_validation_flag(tmp_path, monkeypatch):
     from exporter import report
     payload = report.load_report(artifact)
     assert payload["performance"]["converted"]["ap"] is None
+
+
+def test_image_workflow_is_skipped_when_every_variant_is_reused(tmp_path, monkeypatch):
+    calls = _fake_modules(monkeypatch, tmp_path)
+    argv = ["--detectors", "--sizes", "nano", "--batch", "1", "--fp16",
+            "--exports-root", str(tmp_path / "exports"), "--coco-cache", str(tmp_path)]
+    assert export_all.main(argv) == 0
+    assert len(calls["ensure_image"]) == 1
+    assert export_all.main(argv) == 0
+    assert len(calls["ensure_image"]) == 1  # nothing needed the container
+
+
+def test_rebuild_docker_runs_the_workflow_even_when_everything_is_reused(tmp_path, monkeypatch):
+    calls = _fake_modules(monkeypatch, tmp_path)
+    argv = ["--detectors", "--sizes", "nano", "--batch", "1", "--fp16",
+            "--exports-root", str(tmp_path / "exports"), "--coco-cache", str(tmp_path)]
+    assert export_all.main(argv) == 0
+    assert export_all.main(argv + ["--rebuild-docker"]) == 0
+    assert calls["ensure_image"][-1][1] == {"build": True, "rebuild": True}
+
+
+def test_no_docker_build_reaches_the_image_workflow(tmp_path, monkeypatch):
+    calls = _fake_modules(monkeypatch, tmp_path)
+    assert export_all.main([
+        "--detectors", "--sizes", "nano", "--batch", "1", "--fp32", "--skip-validation",
+        "--no-docker-build", "--exports-root", str(tmp_path / "exports"),
+        "--coco-cache", str(tmp_path),
+    ]) == 0
+    assert calls["ensure_image"][0][1] == {"build": False, "rebuild": False}
