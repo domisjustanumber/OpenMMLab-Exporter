@@ -54,5 +54,20 @@ CPU, 200 COCO val2017 images, batch 1, fp32, ms per image:
 | `rtmdet-person-medium_b1_fp32` | 6.61 | 65.38 | **0.24** | 0.46 | 13.8 |
 
 The NMS decode costs a fraction of a millisecond at the runtime threshold, consistent with
-[0016](0016-ingraph-nms-at-runtime-thresholds.md). The published reports for all 8 person artifacts were
-regenerated with this definition (see the overview in `exports/`).
+[0016](0016-ingraph-nms-at-runtime-thresholds.md).
+
+All 8 person reports regenerated with this definition (overview `exports/report-overview-20261021T014451Z.*`;
+CPU, 200 COCO images, ms per image):
+
+| Artifact | ONNX AP (ΔAP) | preprocess | inference | postprocess (NMS) | FPS |
+|---|---|---|---|---|---|
+| `rtmdet-person-nano_b1_fp32` | 0.4036 (+0.0003) | 1.89 | 4.44 | 0.13 | 155.0 |
+| `rtmdet-person-nano_b1_fp16` | 0.4035 (+0.0002) | 2.00 | 3.95 | 0.32 | 159.6 |
+| `rtmdet-person-nano_b2_fp32` | 0.4036 (+0.0004) | 1.90 | 2.90 | 0.12 | 203.5 |
+| `rtmdet-person-nano_b2_fp16` | 0.4036 (+0.0003) | 1.90 | 3.05 | 0.11 | 197.5 |
+| `rtmdet-person-medium_b1_fp32` | 0.6255 (+0.0000) | 6.71 | 66.62 | 0.28 | 13.6 |
+| `rtmdet-person-medium_b1_fp16` | 0.6254 (−0.0001) | 6.80 | 67.25 | 0.28 | 13.5 |
+| `rtmdet-person-medium_b2_fp32` | 0.6255 (+0.0001) | 6.63 | 66.45 | 0.16 | 13.7 |
+| `rtmdet-person-medium_b2_fp16` | 0.6253 (−0.0001) | 6.73 | 68.21 | 0.17 | 13.3 |
+
+fp16 doesn't speed up CPU inference: the CPU provider computes these graphs in fp32 anyway.
