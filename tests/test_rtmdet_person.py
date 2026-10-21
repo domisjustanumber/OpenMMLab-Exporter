@@ -461,13 +461,18 @@ def test_model_and_subject_blocks(adapter) -> None:
 
 
 def test_notes_have_only_measured_sentences(adapter) -> None:
-    notes = adapter.notes(NANO, "fp16")
-    assert set(notes) == {"accuracy_notes", "performance_notes"}
-    text = " ".join(notes.values())
-    assert "faster-coco-eval" not in text and "pycocotools" not in text
-    assert "0.0002" in notes["accuracy_notes"]
-    assert "0.7" in notes["performance_notes"] and "0.6 ms" in notes["performance_notes"]
-    assert "<" not in text  # no placeholder left from the plan draft
+    fp32 = adapter.notes(NANO, "fp32")
+    assert set(fp32) == {"accuracy_notes", "performance_notes"}
+    # fp32 vs the source: decode difference (0009) and scorer parity (measured 2026-10-21, 0029).
+    assert "0.0002" in fp32["accuracy_notes"]
+    assert "pycocotools" in fp32["accuracy_notes"] and "6 decimal places" in fp32["accuracy_notes"]
+    assert "0.7" in fp32["performance_notes"] and "0.6 ms" in fp32["performance_notes"]
+    # fp16 vs its fp32 parent: same decode and scorer, so the decode note does not apply.
+    fp16 = adapter.notes(NANO, "fp16")
+    assert "fp32 parent" in fp16["accuracy_notes"] and "0.0004" in fp16["accuracy_notes"]
+    assert "mmdet decode" not in fp16["accuracy_notes"]
+    for text in (*fp32.values(), *fp16.values()):
+        assert "<" not in text  # no placeholder left from the plan draft
 
 
 # --------------------------------------------------------------------------- sidecar parity

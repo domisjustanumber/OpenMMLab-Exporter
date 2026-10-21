@@ -177,7 +177,15 @@ ACCURACY_NOTES = (
     "This decode keeps the top candidates of each feature level and clamps the boxes before NMS. "
     "The ONNX score uses the sidecar decode. "
     "This decode keeps all candidates and clamps the boxes after NMS. "
-    "Measured AP difference: 0.0002 or less."
+    "Measured AP difference: 0.0002 or less. "
+    "The source score uses pycocotools. The ONNX score uses faster-coco-eval. "
+    "On the same detections, the two scorers give the same AP to 6 decimal places."
+)
+# fp16 is compared with its fp32 parent: same decode, same scorer (decisions 0013, 0017, 0029).
+FP16_ACCURACY_NOTES = (
+    "The fp16 artifact is compared with its fp32 parent. Both use the same decode and the same scorer. "
+    "The conversion keeps float32 inputs and outputs and clamps small constants into the fp16 range. "
+    "Measured AP difference to the fp32 parent: 0.0004 or less."
 )
 PERFORMANCE_NOTES = (
     "The end-to-end time includes the ONNX NonMaxSuppression decode at score threshold 0.7. "
@@ -188,12 +196,14 @@ PERFORMANCE_NOTES = (
 
 
 def notes(identity: RtmdetPersonIdentity, precision: str) -> dict[str, str | None]:
-    """The model report notes (D23)."""
-    return {"accuracy_notes": ACCURACY_NOTES, "performance_notes": PERFORMANCE_NOTES}
+    """The model report notes (D23). Each note explains the comparison with that artifact's parent."""
+    accuracy = FP16_ACCURACY_NOTES if precision == "fp16" else ACCURACY_NOTES
+    return {"accuracy_notes": accuracy, "performance_notes": PERFORMANCE_NOTES}
 
 
 __all__ = [
     "ACCURACY_NOTES",
+    "FP16_ACCURACY_NOTES",
     "CHECKPOINT_FORMAT",
     "DECODE_KEY",
     "ONNX_FORMAT",
