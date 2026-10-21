@@ -469,8 +469,80 @@ def test_one_performance_report_per_provider_also_when_unavailable(world: World)
     assert measured["protocol"]["timing_scope"] == "end_to_end"
     assert measured["protocol"]["excluded_stages"] == ["letterbox"]
     record = measured["performance"]["records"][0]
-    assert set(record["timing"]["stage_ms_per_image"]) == {"preprocess", "inference", "decode"}
+    assert set(record["timing"]["stages_ms_per_image"]) == {"preprocess", "inference", "postprocess"}
     assert {r["mode"] for r in measured["performance"]["records"]} == {"device", "host"}
+
+
+def test_performance_records_have_stages_providers_and_the_letterbox_time(world: World) -> None:
+    assert world.run("--sizes", "nano", "--fp32", "--skip-validation", "--benchmark-providers", "cpu",
+                     *FAST_BENCH) == 0
+    (report,) = world.reports("benchmark_report", benchmark_type="performance")
+    assert report["protocol"]["stage_definitions"] == benchmark_module.STAGE_DEFINITIONS
+    for record in report["performance"]["records"]:
+        timing = record["timing"]
+        assert "stage_ms_per_image" not in timing
+        stages = timing["stages_ms_per_image"]
+        assert list(stages) == ["preprocess", "inference", "postprocess"]
+        assert all(isinstance(value, float) and value >= 0 for value in stages.values())
+        assert sum(stages.values()) <= timing["ms_per_image"] * 1.05
+        assert timing["stage_providers"] == {"preprocess": None, "inference": "CPUExecutionProvider",
+                                             "postprocess": "CPUExecutionProvider"}
+        assert set(timing["excluded_ms_per_image"]) == {"letterbox"}
+        assert timing["excluded_ms_per_image"]["letterbox"] >= 0
+
+
+def test_performance_dataset_states_the_images_and_no_annotations(world: World) -> None:
+    assert world.run("--sizes", "nano", "--fp32", "--skip-validation", "--benchmark-providers", "cpu",
+                     *FAST_BENCH) == 0
+    (report,) = world.reports("benchmark_report", benchmark_type="performance")
+    dataset = report["dataset"]
+    assert (dataset["name"], dataset["split"]) == ("coco-val2017", "val2017")
+    assert dataset["annotation_file"] is None and dataset["categories"] is None
+    assert dataset["annotation_sha256"] is None
+    assert dataset["image_list_sha256"] and dataset["selection"].startswith("stride sample of")
+
+
+def test_source_pass_writes_no_stage_split(world: World) -> None:
+    assert world.run("--sizes", "nano", "--fp32") == 0
+    (source,) = [r for r in world.reports("benchmark_report", benchmark_type="accuracy")
+                 if r["subject"]["subject_id"] == "fake-det-nano_source"]
+    (record,) = source["performance"]["records"]
+    assert record["timing"]["stages_ms_per_image"] == {"preprocess": None, "inference": None, "postprocess": None}
+    assert "stage_providers" not in record["timing"]
+    assert "stage_definitions" not in source["protocol"]
+
+
+def test_onnx_accuracy_pass_has_its_own_stage_definitions(world: World) -> None:
+    assert world.run("--sizes", "nano", "--fp32") == 0
+    (onnx_report,) = [r for r in world.reports("benchmark_report", benchmark_type="accuracy")
+                      if r["subject"]["format"] == "onnx"]
+    assert onnx_report["protocol"]["stage_definitions"] == accuracy_module.ACCURACY_STAGE_DEFINITIONS
+    assert "letterbox" in onnx_report["protocol"]["stage_definitions"]["host"]["preprocess"]
+    (record,) = onnx_report["performance"]["records"]
+    timing = record["timing"]
+    assert record["mode"] == "host"
+    assert all(value is not None and value >= 0 for value in timing["stages_ms_per_image"].values())
+    assert timing["stage_providers"] == {"preprocess": None, "inference": "CUDAExecutionProvider",
+                                         "postprocess": "CUDAExecutionProvider"}
+    assert "excluded_ms_per_image" not in timing
+
+
+def test_accuracy_datasets_and_model_reports_state_the_annotations(world: World) -> None:
+    assert world.run("--sizes", "nano") == 0
+    annotation = world.data / "coco" / "annotations" / "instances_val2017.json"
+    for report in world.reports("benchmark_report", benchmark_type="accuracy"):
+        dataset = report["dataset"]
+        assert (dataset["name"], dataset["split"]) == ("coco-val2017", "val2017")
+        assert dataset["annotation_file"] == "instances_val2017.json"
+        assert dataset["categories"] == [{"id": 1, "name": "person"}]
+        assert dataset["annotation_sha256"] == coco_dataset_module.annotation_sha256(annotation)
+    models = world.reports("model_report")
+    assert len(models) == 3
+    for model in models:
+        own = model["accuracy"]["self"]["snapshot"]["dataset"]
+        assert model["dataset"] == {key: own[key] for key in model["dataset"]}
+        assert model["dataset"]["split"] == "val2017"
+        assert model["dataset"]["categories"] == [{"id": 1, "name": "person"}]
 
 
 # --------------------------------------------------------------------------- export-only families

@@ -286,6 +286,8 @@ def test_accuracy_methods_follow_d6(adapter, tmp_path: Path) -> None:
     with pytest.raises(NotImplementedError, match="D6"):
         adapter.evaluation(M)
     with pytest.raises(NotImplementedError, match="D6"):
+        adapter.dataset(M)
+    with pytest.raises(NotImplementedError, match="D6"):
         adapter.category_map()
     assert adapter.reference_ap(M) is None
     assert adapter.thresholds("fp32") == {"warn_ap": 0.005, "fail_ap": 0.005}

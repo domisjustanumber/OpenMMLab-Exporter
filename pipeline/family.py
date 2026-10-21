@@ -118,6 +118,28 @@ class SourceResult(TypedDict):
     gpu_uuid: str | None
 
 
+class Category(TypedDict):
+    """One category of a dataset: the dataset id and its name."""
+
+    id: int
+    name: str
+
+
+class DatasetDescription(TypedDict):
+    """The dataset that the accuracy passes score against, for the report ``dataset`` blocks.
+
+    ``annotation_file`` is the file name only, never a local path. ``categories`` are the categories
+    that the passes score, with the ids of ``evaluation()["category_ids"]``. The pipeline adds the
+    image selection and the hashes. A performance pass reads no annotations: its block keeps
+    ``name`` and ``split`` and sets the annotation fields to ``None``.
+    """
+
+    name: str
+    split: str
+    annotation_file: str
+    categories: list[Category]
+
+
 class Thresholds(TypedDict):
     """The accuracy comparison thresholds of one precision (D5). There is no warn band: warn == fail."""
 
@@ -198,6 +220,9 @@ class FamilyAdapter(Protocol):
     def evaluation(self, identity: ModelIdentity) -> dict[str, Any]:
         """Return the evaluation settings that the source pass and the ONNX passes share."""
 
+    def dataset(self, identity: ModelIdentity) -> DatasetDescription:
+        """Return the dataset of the accuracy and performance passes (name, split, annotation file, categories)."""
+
     def onnx_input(self, identity: ModelIdentity) -> OnnxInput:
         """Return the host preprocessing of the ONNX passes."""
 
@@ -251,9 +276,11 @@ def check_adapter(adapter: object) -> list[str]:
 
 __all__ = [
     "Capabilities",
+    "Category",
     "Checkpoint",
     "ConfigSidecar",
     "CreationStep",
+    "DatasetDescription",
     "Detection",
     "FamilyAdapter",
     "ModelIdentity",

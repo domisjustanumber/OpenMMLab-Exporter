@@ -2,17 +2,24 @@
 
 This module uses ASD-STE100 Simplified Technical English.
 
-Timing scope ``end_to_end`` (D8, decision 0018): each timed batch does the preprocessing after the
-letterbox (normalize and stack), the inference and the sidecar decode at the run-time threshold. The
-letterbox resize runs one time before the passes, outside the timed region. The protocol records it
-as ``excluded_stages: ["letterbox"]``. ``onnx_runtime.throughput.StageTimer`` splits the time into
-``preprocess``, ``inference`` and ``decode``.
+Timing scope ``end_to_end`` (D8, decisions 0018 and 0034): each timed batch does the preprocessing
+after the letterbox, the inference and the sidecar decode at the run-time threshold. The letterbox
+runs one time before the passes, outside the timed region. The protocol records it as
+``excluded_stages: ["letterbox"]``, and each record has its time in ``timing.excluded_ms_per_image``.
 
-Two modes:
+``onnx_runtime.throughput.StageTimer`` splits the timed region into ``preprocess``, ``inference``
+and ``postprocess``. :data:`STAGE_DEFINITIONS` says which work each stage holds in each mode. The
+boundaries follow the Ultralytics validator (0018), so the figures stay comparable with YOLO26:
 
-- ``host``: ``session.run`` with numpy input and output.
-- ``device``: IO binding with the outputs on the device of the provider, then one copy to the host
-  for the decode.
+- ``device``: preprocess is the normalization, the stacking, the IO binding set-up and an explicit
+  host-to-device copy of the input (``OrtValue.ortvalue_from_numpy``). Inference is
+  ``run_with_iobinding`` only. Postprocess is ``copy_outputs_to_cpu`` and the decode.
+- ``host``: preprocess is the normalization and the stacking. Inference is ``session.run``, with the
+  internal copies of ONNX Runtime. Postprocess is the decode.
+
+``timing.stage_providers`` names the execution provider of each stage. Preprocess runs in numpy on
+the host (``None``). Inference runs on the provider of the session. Postprocess names the provider
+of the decode graph: a TensorRT RTX pass decodes on CUDA, an OpenVINO pass decodes on CPU.
 
 A provider that is not available writes an ``unavailable`` report. A provider whose modes all fail
 writes an ``error`` report. A CPU timing never replaces another provider.
@@ -22,6 +29,7 @@ from __future__ import annotations
 
 import gc
 import logging
+import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -30,12 +38,12 @@ from typing import Any
 import numpy as np
 
 from onnx_runtime.preprocess import letterbox, load_image_bgr, make_normalizer, stack_batch
-from onnx_runtime.providers import resolve_provider
+from onnx_runtime.providers import provider_spec, resolve_provider
 from onnx_runtime.session import create_session
 from onnx_runtime.throughput import StageTimer, run_passes
 from skellybench import PerformanceProtocol, build_benchmark_report, write_benchmark_report
 
-from .accuracy import subject
+from .accuracy import dataset_block, subject
 from .artifacts import ArtifactInfo
 from .coco_dataset import performance_images
 from .decoders import build_decoder, decoder_provider
@@ -45,6 +53,26 @@ from .run_context import RunContext
 
 LOGGER = logging.getLogger("openmmlab_exporter")
 EXCLUDED_STAGES = ("letterbox",)
+STAGES = ("preprocess", "inference", "postprocess")
+"""The timed stages of ``timing.stages_ms_per_image``, in pipeline order."""
+
+STAGE_DEFINITIONS: dict[str, dict[str, str]] = {
+    "device": {
+        "preprocess": "Normalization and NCHW stacking of the letterboxed batch, the IO binding set-up, "
+                      "and the host-to-device copy of the input.",
+        "inference": "The session run only.",
+        "postprocess": "The device-to-host copy of the outputs, then the sidecar decode "
+                       "(NMS, unprojection, clamping).",
+        "letterbox": "Excluded. Timed separately.",
+    },
+    "host": {
+        "preprocess": "Normalization and NCHW stacking of the letterboxed batch.",
+        "inference": "session.run only. It also holds the internal input and output copies of ONNX Runtime.",
+        "postprocess": "The sidecar decode (NMS, unprojection, clamping).",
+        "letterbox": "Excluded. Timed separately.",
+    },
+}
+"""What each stage holds, for each mode. The text is the skellybench reference text (0034)."""
 
 
 @dataclass(frozen=True)
@@ -68,7 +96,7 @@ def end_to_end_protocol(
     max_pass_seconds: float = 30.0,
     cpu_threads: int = 0,
 ) -> PerformanceProtocol:
-    """Return the D8 performance protocol: ``end_to_end`` without the letterbox."""
+    """Return the D8 performance protocol: ``end_to_end`` without the letterbox, with the stage texts."""
     return PerformanceProtocol(
         images=images,
         warmup_passes=warmup_passes,
@@ -78,15 +106,18 @@ def end_to_end_protocol(
         cpu_threads=cpu_threads,
         timing_scope="end_to_end",
         excluded_stages=EXCLUDED_STAGES,
+        stage_definitions=STAGE_DEFINITIONS,
     )
 
 
 @dataclass(frozen=True)
 class LetterboxedBatch:
-    """One batch after the letterbox: the canvases and their metadata."""
+    """One batch after the letterbox: the canvases, their metadata and the letterbox time."""
 
     canvases: tuple[np.ndarray, ...]
     metas: tuple[Any, ...]
+    letterbox_seconds: float = 0.0
+    """The time of the letterbox calls of this batch. The image load is not in it."""
 
 
 def letterbox_batches(
@@ -95,18 +126,56 @@ def letterbox_batches(
     batch_size: int,
     onnx_input: Mapping[str, Any],
     load_image: Callable[[Path], np.ndarray] = load_image_bgr,
+    clock: Callable[[], float] = time.perf_counter,
 ) -> list[LetterboxedBatch]:
-    """Load and letterbox complete batches one time, outside every timed region."""
+    """Load and letterbox complete batches one time, outside every timed region.
+
+    The function times each letterbox call. The image load is not in that time.
+    """
     target_hw = (int(onnx_input["height"]), int(onnx_input["width"]))
     batches: list[LetterboxedBatch] = []
     for start in range(0, len(paths) - batch_size + 1, batch_size):
         canvases, metas = [], []
+        seconds = 0.0
         for path in paths[start : start + batch_size]:
-            canvas, meta = letterbox(load_image(path), target_hw, onnx_input.get("resize"))
+            image = load_image(path)
+            started = clock()
+            canvas, meta = letterbox(image, target_hw, onnx_input.get("resize"))
+            seconds += clock() - started
             canvases.append(canvas)
             metas.append(meta)
-        batches.append(LetterboxedBatch(tuple(canvases), tuple(metas)))
+        batches.append(LetterboxedBatch(tuple(canvases), tuple(metas), seconds))
     return batches
+
+
+def letterbox_ms_per_image(batches: Sequence[LetterboxedBatch]) -> float:
+    """Return the mean letterbox time per image of *batches*, in milliseconds."""
+    images = sum(len(batch.canvases) for batch in batches)
+    seconds = sum(batch.letterbox_seconds for batch in batches)
+    return round(seconds * 1000.0 / images, 4) if images else 0.0
+
+
+def stage_timing(
+    timing: Mapping[str, Any],
+    *,
+    stage_providers: Mapping[str, str | None],
+    excluded_ms_per_image: Mapping[str, float] | None = None,
+) -> dict[str, Any]:
+    """Return *timing* with the skellybench stage fields.
+
+    ``stages_ms_per_image`` gets exactly :data:`STAGES`. A stage that the runner did not time is
+    ``None``. A stage name that is not in :data:`STAGES` raises ``ValueError``.
+    """
+    result = dict(timing)
+    measured = dict(result.pop("stages_ms_per_image", None) or {})
+    unknown = sorted(set(measured) - set(STAGES))
+    if unknown:
+        raise ValueError(f"unknown timing stages {unknown}; expected {list(STAGES)}")
+    result["stages_ms_per_image"] = {stage: measured.get(stage) for stage in STAGES}
+    result["stage_providers"] = {stage: stage_providers.get(stage) for stage in STAGES}
+    if excluded_ms_per_image is not None:
+        result["excluded_ms_per_image"] = dict(excluded_ms_per_image)
+    return result
 
 
 def _write(
@@ -153,30 +222,43 @@ def _runner(
     normalize: Callable[[np.ndarray], np.ndarray],
     decode: Callable[[Mapping[str, np.ndarray], Sequence[Any]], Any],
     timer: StageTimer,
+    device_id: int = 0,
 ) -> Callable[[int], None]:
+    """Return the runner of one mode. The stage boundaries follow :data:`STAGE_DEFINITIONS`."""
     session = bundle.session
     names = [str(output.name) for output in session.get_outputs()]
 
-    def infer(tensor: np.ndarray) -> dict[str, np.ndarray]:
-        if mode == "device":
+    def run_device(index: int) -> None:
+        batch = batches[index % len(batches)]
+        with timer.stage("preprocess"):
+            tensor = stack_batch([normalize(canvas) for canvas in batch.canvases])
             binding = session.io_binding()
-            binding.bind_cpu_input(bundle.input_name, tensor)
+            # The explicit upload puts the host-to-device copy in preprocess. When the binding
+            # device is "cpu", the value stays on the host and nothing is copied.
+            value = ort.OrtValue.ortvalue_from_numpy(tensor, bundle.binding_device, device_id)
+            binding.bind_ortvalue_input(bundle.input_name, value)
             for name in names:
                 binding.bind_output(name, bundle.binding_device)
+        with timer.stage("inference"):
             session.run_with_iobinding(binding)
-            return dict(zip(names, binding.copy_outputs_to_cpu(), strict=True))
-        return dict(zip(names, session.run(None, {bundle.input_name: tensor}), strict=True))
+        with timer.stage("postprocess"):
+            outputs = dict(zip(names, binding.copy_outputs_to_cpu(), strict=True))
+            decode(outputs, batch.metas)
 
-    def run(index: int) -> None:
+    def run_host(index: int) -> None:
         batch = batches[index % len(batches)]
         with timer.stage("preprocess"):
             tensor = stack_batch([normalize(canvas) for canvas in batch.canvases])
         with timer.stage("inference"):
-            outputs = infer(tensor)
-        with timer.stage("decode"):
-            decode(outputs, batch.metas)
+            raw = session.run(None, {bundle.input_name: tensor})
+        with timer.stage("postprocess"):
+            decode(dict(zip(names, raw, strict=True)), batch.metas)
 
-    return run
+    if mode == "device":
+        return run_device
+    if mode == "host":
+        return run_host
+    raise ValueError(f"unknown benchmark mode {mode!r}; expected 'device' or 'host'")
 
 
 def run_benchmark(
@@ -199,8 +281,10 @@ def run_benchmark(
     subject_block = subject(adapter, identity, spec.batch, spec.precision, info.artifact)
     onnx_input = dict(adapter.onnx_input(identity))
     onnx_decode = dict(adapter.onnx_decode(identity))
-    paths, dataset = performance_images(image_paths, count=int(protocol.images), batch_size=spec.batch)
+    paths, images_block = performance_images(image_paths, count=int(protocol.images), batch_size=spec.batch)
+    dataset = dataset_block(adapter, identity, images_block, annotations=False)
     batches = letterbox_batches(paths, batch_size=spec.batch, onnx_input=onnx_input, load_image=load_image)
+    excluded = {"letterbox": letterbox_ms_per_image(batches)}
     normalize = make_normalizer(str(onnx_input.get("normalization")), str(onnx_input.get("color_format")))
     protocol_block = protocol.block(batch_size=spec.batch)
     ort = ort_module
@@ -230,9 +314,15 @@ def run_benchmark(
                 decode_on = decoder_provider(provider)
                 decoder = build_decoder(onnx_decode, provider=decode_on, device_id=0, output_ranks=ranks)
                 timer = StageTimer()
-                runner = _runner(ort, bundle, batches, mode=mode, normalize=normalize, decode=decoder, timer=timer)
-                timing = run_passes(runner, batch_count=len(batches), batch_rows=spec.batch,
-                                    protocol=protocol.as_dict(), stage_timer=timer)
+                runner = _runner(ort, bundle, batches, mode=mode, normalize=normalize, decode=decoder, timer=timer,
+                                 device_id=0)
+                timing = stage_timing(
+                    run_passes(runner, batch_count=len(batches), batch_rows=spec.batch,
+                               protocol=protocol.as_dict(), stage_timer=timer),
+                    stage_providers={"preprocess": None, "inference": str(bundle.ep_name),
+                                     "postprocess": provider_spec(decode_on).ep_name},
+                    excluded_ms_per_image=excluded,
+                )
                 if execution is None:
                     execution = ort_execution(ctx.host, ctx.cuda_devices, provider, bundle=bundle, ort_module=ort)
                 records.append({
@@ -271,7 +361,11 @@ __all__ = [
     "EXCLUDED_STAGES",
     "LetterboxedBatch",
     "PerformanceResult",
+    "STAGES",
+    "STAGE_DEFINITIONS",
     "end_to_end_protocol",
     "letterbox_batches",
+    "letterbox_ms_per_image",
     "run_benchmark",
+    "stage_timing",
 ]

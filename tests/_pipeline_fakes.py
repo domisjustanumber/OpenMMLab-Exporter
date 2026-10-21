@@ -187,6 +187,12 @@ class FakeAdapter:
     def evaluation(self, identity):
         return {"annotation": "instances_val2017.json", "category_ids": [1], "iou_type": "bbox", "max_dets": 100}
 
+    def dataset(self, identity):
+        if not self.capabilities["accuracy"] and not self.capabilities["performance"]:
+            raise NotImplementedError("export only")
+        return {"name": "coco-val2017", "split": "val2017", "annotation_file": "instances_val2017.json",
+                "categories": [{"id": 1, "name": "person"}]}
+
     def onnx_input(self, identity):
         return {"height": SIDE, "width": SIDE, "resize": dict(DEFAULT_RESIZE), "normalization": "imagenet_bgr",
                 "color_format": "bgr"}
@@ -363,16 +369,18 @@ class FakeSession:
 
 
 class FakeBinding:
-    """An IO binding: CPU input, outputs copied to the host on request."""
+    """An IO binding: an ``OrtValue`` input, outputs copied to the host on request."""
 
     def __init__(self, session: FakeSession) -> None:
         self.session = session
         self.inputs: dict[str, Any] = {}
+        self.values: list[tuple[str, Any]] = []
         self.bound: list[tuple[str, str]] = []
         self.outputs: list[Any] = []
 
-    def bind_cpu_input(self, name, array):
-        self.inputs[name] = array
+    def bind_ortvalue_input(self, name, value):
+        self.values.append((name, value))
+        self.inputs[name] = value.numpy()
 
     def bind_output(self, name, device):
         self.bound.append((name, device))
@@ -382,8 +390,11 @@ class FakeBinding:
 
 
 def fake_bundle(session: Any, provider: str = "cuda") -> SimpleNamespace:
-    return SimpleNamespace(session=session, input_name="input", ep_name="CUDAExecutionProvider",
-                           providers=["CUDAExecutionProvider", "CPUExecutionProvider"], provider_options={},
+    from onnx_runtime.providers import provider_spec
+
+    ep_name = provider_spec(provider).ep_name
+    return SimpleNamespace(session=session, input_name="input", ep_name=ep_name,
+                           providers=[ep_name, "CPUExecutionProvider"], provider_options={},
                            create_ms=1.0, first_inference_ms=0.5, binding_device="cpu", library_path=None,
                            registration_name=None)
 

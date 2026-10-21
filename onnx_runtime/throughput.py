@@ -70,8 +70,9 @@ def run_passes(
     """Warm up, then time adaptive passes over a preloaded batch pool.
 
     Each pass runs for at least ``min_pass_seconds`` and at most ``max_pass_seconds``.
-    When *stage_timer* is given, the result adds ``stage_ms_per_image``: the mean time of
-    each stage the runner timed, per image.
+    When *stage_timer* is given, the result adds ``stages_ms_per_image``: the mean time of
+    each stage the runner timed, per image. The end-to-end figures (``images_per_second``,
+    ``ms_per_image``) come from the pass clock only. They do not depend on the stage names.
     """
     if batch_count < 1:
         raise ValueError("batch_count must be >= 1")
@@ -144,7 +145,7 @@ def run_passes(
         "pass_seconds_max": round(max(pass_ms) / 1000.0, 4),
     }
     if stage_timer is not None:
-        result["stage_ms_per_image"] = {
+        result["stages_ms_per_image"] = {
             name: round(seconds * 1000.0 / total_images, 4)
             for name, seconds in stage_timer.seconds.items()
         }

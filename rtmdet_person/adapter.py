@@ -132,6 +132,10 @@ class RtmdetPersonAdapter:
         """Return the shared evaluation settings: person category, bbox, 100 detections."""
         return model_report.evaluation()
 
+    def dataset(self, identity: RtmdetPersonIdentity) -> dict[str, Any]:
+        """Return COCO val2017, ``instances_val2017.json``, category 1 person."""
+        return model_report.dataset()
+
     def onnx_input(self, identity: RtmdetPersonIdentity) -> dict[str, Any]:
         """Return the host preprocessing: letterbox, ``imagenet_bgr``, BGR."""
         return model_report.onnx_input(identity)

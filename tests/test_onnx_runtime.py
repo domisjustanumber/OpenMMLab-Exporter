@@ -425,7 +425,7 @@ def test_run_passes_is_adaptive_and_reports_images_per_second() -> None:
     assert timing["iterations"] == 4
     assert timing["batch_ms_p50"] <= timing["batch_ms_p95"] <= timing["batch_ms_p99"]
     assert timing["pass_seconds_min"] <= timing["pass_seconds_max"]
-    assert "stage_ms_per_image" not in timing
+    assert "stages_ms_per_image" not in timing
 
 
 def test_run_passes_times_stages_and_excludes_untimed_work() -> None:
@@ -455,7 +455,7 @@ def test_run_passes_times_stages_and_excludes_untimed_work() -> None:
     )
     # warmup time was reset; one timed iteration of two images
     assert timing["iterations"] == 1
-    assert timing["stage_ms_per_image"] == {
+    assert timing["stages_ms_per_image"] == {
         "preprocess": pytest.approx(0.5),
         "inference": pytest.approx(2.0),
         "postprocess": pytest.approx(1.0),

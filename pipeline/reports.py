@@ -8,6 +8,8 @@ This module uses ASD-STE100 Simplified Technical English.
   (D5: no warn band). The parent pass can come from an earlier run (a reused source pass, D11). The
   report then has ``accuracy.parent_run_id``.
 - The notes of the adapter (D23) go into the model report.
+- The top-level ``dataset`` block of a model report comes from the dataset of its own accuracy pass
+  (``accuracy.self``), through ``skellybench.blocks.build_model_dataset``.
 - The source model report is written one time for each checkpoint. Its accuracy is the smallest
   batch of the run that writes it.
 - A replaced model report moves to ``superseded/<created_run_id>/``.
@@ -24,6 +26,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
+from skellybench import blocks
 from skellybench import (
     accuracy_entry,
     build_model_report,
@@ -75,6 +78,11 @@ def checkpoint_step(checkpoint: CheckpointInfo, *, image_ref: str | None, run_id
     }
 
 
+def model_dataset(entry: Mapping[str, Any]) -> dict[str, Any]:
+    """Return the model report ``dataset`` block from the accuracy entry of ``accuracy.self``."""
+    return blocks.build_model_dataset(entry["snapshot"]["dataset"])
+
+
 def _creation(ctx: RunContext, checkpoint: CheckpointInfo, *, parent: Mapping[str, Any] | None,
               steps: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     return {
@@ -102,13 +110,15 @@ def write_source_model_report(
     if not result.measured:
         ctx.warn(f"model report not written for {report_id}: source accuracy {result.status} ({result.reason})")
         return None
+    self_entry = accuracy_entry(family_dir, result.json_path)
     report = build_model_report(
         report_id=report_id,
         created_run_id=ctx.run_id,
         model={**dict(adapter.model_block(identity, None, None)), "artifact": checkpoint.artifact},
         creation=_creation(ctx, checkpoint, parent=None,
                            steps=[checkpoint_step(checkpoint, image_ref=image_ref, run_id=ctx.run_id)]),
-        accuracy_self=accuracy_entry(family_dir, result.json_path),
+        accuracy_self=self_entry,
+        dataset=model_dataset(self_entry),
     )
     return write_model_report(family_dir, report).json
 
@@ -162,6 +172,7 @@ def write_onnx_model_report(
         creation=_creation(ctx, checkpoint, parent=parent, steps=info.steps),
         accuracy_self=self_entry,
         accuracy_parent=parent_entry,
+        dataset=model_dataset(self_entry),
         comparison=comparison,
         parent_run_id=parent_run_id if parent_run_id != ctx.run_id else None,
         accuracy_notes=notes.get("accuracy_notes") or None,
@@ -279,6 +290,7 @@ __all__ = [
     "check_source_checkpoint",
     "checkpoint_source",
     "checkpoint_step",
+    "model_dataset",
     "rebuild_reports",
     "source_subject_id",
     "supersede",

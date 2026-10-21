@@ -8,7 +8,8 @@ value that crosses the boundary is plain data.
 
 The family is export only (D6): ``capabilities`` has both flags False. The accuracy methods exist
 because the interface requires them. These raise ``NotImplementedError`` because nothing meaningful
-exists for them: ``source_key``, ``run_source_validation``, ``evaluation`` and ``category_map``.
+exists for them: ``source_key``, ``run_source_validation``, ``evaluation``, ``dataset`` and
+``category_map``.
 These return data: ``onnx_input``, ``onnx_decode`` (the sidecar declaration), ``thresholds`` and
 ``reference_ap`` (``None``).
 
@@ -122,6 +123,10 @@ class RtmwAdapter:
     def evaluation(self, identity: RtmwIdentity) -> dict[str, Any]:
         """Raise ``NotImplementedError``: the COCO-17 scorer does not score COCO-WholeBody (D6, 0002)."""
         raise NotImplementedError(model_report.D6_MESSAGE.format(what="evaluation settings"))
+
+    def dataset(self, identity: RtmwIdentity) -> dict[str, Any]:
+        """Raise ``NotImplementedError``: no pass reads a dataset, and the family writes no reports (D6)."""
+        raise NotImplementedError(model_report.D6_MESSAGE.format(what="dataset"))
 
     def onnx_input(self, identity: RtmwIdentity) -> dict[str, Any]:
         """Return the host preprocessing: affine person crop, ``imagenet_rgb``, RGB."""

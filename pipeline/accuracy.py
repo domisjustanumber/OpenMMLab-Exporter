@@ -18,6 +18,11 @@ For each size and batch, the passes run one after the other, never at the same t
 
 All passes of a group use the same image ids, image order and batch chunks. Each pass frees its
 model before the next pass loads one, so only one model is on the GPU at a time.
+
+The dataset block of each report comes from ``adapter.dataset(identity)`` (name, split, annotation
+file, categories) and from the image selection of the group (hashes, counts). The reference timing
+of an ONNX pass has the stages of :data:`ACCURACY_STAGE_DEFINITIONS`. The source tool gives one wall
+time only, so the source pass writes each stage as ``None`` (0034).
 """
 
 from __future__ import annotations
@@ -69,6 +74,22 @@ COCO_KEYS = ("ap", "ap50", "ap75", "ap_small", "ap_medium", "ap_large",
 METRIC_ALIASES = dict(zip(("AP", "AP50", "AP75", "APs", "APm", "APl",
                            "AR1", "AR10", "AR100", "ARs", "ARm", "ARl"), COCO_KEYS, strict=True))
 """The pycocotools ``stats`` names to the skellybench metric keys."""
+
+TIMED_STAGES = ("preprocess", "inference", "postprocess")
+
+ACCURACY_STAGE_DEFINITIONS: dict[str, dict[str, str]] = {
+    "host": {
+        "preprocess": "Image loading, the letterbox, normalization and NCHW stacking of the batch. "
+                      "This pass has no excluded stage.",
+        "inference": "session.run only. It also holds the internal input and output copies of ONNX Runtime.",
+        "postprocess": "The sidecar decode at confidence threshold 0 (NMS, unprojection, clamping), and the "
+                       "conversion of the detections into prediction columns.",
+    },
+}
+"""The stages of the reference timing of an ONNX accuracy pass. It is not a performance benchmark."""
+
+DATASET_DESCRIPTION_KEYS = ("name", "split", "annotation_file", "categories")
+"""The keys of ``adapter.dataset(identity)``."""
 
 
 @dataclass(frozen=True)
@@ -164,6 +185,25 @@ def subject(adapter: Any, identity: Any, batch: int, precision: str | None, arti
     return {**dict(adapter.subject_block(identity, batch, precision)), "artifact": dict(artifact)}
 
 
+def dataset_block(adapter: Any, identity: Any, images: Mapping[str, Any], *, annotations: bool) -> dict[str, Any]:
+    """Return a benchmark ``dataset`` block: the description of the adapter plus the image selection.
+
+    *images* holds the hashes, the counts and the selection of the pass. With ``annotations=False``
+    (a performance pass), ``annotation_file``, ``categories`` and ``annotation_sha256`` are ``None``,
+    because the pass reads no annotations.
+    """
+    description = dict(adapter.dataset(identity))
+    missing = [key for key in DATASET_DESCRIPTION_KEYS if key not in description]
+    if missing:
+        raise ValueError(f"{adapter.family}: adapter.dataset() is missing {missing}")
+    block = {key: description[key] for key in DATASET_DESCRIPTION_KEYS}
+    block["categories"] = [{"id": int(entry["id"]), "name": str(entry["name"])} for entry in block["categories"]]
+    block.update(images)
+    if not annotations:
+        block.update(annotation_file=None, categories=None, annotation_sha256=None)
+    return block
+
+
 def source_report_id(adapter: Any, identity: Any, batch: int, run_id: str) -> str:
     subject_id = str(adapter.subject_block(identity, batch, None)["subject_id"])
     return benchmark_report_id(subject_id, "accuracy", SOURCE_SLUG, run_id, batch_size=batch)
@@ -174,24 +214,28 @@ def onnx_report_id(adapter: Any, identity: Any, batch: int, precision: str, run_
                                ep_slug(ACCURACY_PROVIDER), run_id)
 
 
-def _timing(images: int, seconds: Mapping[str, float]) -> dict[str, float]:
+def _timing(images: int, seconds: Mapping[str, float], *, provider: str | None) -> dict[str, Any]:
+    """Return the reference timing of an ONNX pass with the stages of :data:`ACCURACY_STAGE_DEFINITIONS`."""
     total = sum(seconds.values())
-    timing: dict[str, float] = {
+    timing: dict[str, Any] = {
         "images_per_second": round(images / total, 3) if total > 0 else 0.0,
         "ms_per_image": round(total * 1000.0 / images, 4) if images else 0.0,
         "total_ms": round(total * 1000.0, 3),
+        "stages_ms_per_image": {stage: (round(seconds[stage] * 1000.0 / images, 4) if images else 0.0)
+                                for stage in TIMED_STAGES},
+        "stage_providers": {"preprocess": None, "inference": provider, "postprocess": provider},
     }
-    for stage, value in seconds.items():
-        timing[f"{stage}_ms"] = round(value * 1000.0, 3)
     return timing
 
 
-def _source_timing(raw: Mapping[str, Any], images: int) -> dict[str, float]:
-    timing = {str(key): float(value) for key, value in raw.items()
-              if isinstance(value, (int, float)) and not isinstance(value, bool)}
+def _source_timing(raw: Mapping[str, Any], images: int) -> dict[str, Any]:
+    """Return the timing of a source pass: the wall time of the tool, and no stage breakdown."""
+    timing: dict[str, Any] = {str(key): float(value) for key, value in raw.items()
+                              if isinstance(value, (int, float)) and not isinstance(value, bool)}
     wall = timing.get("wall_seconds")
     if "images_per_second" not in timing:
         timing["images_per_second"] = round(images / wall, 3) if wall else 0.0
+    timing["stages_ms_per_image"] = {stage: None for stage in TIMED_STAGES}
     return timing
 
 
@@ -277,6 +321,7 @@ def run_source_pass(
     """
     subject_block = subject(adapter, identity, batch, None, checkpoint.artifact)
     evaluation = dict(adapter.evaluation(identity))
+    dataset = dataset_block(adapter, identity, images.dataset, annotations=True)
     try:
         result = adapter.run_source_validation(identity, batch, list(images.image_ids), dataset_root, build_root)
     except RunStopError:
@@ -330,7 +375,7 @@ def run_source_pass(
         execution=source_execution(ctx.host, host_gpu_uuid,
                                    runtime_version=(environment.get("packages") or {}).get("torch")),
         subject=subject_block,
-        dataset=images.dataset,
+        dataset=dataset,
         protocol=source_protocol(batch=batch, images=len(images.paths), evaluation=evaluation, source_key=source_key),
         performance={"records": [{"mode": "host", "timing_scope": "end_to_end",
                                   "timing": _source_timing(result.get("timing") or {}, len(images.paths))}]},
@@ -376,12 +421,13 @@ def run_onnx_pass(
     adapter, identity = spec.adapter, spec.identity
     subject_block = subject(adapter, identity, spec.batch, spec.precision, info.artifact)
     evaluation = dict(adapter.evaluation(identity))
+    dataset = dataset_block(adapter, identity, images.dataset, annotations=True)
     onnx_input = dict(adapter.onnx_input(identity))
     onnx_decode = dict(adapter.onnx_decode(identity))
     category_map = {int(key): int(value) for key, value in adapter.category_map().items()}
     target_hw = (int(onnx_input["height"]), int(onnx_input["width"]))
     builder = ColumnBuilder()
-    seconds = {"preprocess": 0.0, "inference": 0.0, "decode": 0.0}
+    seconds = {stage: 0.0 for stage in TIMED_STAGES}
     bundle = decoder = execution = None
     try:
         bundle = create_session(info.path, provider=ACCURACY_PROVIDER, device_id=ACCURACY_DEVICE_ID,
@@ -404,7 +450,7 @@ def run_onnx_pass(
             seconds["inference"] += time.perf_counter() - started
             started = time.perf_counter()
             builder.add(_detections(decoder(outputs, metas), ids, category_map), ids)
-            seconds["decode"] += time.perf_counter() - started
+            seconds["postprocess"] += time.perf_counter() - started
         execution = ort_execution(ctx.host, ctx.cuda_devices, ACCURACY_PROVIDER, bundle=bundle,
                                   device_id=ACCURACY_DEVICE_ID)
     except RunStopError:
@@ -424,9 +470,11 @@ def run_onnx_pass(
         family_dir, subject_id=str(subject_block["subject_id"]), report_id=report_id, columns=builder.columns()
     )
     performance = {"records": [{"mode": "host", "timing_scope": "end_to_end",
-                                "timing": _timing(len(images.paths), seconds)}]}
-    common = {"subject_block": subject_block, "execution": execution, "dataset": images.dataset,
-              "protocol": accuracy_protocol(batch_size=spec.batch, images=len(images.paths), evaluation=evaluation)}
+                                "timing": _timing(len(images.paths), seconds,
+                                                  provider=str(execution["provider"]["ep_name"]))}]}
+    common = {"subject_block": subject_block, "execution": execution, "dataset": dataset,
+              "protocol": accuracy_protocol(batch_size=spec.batch, images=len(images.paths), evaluation=evaluation,
+                                            stage_definitions=ACCURACY_STAGE_DEFINITIONS)}
     try:
         stored = read_predictions_file(family_dir / reference["filename"])
         scored = score_columns(stored, annotation_file, category_ids=evaluation.get("category_ids"))
@@ -453,9 +501,13 @@ def run_onnx_pass(
 __all__ = [
     "ACCURACY_DEVICE_ID",
     "ACCURACY_PROVIDER",
+    "ACCURACY_STAGE_DEFINITIONS",
     "AccuracyResult",
     "ColumnBuilder",
+    "DATASET_DESCRIPTION_KEYS",
     "METRIC_ALIASES",
+    "TIMED_STAGES",
+    "dataset_block",
     "normalize_metrics",
     "onnx_report_id",
     "result_from_report",

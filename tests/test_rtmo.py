@@ -342,6 +342,7 @@ def test_accuracy_methods_follow_d6(tmp_path: Path) -> None:
     for call in (
         lambda: ADAPTER.source_key(M, 3, {}),
         lambda: ADAPTER.evaluation(M),
+        lambda: ADAPTER.dataset(M),
         lambda: ADAPTER.onnx_decode(M),
     ):
         with pytest.raises(NotImplementedError, match="D6"):

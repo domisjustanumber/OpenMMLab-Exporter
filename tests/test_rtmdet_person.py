@@ -428,6 +428,12 @@ def test_report_data(adapter) -> None:
     assert adapter.thresholds("fp16") == {"warn_ap": 0.01, "fail_ap": 0.01}
     assert adapter.reference_ap(NANO) == 0.403 and adapter.reference_ap(MEDIUM) == 0.625
     assert adapter.category_map() == {0: 1}
+    dataset = adapter.dataset(NANO)
+    assert dataset == {"name": "coco-val2017", "split": "val2017", "annotation_file": "instances_val2017.json",
+                       "categories": [{"id": 1, "name": "person"}]}
+    assert dataset["annotation_file"] == adapter.evaluation(NANO)["annotation"]
+    assert [entry["id"] for entry in dataset["categories"]] == adapter.evaluation(NANO)["category_ids"]
+    assert sorted(adapter.category_map().values()) == [1]
     onnx_input = adapter.onnx_input(MEDIUM)
     assert onnx_input["resize"] == {
         "method": "letterbox", "pad_position": "top_left", "rounding": "half_up", "pad_value": 114, "interpolation": "linear",

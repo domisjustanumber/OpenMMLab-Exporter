@@ -8,7 +8,7 @@ value that crosses the boundary is plain data.
 
 D6: the pose families are export only. ``capabilities`` has both flags set to ``False``. These
 methods raise ``NotImplementedError``, because no pass can use a value from them yet:
-``source_key``, ``run_source_validation``, ``evaluation`` and ``onnx_decode``. These methods return
+``source_key``, ``run_source_validation``, ``evaluation``, ``dataset`` and ``onnx_decode``. These methods return
 plain data: ``onnx_input``, ``category_map``, ``thresholds``, ``reference_ap`` (``None``),
 ``notes`` (both ``None``), ``subject_block`` and ``model_block``.
 
@@ -131,6 +131,10 @@ class RtmoAdapter:
     def evaluation(self, identity: RtmoIdentity) -> dict[str, Any]:
         """Raise ``NotImplementedError``: there are no shared evaluation settings (D6)."""
         raise NotImplementedError(_NOT_IMPLEMENTED.format(what="evaluation"))
+
+    def dataset(self, identity: RtmoIdentity) -> dict[str, Any]:
+        """Raise ``NotImplementedError``: no pass reads a dataset, and the family writes no reports (D6)."""
+        raise NotImplementedError(_NOT_IMPLEMENTED.format(what="dataset"))
 
     def onnx_input(self, identity: RtmoIdentity) -> dict[str, Any]:
         """Return the host preprocessing: ``fit``, no normalization, BGR."""

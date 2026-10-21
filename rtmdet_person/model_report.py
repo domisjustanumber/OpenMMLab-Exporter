@@ -105,13 +105,27 @@ def model_block(identity: RtmdetPersonIdentity, batch: int | None, precision: st
     }
 
 
+ANNOTATION_FILE = "instances_val2017.json"
+PERSON_CATEGORY = {"id": 1, "name": "person"}
+
+
 def evaluation() -> dict[str, Any]:
     """The evaluation settings that the source pass and the ONNX passes share."""
     return {
-        "annotation": "instances_val2017.json",
-        "category_ids": [1],
+        "annotation": ANNOTATION_FILE,
+        "category_ids": [PERSON_CATEGORY["id"]],
         "iou_type": "bbox",
         "max_dets": 100,
+    }
+
+
+def dataset() -> dict[str, Any]:
+    """The dataset of the passes: COCO val2017, scored on the person category only."""
+    return {
+        "name": "coco-val2017",
+        "split": "val2017",
+        "annotation_file": ANNOTATION_FILE,
+        "categories": [dict(PERSON_CATEGORY)],
     }
 
 
@@ -209,7 +223,10 @@ __all__ = [
     "ONNX_FORMAT",
     "PERFORMANCE_NOTES",
     "PUBLISHED_AP_TOLERANCE",
+    "ANNOTATION_FILE",
+    "PERSON_CATEGORY",
     "category_map",
+    "dataset",
     "decode_params",
     "evaluation",
     "input_block",

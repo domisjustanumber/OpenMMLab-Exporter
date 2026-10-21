@@ -19,6 +19,10 @@ Image selection:
   images. The list then stops at the last complete batch, so every batch is full.
 - A performance pass uses a stride subset of ``--benchmark-images`` images.
 - Every pass of one size and batch uses the same images, in the same order and the same batches.
+
+The ``dataset`` blocks of this module hold only the image selection: the hashes, the counts, the
+selection and the limit. The adapter supplies the name, the split, the annotation file and the
+categories (``adapter.dataset``). ``pipeline.accuracy.dataset_block`` joins the two parts.
 """
 
 from __future__ import annotations
@@ -34,7 +38,6 @@ from typing import Any
 from report_core import sha256_file
 
 ENV_VAR = "OPENMMLAB_EXPORTER_DATA_ROOT"
-DATASET_NAME = "coco-val2017"
 
 DEFAULT_DATA_ROOT = Path(__file__).resolve().parents[2] / "_datasets" / "coco_data" / "coco_val2017"
 """``pipeline/coco_dataset.py`` -> checkout root -> the shared dataset beside the checkout."""
@@ -179,7 +182,7 @@ def accuracy_images(
     limit: int | None,
     annotation_sha: str,
 ) -> AccuracyImages:
-    """Return the images of the accuracy passes of one batch size, and the ``dataset`` block."""
+    """Return the images of the accuracy passes of one batch size, and their image selection block."""
     selected = stride_subset(all_paths, limit) if limit is not None else list(all_paths)
     paths = complete_batches(selected, batch_size)
     missing = [path.name for path in paths if path.name not in ground_truth]
@@ -195,7 +198,6 @@ def accuracy_images(
         paths=tuple(paths),
         image_ids=tuple(int(ground_truth[path.name]) for path in paths),
         dataset={
-            "name": DATASET_NAME,
             "annotation_sha256": annotation_sha,
             "image_list_sha256": image_list_sha256(paths),
             "images_available": len(all_paths),
@@ -207,11 +209,10 @@ def accuracy_images(
 
 
 def performance_images(all_paths: Sequence[Path], *, count: int, batch_size: int) -> tuple[list[Path], dict[str, Any]]:
-    """Return the images of a performance pass and its ``dataset`` block."""
+    """Return the images of a performance pass and its image selection block. It reads no annotations."""
     selected = stride_subset(all_paths, count)
     paths = complete_batches(selected, batch_size)
     return paths, {
-        "name": DATASET_NAME,
         "annotation_sha256": None,
         "image_list_sha256": image_list_sha256(paths),
         "images_available": len(all_paths),
@@ -226,7 +227,6 @@ __all__ = [
     "AccuracyImages",
     "CocoDatasetError",
     "CocoValDataset",
-    "DATASET_NAME",
     "DEFAULT_DATA_ROOT",
     "ENV_VAR",
     "EXPECTED_IMAGE_COUNT",

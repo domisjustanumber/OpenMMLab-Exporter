@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from exporter import docker_runner
@@ -276,4 +278,208 @@ def test_real_rtmdet_source_data_builds_valid_skellybench_blocks() -> None:
          "published": False},
     )
     validate_environment(blocks.build_external_environment(**environment))
+
+
+# --------------------------------------------------------------------------- benchmark stages
+
+
+class _StageLog:
+    """A stage timer that records the stage of each event. It measures nothing."""
+
+    def __init__(self) -> None:
+        self.current: str | None = None
+        self.events: list[tuple[str | None, str]] = []
+
+    @contextmanager
+    def stage(self, name: str):
+        self.current = name
+        try:
+            yield
+        finally:
+            self.current = None
+
+    def log(self, event: str) -> None:
+        self.events.append((self.current, event))
+
+
+class _LoggedBinding:
+    def __init__(self, timer: _StageLog, outputs: list[np.ndarray]) -> None:
+        self.timer, self.outputs = timer, outputs
+
+    def bind_ortvalue_input(self, name, value):
+        self.timer.log(f"bind_input:{name}:{value.device}")
+
+    def bind_output(self, name, device):
+        self.timer.log(f"bind_output:{name}:{device}")
+
+    def copy_outputs_to_cpu(self):
+        self.timer.log("copy_outputs_to_cpu")
+        return list(self.outputs)
+
+
+class _LoggedSession:
+    def __init__(self, timer: _StageLog) -> None:
+        self.timer = timer
+        self.outputs = [np.ones((1, 2, 4), np.float32), np.zeros((1, 2), np.float32)]
+
+    def get_outputs(self):
+        return [SimpleNamespace(name="boxes"), SimpleNamespace(name="scores")]
+
+    def io_binding(self):
+        self.timer.log("io_binding")
+        return _LoggedBinding(self.timer, self.outputs)
+
+    def run_with_iobinding(self, _binding):
+        self.timer.log("run_with_iobinding")
+
+    def run(self, _names, feeds):
+        self.timer.log(f"run:{sorted(feeds)}")
+        return list(self.outputs)
+
+
+def _logged_ort(timer: _StageLog) -> SimpleNamespace:
+    def ortvalue_from_numpy(array, device, device_id):
+        timer.log(f"upload:{device}:{device_id}:{array.shape}")
+        return SimpleNamespace(device=device, array=array)
+
+    return SimpleNamespace(OrtValue=SimpleNamespace(ortvalue_from_numpy=ortvalue_from_numpy))
+
+
+def _logged_runner(mode: str, timer: _StageLog, decoded: list):
+    from pipeline.benchmark import LetterboxedBatch, _runner
+
+    bundle = SimpleNamespace(session=_LoggedSession(timer), input_name="input", binding_device="cuda")
+    batch = LetterboxedBatch((np.zeros((4, 4, 3), np.uint8),), ("meta",))
+
+    def normalize(canvas):
+        timer.log("normalize")
+        return np.zeros((3, 4, 4), np.float32)
+
+    def decode(outputs, metas):
+        timer.log(f"decode:{sorted(outputs)}")
+        decoded.append((outputs, metas))
+
+    return _runner(_logged_ort(timer), bundle, [batch], mode=mode, normalize=normalize, decode=decode,
+                   timer=timer, device_id=0)
+
+
+def test_device_mode_uploads_in_preprocess_and_copies_back_in_postprocess() -> None:
+    timer, decoded = _StageLog(), []
+    _logged_runner("device", timer, decoded)(0)
+    assert timer.events == [
+        ("preprocess", "normalize"),
+        ("preprocess", "io_binding"),
+        ("preprocess", "upload:cuda:0:(1, 3, 4, 4)"),
+        ("preprocess", "bind_input:input:cuda"),
+        ("preprocess", "bind_output:boxes:cuda"),
+        ("preprocess", "bind_output:scores:cuda"),
+        ("inference", "run_with_iobinding"),
+        ("postprocess", "copy_outputs_to_cpu"),
+        ("postprocess", "decode:['boxes', 'scores']"),
+    ]
+    assert decoded[0][1] == ("meta",)
+
+
+def test_host_mode_runs_the_session_alone_in_inference() -> None:
+    timer, decoded = _StageLog(), []
+    _logged_runner("host", timer, decoded)(0)
+    assert timer.events == [
+        ("preprocess", "normalize"),
+        ("inference", "run:['input']"),
+        ("postprocess", "decode:['boxes', 'scores']"),
+    ]
+
+
+def test_unknown_benchmark_mode_raises() -> None:
+    with pytest.raises(ValueError, match="unknown benchmark mode"):
+        _logged_runner("gpu", _StageLog(), [])
+
+
+def test_letterbox_time_is_measured_without_the_image_load() -> None:
+    from pipeline.benchmark import letterbox_batches, letterbox_ms_per_image
+
+    now = [0.0]
+    loads = []
+
+    def load_image(path):
+        now[0] += 1.0  # The load is not in the letterbox time.
+        loads.append(path)
+        return np.zeros((8, 8, 3), np.uint8)
+
+    def clock():
+        now[0] += 0.001  # Each clock read adds 1 ms, so one letterbox call measures 1 ms.
+        return now[0]
+
+    onnx_input = {"height": 4, "width": 4, "resize": None}
+    batches = letterbox_batches([Path(f"{i}.jpg") for i in range(5)], batch_size=2, onnx_input=onnx_input,
+                                load_image=load_image, clock=clock)
+    assert len(batches) == 2 and len(loads) == 4
+    assert all(batch.letterbox_seconds == pytest.approx(0.002) for batch in batches)
+    assert letterbox_ms_per_image(batches) == pytest.approx(1.0)
+    assert letterbox_ms_per_image([]) == 0.0
+
+
+def test_stage_timing_writes_every_stage_and_rejects_unknown_names() -> None:
+    from pipeline.benchmark import stage_timing
+
+    providers = {"preprocess": None, "inference": "CUDAExecutionProvider", "postprocess": "CPUExecutionProvider"}
+    timing = stage_timing({"images_per_second": 10.0, "stages_ms_per_image": {"inference": 1.5}},
+                          stage_providers=providers, excluded_ms_per_image={"letterbox": 0.3})
+    assert timing["stages_ms_per_image"] == {"preprocess": None, "inference": 1.5, "postprocess": None}
+    assert timing["stage_providers"] == providers
+    assert timing["excluded_ms_per_image"] == {"letterbox": 0.3}
+    assert "excluded_ms_per_image" not in stage_timing({}, stage_providers=providers)
+    with pytest.raises(ValueError, match="decode"):
+        stage_timing({"stages_ms_per_image": {"decode": 1.0}}, stage_providers=providers)
+
+
+def test_protocol_records_the_stage_definitions() -> None:
+    from pipeline.benchmark import STAGE_DEFINITIONS, end_to_end_protocol
+
+    block = end_to_end_protocol().block(batch_size=3)
+    assert block["excluded_stages"] == ["letterbox"]
+    assert block["stage_definitions"] == STAGE_DEFINITIONS
+    assert set(STAGE_DEFINITIONS) == {"device", "host"}
+    assert "host-to-device copy" in STAGE_DEFINITIONS["device"]["preprocess"]
+    assert "device-to-host copy" in STAGE_DEFINITIONS["device"]["postprocess"]
+
+
+# --------------------------------------------------------------------------- dataset blocks
+
+
+def test_dataset_block_joins_the_adapter_description_and_the_images() -> None:
+    from pipeline.accuracy import dataset_block
+
+    adapter = FakeAdapter(Settings())
+    identity = adapter.identities()[0]
+    images = {"annotation_sha256": "a" * 64, "image_list_sha256": "b" * 64, "images_available": 6,
+              "images_used": 6, "selection": "all", "limit": None}
+    accuracy = dataset_block(adapter, identity, images, annotations=True)
+    assert accuracy == {"name": "coco-val2017", "split": "val2017", "annotation_file": "instances_val2017.json",
+                        "categories": [{"id": 1, "name": "person"}], **images}
+    performance = dataset_block(adapter, identity, {**images, "annotation_sha256": None}, annotations=False)
+    assert (performance["name"], performance["split"]) == ("coco-val2017", "val2017")
+    assert performance["annotation_file"] is None and performance["categories"] is None
+    assert performance["annotation_sha256"] is None
+
+
+def test_dataset_block_needs_the_full_description() -> None:
+    from pipeline.accuracy import dataset_block
+
+    adapter = FakeAdapter(Settings())
+    adapter.dataset = lambda identity: {"name": "coco-val2017"}
+    with pytest.raises(ValueError, match="split"):
+        dataset_block(adapter, adapter.identities()[0], {}, annotations=True)
+
+
+def test_image_selection_blocks_hold_no_dataset_name(tmp_path: Path, monkeypatch) -> None:
+    root = make_dataset(tmp_path, count=6)
+    monkeypatch.setattr(cd, "EXPECTED_IMAGE_COUNT", 6)
+    dataset = cd.ensure_validation_dataset(root)
+    paths = cd.list_image_paths(dataset)
+    images = cd.accuracy_images(paths, cd.build_ground_truth(dataset.annotation_file), batch_size=3, limit=None,
+                                annotation_sha="a" * 64)
+    _, performance = cd.performance_images(paths, count=6, batch_size=3)
+    assert "name" not in images.dataset and "name" not in performance
+    assert performance["annotation_sha256"] is None
 
