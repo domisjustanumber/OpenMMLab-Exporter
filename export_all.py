@@ -7,8 +7,9 @@ matrix and calls :func:`pipeline.execute`. ``--dry-run`` and ``--render-reports`
 pipeline. All export, accuracy, benchmark and report behavior is in the packages.
 
 Families: ``--detectors`` selects ``rtmdet_person``. ``--pose`` selects ``rtmw`` and ``rtmo`` when
-their packages exist. Without either flag, the CLI selects all families (D17). A size key that two
-selected families share must use the form ``<family>:<size>``.
+their packages exist. Without either flag, the CLI selects all families (D17). A size key selects
+that size in every selected family: ``--pose --sizes m`` selects RTMW-M and RTMO-M. A key that no
+selected family has exits 2.
 
 Exit codes: 0 for success, 1 for a failed comparison, a lineage error, a claimed run ID or another
 condition that stops the run, 2 for invalid arguments.
@@ -157,7 +158,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--detectors", action="store_true", help="select the detector families (rtmdet-person)")
     parser.add_argument("--pose", action="store_true", help="select the pose families (rtmw, rtmo)")
-    parser.add_argument("--sizes", default="", help="comma list of size keys, or <family>:<size>; default all")
+    parser.add_argument("--sizes", default="", help="comma list of size keys; a key selects that size in every selected family; default all")
     parser.add_argument("--batch", "--batches", dest="batches", default=str(DEFAULT_BATCH_SIZE),
                         help="comma list of static batch sizes")
     parser.add_argument("--fp32", action="store_true", help="export the fp32 artifact")
@@ -244,30 +245,25 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 def select_identities(adapters: Sequence[Any], tokens: Sequence[str]) -> list[tuple[Any, Any]]:
     """Return ``(adapter, identity)`` pairs for the size *tokens*, or every identity when empty.
 
+    A token selects that size in every family that has it (D17).
+
     Raises:
-        ValueError: for an unknown size, or a size key that two selected families share.
+        ValueError: for a size that no selected family has.
     """
     if not tokens:
         return [(adapter, identity) for adapter in adapters for identity in adapter.identities()]
     chosen: list[tuple[Any, Any]] = []
     for token in tokens:
-        family, separator, size = token.rpartition(":")
         matches = [
             (adapter, identity)
             for adapter in adapters
-            if not separator or adapter.family == family
             for identity in adapter.identities()
-            if identity.size_key == size
+            if identity.size_key == token
         ]
         if not matches:
-            known = sorted({f"{adapter.family}:{identity.size_key}" for adapter in adapters
-                            for identity in adapter.identities()})
+            known = sorted({identity.size_key for adapter in adapters for identity in adapter.identities()})
             raise ValueError(f"--sizes has an unknown size {token!r}; expected one of {known}")
-        if len(matches) > 1:
-            families = sorted(adapter.family for adapter, _ in matches)
-            raise ValueError(f"--sizes {token!r} is in {families}; use <family>:{size}")
-        if matches[0] not in chosen:
-            chosen.append(matches[0])
+        chosen.extend(match for match in matches if match not in chosen)
     order = {(id(adapter), identity.size_key): (index, adapter.size_rank(identity))
              for index, adapter in enumerate(adapters) for identity in adapter.identities()}
     return sorted(chosen, key=lambda pair: order[(id(pair[0]), pair[1].size_key)])
