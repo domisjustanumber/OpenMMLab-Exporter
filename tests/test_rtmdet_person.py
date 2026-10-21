@@ -385,14 +385,15 @@ def test_run_source_validation_returns_plain_data(adapter, tmp_path: Path, monke
     assert result["timing"]["test_seconds"] == 1.5 and "wall_seconds" in result["timing"]
     assert result["gpu_uuid"] == "GPU-1234"
     environment = result["environment"]
-    assert environment["python"] == "3.8.10"
+    # skellybench's environment schema needs a mapping with "version", not a bare string.
+    assert environment["python"]["version"] == "3.8.10"
     assert environment["packages"] == {"mmdet": "3.3.0", "numpy": "1.24.4"}
     assert environment["collected_by"] == "exporter:docker"
     assert environment["container"] == {
         "image": "domscott/openmmlab-exporter", "tag": "df-abc", "digest": "sha256:1",
         "dockerfile_sha256": "e" * 64, "published": True,
     }
-    assert "mmdet" in environment["package_sources"]
+    assert environment["package_sources"]["mmdet"]["vcs"] == "git"
     json.dumps({k: v for k, v in result.items() if k != "detections"})  # plain data
 
 

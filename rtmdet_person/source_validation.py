@@ -122,15 +122,26 @@ def container_record(record: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def environment_block(env: Mapping[str, Any], record: Mapping[str, Any]) -> dict[str, Any]:
-    """Build the arguments of ``skellybench.blocks.build_external_environment``."""
+    """Build the arguments of ``skellybench.blocks.build_external_environment``.
+
+    ``python`` is a mapping with ``version``, as the skellybench environment schema requires. Each
+    ``package_sources`` entry has the shape of a PEP 610 record, like the skellybench probes write.
+    """
     return {
-        "python": env.get("python_version"),
+        "python": {
+            "implementation": "CPython",
+            "version": env.get("python_version"),
+            "platform": env.get("platform"),
+        },
         "packages": dict(env.get("all_packages") or env.get("packages") or {}),
         "package_sources": {
-            benchmark_contract.SOURCE_LIBRARY: (
-                f"pip {benchmark_contract.SOURCE_LIBRARY}=={benchmark_contract.SUPPORTED_MMDET_VERSION}; "
-                f"tools/test.py from git commit {MMDET_TOOLS_COMMIT}"
-            ),
+            benchmark_contract.SOURCE_LIBRARY: {
+                "vcs": "git",
+                "url": "https://github.com/open-mmlab/mmdetection.git",
+                "commit": MMDET_TOOLS_COMMIT,
+                "requested_revision": f"v{benchmark_contract.SUPPORTED_MMDET_VERSION}",
+                "role": "tools/test.py clone; the package itself is installed from PyPI",
+            },
         },
         "container": container_record(record),
         "collected_by": "exporter:docker",
