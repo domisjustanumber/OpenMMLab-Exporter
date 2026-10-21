@@ -42,8 +42,17 @@ def test_normalizer_imagenet_bgr_uses_bgr_ordered_stats():
     np.testing.assert_allclose(rgb(pixel), 0.0, atol=1e-5)
 
 
-torch = pytest.importorskip("torch")
-cuda = pytest.mark.skipif(not torch.cuda.is_available(), reason="decoder runs on CUDA")
+
+@pytest.fixture
+def needs_torch():
+    """torch lives in the optional `evidence` dependency group (D13)."""
+    return pytest.importorskip("torch")
+
+
+@pytest.fixture
+def cuda(needs_torch):
+    if not needs_torch.cuda.is_available():
+        pytest.skip("decoder runs on CUDA")
 
 DECODE = {
     "selection": "nms", "boxes_output": "boxes", "class_logits_output": "class_logits",
@@ -52,8 +61,7 @@ DECODE = {
 }
 
 
-@cuda
-def test_decoder_class_logits_rows_yield_one_candidate_per_class():
+def test_decoder_class_logits_rows_yield_one_candidate_per_class(cuda):
     boxes = np.array([[0, 0, 10, 10], [1, 1, 11, 11], [50, 50, 60, 60]], np.float32)
     scores = np.array([[0.9, 0.8], [0.7, 0.05], [0.05, 0.05]], np.float32)
     out_boxes, out_scores, out_classes = onnx_eval.SidecarDecoder(DECODE)(
@@ -64,8 +72,7 @@ def test_decoder_class_logits_rows_yield_one_candidate_per_class():
     np.testing.assert_allclose(out_boxes, [[0, 0, 10, 10], [0, 0, 10, 10]])  # one box, two classes
 
 
-@cuda
-def test_decoder_scores_output_top_k_unprojection_and_clamp():
+def test_decoder_scores_output_top_k_unprojection_and_clamp(cuda):
     decode = {**DECODE, "scores_output": "scores", "nms": {**DECODE["nms"], "post_nms_top_k": 1}}
     del decode["class_logits_output"]
     boxes = np.array([[10, 20, 90, 120], [200, 200, 210, 210]], np.float32)
@@ -81,6 +88,6 @@ def test_decoder_scores_output_top_k_unprojection_and_clamp():
     np.testing.assert_allclose(out_boxes, [[600, 400, 640, 480]])  # clamped to the source image
 
 
-def test_decoder_rejects_unsupported_selection():
+def test_decoder_rejects_unsupported_selection(needs_torch):
     with pytest.raises(onnx_eval.OnnxEvalError, match="selection"):
         onnx_eval.SidecarDecoder({**DECODE, "selection": "top_k"})
