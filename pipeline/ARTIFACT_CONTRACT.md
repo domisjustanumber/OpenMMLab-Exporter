@@ -71,8 +71,10 @@ does not contain family rules.
 - Each run writes the sidecar of each family after the model reports, also for an export-only
   family.
 - The pipeline finds the artifacts by the adapter stems, for each identity, precision and batch.
-- It checks each artifact with `adapter.validate_artifact` and lists only the valid ones.
+- It checks each artifact with `adapter.validate_artifact` and lists only the valid ones. It skips an
+  empty file and a graph that it cannot read, and it logs a warning for each skipped file.
 - It leaves out an artifact whose accuracy comparison failed, and every artifact made from it.
 - `adapter.sidecar(entries)` builds the content. The pipeline writes it as YAML to
   `<family dir>/<adapter.sidecar_filename()>`.
 - Do not edit the sidecar by hand.
+- A pre-schema-3 artifact that breaks the contract is not in the sidecar. Make it again with `--force`.

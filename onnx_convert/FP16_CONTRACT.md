@@ -10,23 +10,30 @@ This contract applies to `onnx_convert/fp16.py`.
 
 - The input is the published fp32 artifact. Do not convert from `build/raw`.
 - Use `convert_float_to_float16(..., keep_io_types=True)`.
-- Return the conversion settings (`FP16_CONVERSION_PARAMS`) and the repair counts as plain data.
+- Return the conversion settings (`FP16_CONVERSION_PARAMS`) and the repair counts (`output_consumers`,
+  `input_consumers`, `cast_output_types`) as plain data.
   The model report records them. This module must not import report code.
 - Keep graph inputs and outputs as float32.
 - Keep the output names. The caller passes the expected names as `output_names`.
-  The conversion fails if the names differ before or after conversion.
+  When the caller passes them, the conversion fails if the names differ before or after conversion.
+  Without `output_names`, the check does not run. The pipeline always passes them.
 - Do not add preprocessing initializers.
 - Save the artifact with the atomic writer.
 
 ## Graph repairs
 
 The converter can produce an invalid graph.
-Run the repair steps after conversion:
+Run the repair steps after conversion, on the main graph and on every subgraph:
 
 1. Repair output consumers.
 2. Repair input consumers.
 3. Align Cast output types.
 4. Sort the graph nodes (topological sort; it fails on a cycle).
+
+### Cast output types
+
+A `Cast` node can keep `to=FLOAT` while its declared output is float16.
+`_align_cast_output_types` sets `to` to float16 for such a node.
 
 ### Output consumers
 
@@ -71,4 +78,5 @@ Use a graph shape that can trigger the repair.
 
 `onnx_convert/batch.py` fixes the batch dimension of a dynamic graph.
 It does not change any other dimension.
-Run it on the raw export, before the fp32 artifact exists.
+It writes the file atomically and runs `onnx.checker.check_model` on the temporary file.
+Run it on the raw export, before the fp32 artifact exists. For `rtmdet-person`, it runs after the NMS cut.
