@@ -66,7 +66,7 @@ backward-compatible.
 | D8 | Performance reports use `timing_scope: "end_to_end"`: preprocess + inference + the sidecar NMS decode at the runtime threshold, with the letterbox excluded. This applies to every provider, not only CPU. The protocol block records the letterbox exclusion (`params.excluded_stages: ["letterbox"]`), so cross-family charts can show it. | 0018, review 11 |
 | D15 | Default precision `fp16` (implies fp32). **Default batch `3`.** Default providers: none. | user, prompt §15 |
 | D16 | Dataset lookup: `--coco-root`, then `OPENMMLAB_EXPORTER_DATA_ROOT`, then `../_datasets/coco_data/coco_val2017`. | prompt §15 |
-| D17 | Keep `--detectors` / `--pose` (`--pose` selects RTMW and RTMO). Size keys stay unique across families. | current CLI |
+| D17 | Keep `--detectors` / `--pose` (`--pose` selects RTMW and RTMO). **A size key selects that size in every selected family** (`--pose --sizes m` gives RTMW-M and RTMO-M), as the legacy CLI did for `medium` (0015). Size keys need not be unique across families. | user (2026-10-21) |
 | D18 | Do not migrate legacy reports. Back up `exports/`, delete the old reports, re-export with `--force` (prompt §14). | prompt |
 | D27 | `--force` means: make a fresh raw export, run a fresh source pass, publish again, and supersede the old reports. It ignores both reuse caches (D10, D11). | prompt + D10, D11 |
 
@@ -422,11 +422,11 @@ Each phase ends with `uv run pytest` green.
 - `--render-reports`, `--dry-run`, and `--benchmark-only` with the contract check; the Docker rules of D31.
 - CLI per prompt §15 plus D7, D15, D16, D17, D27.
 
-**P5 — `rtmw` adapter (export only, D6)**
+**P5 — `rtmw` adapter (export only, D6)** — **done 2026-10-21:** merged (`b30c70f`). Real m b1/b3 exports pass the contract after a fix (`68a6c6d`: the real keypoint axis is symbolic, the bin axis static); b1 is bit-identical to the 0019 export; the sidecar equals the legacy one for that export.
 - Export, contract, sidecar.
 - The run summary shows "accuracy and performance not implemented for pose" as the reason for the missing reports.
 
-**P5a — `rtmo` adapter (export only, D6, D26)** (§8)
+**P5a — `rtmo` adapter (export only, D6, D26)** (§8) — **done 2026-10-21:** merged. The contract accepts the real 0020 RTMO-M probe graph. Real t/s/l exports need the RTMO weights in the image (the next export run rebuilds and publishes).
 
 **P6 — tests**
 - The prompt §13 list, adapted. Plus:

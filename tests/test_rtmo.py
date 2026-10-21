@@ -289,6 +289,17 @@ def test_contract_accepts_valid_artifacts_with_dynamic_or_static_rows(adapter) -
     assert adapter.output_names(T) == ["dets", "keypoints"]
 
 
+def test_contract_accepts_the_real_rtmo_m_graph_dims(adapter) -> None:
+    """The exact boundary of the real RTMO-M b1 export (0020, sha256 0dbaad50…, checked 2026-10-21)."""
+    m = next(identity for identity in IDENTITIES if identity.size_key == "m")
+    model = _artifact(
+        1, m,
+        dets=[1, "Reshapedets_dim_1", "Reshapedets_dim_2"],
+        keypoints=[1, "Concatkeypoints_dim_1", 17, 3],
+    )
+    assert adapter.validate_artifact(model, m, 1) == []
+
+
 def test_contract_keeps_the_nms_node_legal(adapter) -> None:
     model = _artifact(1)
     model.graph.node.append(helper.make_node("Identity", ["dets"], ["dets_copy"]))
