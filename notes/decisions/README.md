@@ -28,7 +28,7 @@ superseded rather than rewriting history.
 | [0015](0015-representative-reexport-2026-10-20.md) | Representative re-export through `export_all`: 10 artifacts, all within 0.0003 AP of PyTorch | evidence |
 | [0016](0016-ingraph-nms-at-runtime-thresholds.md) | In-graph NMS at runtime thresholds: +9–11 ms for 80 classes on CUDA, negligible for person or CPU | evidence |
 | [0017](0017-person-detectors-only.md) | Only the person-only RTMDet detectors are exported; COCO-80 `rtmdet` family removed | accepted |
-| [0018](0018-end-to-end-fps-with-onnx-nms.md) | FPS is end to end (preprocess + inference + ONNX NMS decode at the sidecar default), comparable with YOLO26 | accepted |
+| [0018](0018-end-to-end-fps-with-onnx-nms.md) | FPS is end to end (preprocess + inference + ONNX NMS decode at the sidecar default), comparable with YOLO26 | accepted; report fields and device-mode stage boundaries superseded by [0034](0034-stage-timings-and-dataset.md) |
 | [0019](0019-rtmw-real-export-sidecar-contract.md) | Real RTMW M export confirms the ONNX input/output contract and generated sidecar | evidence |
 | [0020](0020-rtmo-sidecar-contract.md) | RTMO fits the vNEXT bottom-up contract; sidecar writer emits `fit` | accepted; sidecar-only |
 | [0021](0021-adopt-schema3-architecture.md) | Adopt the schema-3 architecture: adapters, `pipeline/`, generic packages, Docker bridge only | accepted |
@@ -44,12 +44,13 @@ superseded rather than rewriting history.
 | [0031](0031-per-checkpoint-layers-evidence.md) | First real build: per-checkpoint layers are byte-reproducible across contexts; two Docker bugs fixed | evidence |
 | [0032](0032-rtmw-l-config-pairing-and-backbones.md) | RTMW-L checkpoints need the `rtmw-l` configs (the legacy X pairing left weights random); the four `init_cfg` backbone checkpoints are never read | accepted; fixes a pre-migration bug |
 | [0033](0033-partial-p8-cutover.md) | Partial P8 cutover: legacy modules removed, docs rewritten in ASD-STE100; `exports/` keeps pre-schema-3 reports until the full re-export | accepted |
+| [0034](0034-stage-timings-and-dataset.md) | Stage timings (Ultralytics boundaries, explicit device upload in preprocess), stage providers, excluded letterbox time, null source stages, adapter `dataset()` and the dataset blocks (skellybench 0.4.0) | accepted; amends [0018](0018-end-to-end-fps-with-onnx-nms.md) |
 
 ## Open work
 
 The schema-3 migration ([`plans/architecture-migration-PLAN.md`](../../plans/architecture-migration-PLAN.md))
 resolves the ΔAP enforcement, the torch dependency and the cache hygiene items below. It also
-adds RTMO to the export matrix. Its decisions are recorded in 0021 to 0033. New entries start at 0034.
+adds RTMO to the export matrix. Its decisions are recorded in 0021 to 0034. New entries start at 0035.
 
 The bullets below were written before the migration. Several are resolved: the ΔAP limits are
 enforced (D5), torch left the host (D13), `exporter/sidecar.py` and `models.FAMILY_NMS` no longer

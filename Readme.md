@@ -294,6 +294,28 @@ The report data format is in the skellybench report contract. The pipeline rules
 [`pipeline/REPORT_CONTRACT.md`](pipeline/REPORT_CONTRACT.md) and
 [`pipeline/ARTIFACT_CONTRACT.md`](pipeline/ARTIFACT_CONTRACT.md).
 
+### Stage timings and datasets (skellybench 0.4.0, decision 0034)
+
+Each performance record gives images/s, the end-to-end ms per image, and the ms per image of three
+stages. The protocol records the text of each stage (`protocol.stage_definitions`).
+
+| Mode | preprocess | inference | postprocess |
+|---|---|---|---|
+| `device` | Normalize, stack, IO binding set-up, input copy to the device | `run_with_iobinding` only | Output copy to the host, then the sidecar decode |
+| `host` | Normalize, stack | `session.run` only (with its internal copies) | The sidecar decode |
+
+- The boundaries follow the Ultralytics validator, so the figures stay comparable with YOLO26 (0018).
+- `timing.stage_providers` names the provider of each stage. A TensorRT RTX pass decodes on CUDA. An
+  OpenVINO pass decodes on CPU.
+- The letterbox is not in the time. `timing.excluded_ms_per_image.letterbox` gives its time.
+- The pages show the rest of the time as "other". It must stay below about 10% of the ms per image.
+- The source pass (`tools/test.py`) gives one wall time. Its stages are `null`.
+- An accuracy report names the dataset, the split, the annotation file and the categories, for example
+  `coco-val2017`, `val2017`, `instances_val2017.json`, `[1] person`. A model report has the same
+  `dataset` block, taken from its own accuracy pass.
+- A performance report reads no annotations. Its dataset block gives the images only. The annotation
+  file, the categories and the annotation hash are `null`.
+
 ### Run IDs
 
 One invocation has one run ID: `<UTC YYYYMMDDTHHMMSSZ>-<hostname>`. The run claims it at the start by

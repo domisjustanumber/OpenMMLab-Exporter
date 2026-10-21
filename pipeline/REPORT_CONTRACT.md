@@ -7,7 +7,7 @@ This document uses ASD-STE100 Simplified Technical English.
 This contract applies to `pipeline/orchestrator.py`, `pipeline/reports.py`, `pipeline/accuracy.py`,
 `pipeline/benchmark.py`, `pipeline/reuse.py`, `pipeline/run_context.py` and `pipeline/devices.py`.
 The data format is in the skellybench report contract (`src/skellybench/REPORT_CONTRACT.md`,
-version 0.3.0).
+version 0.4.0). Decision 0034 records the stage timings and the dataset blocks.
 
 ## Reports
 
@@ -51,6 +51,18 @@ version 0.3.0).
   block names the host GPU whose UUID the container reported.
 - The container GPU UUID must equal the UUID of the host CUDA device 0, else the run stops.
 
+## Dataset blocks (0034)
+
+- `adapter.dataset(identity)` gives `name`, `split`, `annotation_file` (a file name, not a path) and
+  `categories` (`[{id, name}]`). `pipeline.coco_dataset` gives the image selection: the hashes, the
+  counts, the selection and the limit. `pipeline.accuracy.dataset_block` joins the two parts.
+- An accuracy report has the full block. `annotation_sha256` is the hash of the annotation file.
+- A performance report reads no annotations. Its block has `name`, `split`, the image selection and
+  `image_list_sha256`. `annotation_file`, `categories` and `annotation_sha256` are `null`. Do not
+  invent values for them.
+- A model report has a top-level `dataset` block. It comes from the dataset of `accuracy.self`
+  (`blocks.build_model_dataset`).
+
 ## Accuracy reports
 
 - For each size and batch, the passes run one after the other: source, fp32, fp16. Each pass frees
@@ -64,6 +76,11 @@ version 0.3.0).
   predictions file, then score the stored file with `category_ids` of `adapter.evaluation`.
   `method.scored_by: "skellybench"`.
 - `accuracy.evaluation` is `adapter.evaluation(identity)`. Both passes of a pair share it.
+- **Reference timing.** An ONNX pass writes one `host` record with `stages_ms_per_image` and
+  `stage_providers`. Its protocol has `stage_definitions` (`ACCURACY_STAGE_DEFINITIONS`): preprocess
+  also holds the image load and the letterbox, and postprocess also holds the conversion into
+  prediction columns. It writes no `excluded_ms_per_image`. This timing is not a performance benchmark.
+- The source pass gives one wall time. It writes each stage as `null` and no `stage_providers`.
 - When the host has no CUDA device, write `unavailable` accuracy reports and run no source pass.
 
 ## Source pass reuse (D11)
@@ -85,9 +102,23 @@ version 0.3.0).
 - `timing_scope: "end_to_end"`: preprocessing after the letterbox, inference and the sidecar decode at
   the run-time threshold. The letterbox runs before the passes. The protocol has
   `excluded_stages: ["letterbox"]`.
-- `stage_ms_per_image` splits the time into `preprocess`, `inference` and `decode`.
+- `timing.stages_ms_per_image` splits the time into `preprocess`, `inference` and `postprocess`.
+  `protocol.stage_definitions` holds `pipeline.benchmark.STAGE_DEFINITIONS`, the skellybench reference
+  text. The code must do what the text says:
+
+  | Mode | preprocess | inference | postprocess |
+  |---|---|---|---|
+  | `device` | Normalize, stack, IO binding set-up, `OrtValue.ortvalue_from_numpy` upload, bind the outputs | `run_with_iobinding` only | `copy_outputs_to_cpu`, then the decode |
+  | `host` | Normalize, stack | `session.run` only | The decode |
+
+- `timing.stage_providers`: preprocess `null` (numpy on the host), inference the EP name of the
+  session, postprocess the EP name of the decode graph.
 - The decode runs on CPU or CUDA. A TensorRT RTX pass decodes on CUDA. An OpenVINO pass decodes on
-  CPU. `session.decode_provider` records it.
+  CPU. `session.decode_provider` records the provider key.
+- `timing.excluded_ms_per_image.letterbox` is the mean letterbox time per image. The image load is not
+  in it.
+- "Other" (`ms_per_image` minus the stages) must stay below about 10% of `ms_per_image` for each
+  provider and mode. A larger value means that the stage boundaries miss work.
 
 ## Model reports
 
