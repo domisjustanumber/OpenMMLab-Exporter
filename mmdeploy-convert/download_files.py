@@ -151,7 +151,7 @@ def verify_checkpoints() -> bool:
         return ok
 
     if not docker_runner.image_exists():
-        print(f"baked-image comparison skipped: no {docker_runner.models.DOCKER_IMAGE} image")
+        print(f"baked-image comparison skipped: no {docker_runner.image_ref()} image")
         return ok
     try:
         baked = dict(docker_runner.image_weights_index())
@@ -163,7 +163,7 @@ def verify_checkpoints() -> bool:
     if drift.is_clean:
         print("baked image agrees with the checkout on every checkpoint")
     if drift.only_in_host:
-        print(f"  in the checkout but not baked ({len(drift.only_in_host)}); a rebuild adds them:")
+        print(f"  in the checkout but not baked ({len(drift.only_in_host)}); the next image build adds them:")
         for name in sorted(drift.only_in_host):
             print(f"    {name}")
     for label, names in (
@@ -199,9 +199,9 @@ def main() -> int:
 
     print("\n=== verification ===")
     if verify_checkpoints():
-        print("\nok: rebuild the image to bake them (--rebuild-image)")
+        print("\nok: run the exporter to bake and publish them (or pass --rebuild-docker)")
         return 0
-    print("\nnot ok: resolve the items above before rebuilding")
+    print("\nnot ok: resolve the items above before building")
     return 1
 
 
