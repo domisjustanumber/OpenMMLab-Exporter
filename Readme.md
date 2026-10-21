@@ -270,11 +270,11 @@ variants into sortable detector/pose tables with two rows per variant
 
 Each role exports one YAML sidecar per family following the skellytracker
 [sidecar spec](https://github.com/freemocap/skellytracker/blob/philip/sidecar_implementation/specs/sidecar-spec.md):
-`rtmdet-person.yaml` and `rtmw-wholebody.yaml`.
+`rtmdet-person.yaml`, `rtmw-wholebody.yaml` and `rtmo-body7.yaml`.
 
 A family shares one input contract, so models are grouped by the channel order
-they were trained on: the RTMDet person detectors consume BGR and RTMW
-consumes RGB. Building a sidecar fails if an artifact's
+they were trained on: the RTMDet person detectors consume BGR, RTMW consumes
+RGB, and RTMO consumes raw BGR. Building a sidecar fails if an artifact's
 preprocessing disagrees with its family.
 
 - **Detectors** (`role: [object_detector]`) declare the NMS-free outputs
@@ -290,8 +290,17 @@ preprocessing disagrees with its family.
   (with `crop_policy`), `decode.method: simcc`, `tracked_points` (133
   COCO-WholeBody names) and a named `wholebody` skeleton of name-pair edges —
   plus an `overlay` whose groups select edge subsets.
+- **Bottom-up pose** (`role: [object_detector, pose_estimator]`, RTMO body7)
+  declares `dets` (`[-1, -1, 5]`, fields `x1..score`) and `keypoints`
+  (`[-1, -1, 17, 3]`, `semantic: poses`). NMS is inside the graph, so `decode`
+  uses `selection: none`, and `pose` is `bottom_up` with `coordinate`/`pixel`.
+  The input uses `input.resize.method: fit` (full-frame affine fit with centered
+  fractional padding), `normalization: none` and BGR. RTMO is a **sidecar-only**
+  family: its artifacts are exported ad hoc and it is not part of the export
+  matrix, but `write_all_sidecars` rewrites `rtmo-body7.yaml` whenever artifacts
+  are present.
 - `input` carries a per-precision `dtype` map and a **named** `normalization`
-  mode (`imagenet_bgr` / `imagenet_rgb`); per-size input `shape` and
+  mode (`none` / `imagenet_bgr` / `imagenet_rgb`); per-size input `shape` and
   `resize.target_size` live under each `sizes.<size>` entry.
 - `sizes.<size>.onnx.batch_artifacts` lists each precision artifact, adding a
   per-batch `output_shapes` array (parallel to `outputs`) when a size ships more

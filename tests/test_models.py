@@ -8,10 +8,18 @@ def test_registry_covers_models_json_entries():
     assert models.RTMDET_MODELS == models.RTMDET_PERSON_MODELS  # person-only detectors
     assert len(models.RTMW_MODELS) == 5
     assert len(models.ALL_MODELS) == 7
-    assert {m.family for m in models.ALL_MODELS} == set(models.FAMILIES) == {
+    assert {m.family for m in models.ALL_MODELS} == {
         models.FAMILY_RTMDET_PERSON,
         models.FAMILY_RTMW,
     }
+    assert set(models.FAMILIES) == {
+        models.FAMILY_RTMDET_PERSON,
+        models.FAMILY_RTMW,
+        models.FAMILY_RTMO_BODY7,
+    }
+    assert len(models.RTMO_BODY7_MODELS) == 1
+    assert models.RTMO_BODY7_MODELS[0].sidecar_only
+    assert models.RTMO_BODY7_MODELS[0].keypoint_count == 17
 
 
 def test_detector_person_only_flags():
@@ -42,6 +50,9 @@ def test_sidecar_paths():
     assert models.sidecar_path(models.FAMILY_RTMDET_PERSON).name == "rtmdet-person.yaml"
     assert models.family_dir(models.FAMILY_RTMDET_PERSON) != models.family_dir(models.FAMILY_RTMW)
     assert "keypoint_detectors" in models.sidecar_path(models.FAMILY_RTMW).as_posix()
+    rtmo = models.sidecar_path(models.FAMILY_RTMO_BODY7)
+    assert rtmo.name == "rtmo-body7.yaml"
+    assert rtmo.as_posix().endswith("keypoint_detectors/rtmo/body7/rtmo-body7.yaml")
 
 
 def test_default_coco_cache_uses_shared_datasets_root():
@@ -64,6 +75,9 @@ def test_selected_identities_defaults_to_both_roles():
     assert models.selected_identities(True, False, None) == models.RTMDET_PERSON_MODELS
     pose_only = models.selected_identities(False, True, ("m", "x-384"))
     assert [m.size_key for m in pose_only] == ["m", "x-384"]
+    # RTMO sidecars are supported, but RTMO is not part of the export matrix.
+    assert models.RTMO_BODY7_MODELS[0] not in identities
+    assert models.RTMO_BODY7_MODELS[0] not in pose_only
 
 
 def test_find_family_artifacts_roundtrip(tmp_path):
@@ -89,6 +103,14 @@ def test_find_family_artifacts_roundtrip(tmp_path):
     assert models.find_family_artifacts(models.FAMILY_RTMDET_PERSON, tmp_path) == [
         (person_path, models.RTMDET_PERSON_BY_SIZE["nano"], 1, "fp32"),
         (int8_path, models.RTMDET_PERSON_BY_SIZE["nano"], 1, "int8"),
+    ]
+
+    rtmo = models.RTMO_BODY7_BY_SIZE["m"]
+    rtmo_path = models.artifact_path(rtmo, 1, "fp32", tmp_path)
+    rtmo_path.parent.mkdir(parents=True, exist_ok=True)
+    rtmo_path.write_bytes(b"onnx")
+    assert models.find_family_artifacts(models.FAMILY_RTMO_BODY7, tmp_path) == [
+        (rtmo_path, rtmo, 1, "fp32"),
     ]
 
 

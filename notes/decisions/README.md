@@ -13,13 +13,13 @@ superseded rather than rewriting history.
 |---|----------|--------|
 | [0001](0001-coco-scorer-category-mapping.md) | COCO scorer maps labels through sorted category ids; standard person AP | accepted |
 | [0002](0002-published-ap-gate.md) | PyTorch baselines must reproduce published AP within 0.01; all 7 detectors do | accepted |
-| [0003](0003-rtmw-height-width.md) | RTMW sizes: configs write (w, h); ONNX input `[N, 3, 256, 192]` | accepted, unverified on a real RTMW export |
+| [0003](0003-rtmw-height-width.md) | RTMW sizes: configs write (w, h); ONNX input `[N, 3, 256, 192]` | accepted; verified on a real RTMW export ([0019](0019-rtmw-real-export-sidecar-contract.md)) |
 | [0004](0004-channel-order-per-family.md) | Channel order is a family property (RTMDet BGR, RTMW RGB) | accepted |
 | [0005](0005-dropped-models-unobtainable-weights.md) | X-P6, ConvNeXt-B, Swin-B, Swin-B-P6 dropped: weights 404, `mim` fails silently | accepted |
 | [0006](0006-docker-image-dockerfile-stamp.md) | Exporter image stamped with its Dockerfile hash; stale images rebuilt | accepted |
 | [0007](0007-upstream-configs-only.md) | Export from upstream configs unchanged; `_no-nms` configs removed | accepted |
 | [0008](0008-cut-nms-tail.md) | Cut mmdeploy's NMS tail off detector graphs (AP parity, up to 5× faster) | accepted |
-| [0009](0009-detector-output-layout-and-decode.md) | `boxes` + `class_logits`/`scores`; sidecar `selection: nms` with upstream `test_cfg`; no `nms_pre` | accepted; depends on a skellytracker spec revision |
+| [0009](0009-detector-output-layout-and-decode.md) | RTMDet-person `boxes` + `scores`; sidecar `selection: nms` with upstream `test_cfg`; no `nms_pre` | accepted; matches skellytracker vNEXT spec |
 | [0010](0010-validation-split.md) | PyTorch eval in the container; all ONNX eval on the host GPU from the sidecar | accepted |
 | [0011](0011-ap-only-comparison.md) | Compare by whole-run AP only (fp32 ≤ 0.005, fp16 ≤ 0.01); no per-image matching | accepted |
 | [0012](0012-tf32-left-on.md) | TF32 left on; batch differences on CUDA are TF32 noise | accepted |
@@ -29,6 +29,8 @@ superseded rather than rewriting history.
 | [0016](0016-ingraph-nms-at-runtime-thresholds.md) | In-graph NMS at runtime thresholds: +9–11 ms for 80 classes on CUDA, negligible for person or CPU | evidence |
 | [0017](0017-person-detectors-only.md) | Only the person-only RTMDet detectors are exported; COCO-80 `rtmdet` family removed | accepted |
 | [0018](0018-end-to-end-fps-with-onnx-nms.md) | FPS is end to end (preprocess + inference + ONNX NMS decode at the sidecar default), comparable with YOLO26 | accepted |
+| [0019](0019-rtmw-real-export-sidecar-contract.md) | Real RTMW M export confirms the ONNX input/output contract and generated sidecar | evidence |
+| [0020](0020-rtmo-sidecar-contract.md) | RTMO fits the vNEXT bottom-up contract; sidecar writer emits `fit` | accepted; sidecar-only |
 
 ## Open work
 
@@ -36,16 +38,16 @@ superseded rather than rewriting history.
   beyond fp32 0.005 / fp16 0.01 ([0011](0011-ap-only-comparison.md)).
 - **RTMW host-side ONNX eval** (top-down: person boxes, affine crop, SimCC decode) is not
   implemented. RTMW ONNX AP is reported as not evaluated ([0010](0010-validation-split.md)).
+- **RTMO is a sidecar-only family.** The exporter writes `rtmo-body7.yaml` with `fit`, but
+  RTMO is not in the export matrix and has no host-side AP path. The spec's detailed
+  `input.resize` section still needs `fit` ([0020](0020-rtmo-sidecar-contract.md)).
 - **Preprocessing and NMS settings from the config:** `sidecar.DETECTOR_RESIZE` and
   `models.FAMILY_NMS` are hand-checked constants. The export worker should resolve the upstream
   config and write `<stem>.preprocess.json` ([0009](0009-detector-output-layout-and-decode.md)).
-- **Sidecar `schema_version: vNEXT`** waits for the skellytracker spec revision. With only
-  person detectors, that means the `boxes` + `scores` layout and per-size row counts
-  ([0009](0009-detector-output-layout-and-decode.md), [0017](0017-person-detectors-only.md)).
-  As of 2026-10-20 skellytracker has two plans for it, outside this repo: one for the spec
-  revision itself, and one for implementing `selection: nms` with onnxruntime's
-  `NonMaxSuppression`. The Roboflow draft's wrong RTMW sizes are resolved: that draft was
-  deleted, and the spec's RTMW example is correct.
+- **Sidecar `schema_version: vNEXT`** awaits a released skellytracker version string; the
+  updated spec now documents the person-only `boxes` + `scores` layout, host `selection: nms`,
+  and per-size row counts ([0009](0009-detector-output-layout-and-decode.md),
+  [0017](0017-person-detectors-only.md)). The spec's RTMW example also has the correct sizes.
 - **Pose FPS** times only preprocess and inference; the SimCC decode is not timed yet
   ([0018](0018-end-to-end-fps-with-onnx-nms.md)).
 - **Torch may no longer be needed.** With only person detectors, a torch-free host NMS would

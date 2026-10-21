@@ -249,6 +249,10 @@ def main(argv: list[str] | None = None) -> int:
     if payloads:
         overview_json, overview_html = report.write_overview(exports_root, payloads)
         print(f"\nwrote overview: {overview_html}")
+    # RTMO is sidecar-only: refresh it when its artifacts are present, without
+    # making it part of the export matrix.
+    if models.family_dir(models.FAMILY_RTMO_BODY7, exports_root).is_dir():
+        _safe_rewrite_sidecar(models.FAMILY_RTMO_BODY7, exports_root)
     print(f"done: {len(payloads)} variant report(s)")
     return 0
 

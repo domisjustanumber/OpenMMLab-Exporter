@@ -11,11 +11,10 @@ decode) plus a sizes map listing every exported size x batch x precision
 artifact. Like the revised yolo26 sidecars, batch conversion is NOT part of
 the contract: `batching` is just {"batch_axis": 0}.
 
-Detector sidecars follow the skellytracker spec's vNEXT revision as proposed in
-skellytracker plans/sidecar-spec-rtmdet-nms-free.md: NMS-free `boxes` plus
-`scores` (person) or `class_logits` (COCO) outputs, decoded host-side with
-`selection: nms` and the family's upstream test_cfg (models.FAMILY_NMS). The
-host-side validation (exporter.onnx_eval) decodes exactly what this declares.
+Detector sidecars follow the vNEXT contract in skellytracker's
+`specs/sidecar-spec.md`: NMS-free `boxes` plus `scores` outputs, decoded host-side
+with `selection: nms` and the family's upstream test_cfg (models.FAMILY_NMS).
+The host-side validation (exporter.onnx_eval) decodes exactly what this declares.
 """
 
 from __future__ import annotations
@@ -27,6 +26,7 @@ import onnx
 import yaml
 
 from exporter import models, nms_cut
+from exporter.coco17_schema import COCO17_EDGES, COCO17_TRACKED_POINTS
 from exporter.preprocess import load_preprocessing
 from exporter.wholebody_schema import WHOLEBODY133_EDGES, WHOLEBODY133_TRACKED_POINTS
 
@@ -44,6 +44,8 @@ DETECTOR_RESIZE = {
     "pad_value": 114,
     "interpolation": "linear",
 }
+
+RTMO_DETECTION_FIELDS = ("x1", "y1", "x2", "y2", "score")
 
 
 class SidecarError(Exception):
@@ -125,6 +127,8 @@ def _close(values, reference, tol: float = 1e-2) -> bool:
 def _normalization_mode(prep):
     """Named spec mode when the preprocessing matches ImageNet, else a custom object."""
     mean, std = tuple(prep.mean), tuple(prep.std)
+    if _close(mean, (0.0, 0.0, 0.0), tol=1e-6) and _close(std, (1.0, 1.0, 1.0), tol=1e-6):
+        return "none"
     if _close(mean, _IMAGENET_BGR[0]) and _close(std, _IMAGENET_BGR[1]):
         return "imagenet_bgr"
     if _close(mean, _IMAGENET_RGB[0]) and _close(std, _IMAGENET_RGB[1]):
@@ -153,12 +157,24 @@ def _input_block(contracts: dict, prep, *, pose: bool, family: str) -> dict:
     dtype_map = {
         precision: contract["input_dtype"] for precision, contract in sorted(contracts.items())
     }
-    if pose:
+    interpolation = (
+        "linear" if prep.resize_interpolation == "bilinear" else prep.resize_interpolation
+    )
+    if family == models.FAMILY_RTMO_BODY7:
+        # RTMO is bottom-up: the full frame is warped to the target with centered,
+        # fractional padding (spec `fit`). mmpose's BottomupResize uses 114.
+        pad_value = prep.pad_value
+        resize = {
+            "method": "fit",
+            "pad_value": int(pad_value) if float(pad_value).is_integer() else float(pad_value),
+            "interpolation": interpolation,
+        }
+    elif pose:
         # Top-down pose: a person box (from the upstream detector) is warped to the
         # input size by an affine transform.
         resize = {
             "method": "affine_person_crop",
-            "interpolation": "linear" if prep.resize_interpolation == "bilinear" else prep.resize_interpolation,
+            "interpolation": interpolation,
             "crop_policy": {"expand_ratio": 1.25, "maintain_aspect_ratio": True},
         }
     else:
@@ -168,7 +184,11 @@ def _input_block(contracts: dict, prep, *, pose: bool, family: str) -> dict:
         "dtype": dtype_map,
         "layout": "NCHW",
         "color_format": models.FAMILY_CHANNEL_ORDER[family],
-        "normalization": _normalization_mode(prep),
+        # RTMO's PoseDataPreprocessor is mean 0 / std 1 / bgr_to_rgb False; its
+        # family contract is raw BGR regardless of pipeline.json availability.
+        "normalization": (
+            "none" if family == models.FAMILY_RTMO_BODY7 else _normalization_mode(prep)
+        ),
         "resize": resize,
     }
     return block
@@ -182,17 +202,85 @@ _DETECTOR_SEMANTICS = {
 }
 
 
-def _declared_output_names(contracts: dict, *, pose: bool) -> list[str]:
+def _declared_output_names(contracts: dict) -> list[str]:
     """Output tensor names the sidecar contract declares, in declaration order."""
     names = list(next(iter(contracts.values()))["outputs"])
-    if not pose:
-        unknown = [name for name in names if name not in _DETECTOR_SEMANTICS]
-        if unknown or nms_cut.BOXES not in names:
-            raise SidecarError(
-                f"detector outputs {names} are not the NMS-free layout "
-                f"({nms_cut.BOXES} + {nms_cut.SCORES} or {nms_cut.CLASS_LOGITS}); re-export"
-            )
     return names
+
+
+def _validate_person_detector_outputs(path: Path, outputs: dict) -> None:
+    if set(outputs) != {nms_cut.BOXES, nms_cut.SCORES}:
+        raise SidecarError(
+            f"{path.name}: RTMDet-person outputs {list(outputs)} are not the required "
+            f"NMS-free layout ({nms_cut.BOXES} + {nms_cut.SCORES}); re-export"
+        )
+    boxes_shape = outputs[nms_cut.BOXES]["shape"]
+    scores_shape = outputs[nms_cut.SCORES]["shape"]
+    if len(boxes_shape) != 3 or boxes_shape[-1] != 4:
+        raise SidecarError(
+            f"{path.name}: RTMDet-person boxes must have shape [batch, rows, 4], "
+            f"found {boxes_shape}"
+        )
+    if len(scores_shape) != 2 or scores_shape != boxes_shape[:2]:
+        raise SidecarError(
+            f"{path.name}: RTMDet-person scores must match the boxes batch and row axes "
+            f"({boxes_shape[:2]}), found {scores_shape}"
+        )
+
+
+def _validate_rtmo_outputs(path: Path, outputs: dict) -> None:
+    if set(outputs) != {"dets", "keypoints"}:
+        raise SidecarError(
+            f"{path.name}: RTMO outputs {list(outputs)} are not the required "
+            "bottom-up layout (dets + keypoints); re-export"
+        )
+    dets_shape = outputs["dets"]["shape"]
+    keypoints_shape = outputs["keypoints"]["shape"]
+    if len(dets_shape) != 3 or dets_shape[-1] not in (len(RTMO_DETECTION_FIELDS), -1):
+        raise SidecarError(
+            f"{path.name}: RTMO dets must have shape [batch, rows, 5], found {dets_shape}"
+        )
+    if (
+        len(keypoints_shape) != 4
+        or keypoints_shape[-2] not in (models.COCO17_KEYPOINT_COUNT, -1)
+        or keypoints_shape[-1] != 3
+    ):
+        raise SidecarError(
+            f"{path.name}: RTMO keypoints must have shape "
+            f"[batch, rows, {models.COCO17_KEYPOINT_COUNT}, 3], found {keypoints_shape}"
+        )
+
+
+def _bottom_up_output_blocks(contracts: dict, output_names: list[str]) -> list:
+    """RTMO's `dets` + `keypoints` tensors as spec detection/pose semantics."""
+    blocks = []
+    for name in output_names:
+        dtype_map = {
+            precision: c["outputs"][name]["dtype"] for precision, c in sorted(contracts.items())
+        }
+        if name == "dets":
+            block = {
+                "name": name,
+                "dtype": dtype_map,
+                "shape": [-1, -1, len(RTMO_DETECTION_FIELDS)],
+                "rank": 3,
+                "semantic": "detections",
+                "fields": list(RTMO_DETECTION_FIELDS),
+            }
+        elif name == "keypoints":
+            block = {
+                "name": name,
+                "dtype": dtype_map,
+                "shape": [-1, -1, models.COCO17_KEYPOINT_COUNT, 3],
+                "rank": 4,
+                "semantic": "poses",
+                "keypoint_axis": 2,
+                "keypoint_count": models.COCO17_KEYPOINT_COUNT,
+            }
+        else:
+            raise SidecarError(f"unexpected RTMO output {name!r}")
+        blocks.append(block)
+    return blocks
 
 
 def _output_blocks(contracts: dict, *, pose: bool, output_names: list[str]) -> list:
@@ -291,6 +379,39 @@ def _detector_decode(family: str, output_names: list[str], *, person_only: bool)
     return decode
 
 
+def _bottom_up_decode() -> dict:
+    """RTMO runs NMS in-graph; the rows are final candidates."""
+    return {
+        "selection": "none",
+        "box_format": "xyxy",
+        "box_scale": "pixel",
+        "score_field": "score",
+        "is_person_only": True,
+        "confidence_threshold_default": 0.1,
+        "clamp_boxes": True,
+    }
+
+
+def _rtmo_pose_block() -> dict:
+    return {
+        "estimator_type": "bottom_up",
+        "requires_object_detector": False,
+        "landmark_schema": "COCO17",
+        "tracked_points": list(COCO17_TRACKED_POINTS),
+        "connections": [
+            {"name": "coco", "edges": [list(edge) for edge in COCO17_EDGES]},
+        ],
+        "decode": {"method": "coordinate", "coordinate_scale": "pixel"},
+    }
+
+
+def _rtmo_overlay_block() -> dict:
+    return {
+        "skeleton": "coco",
+        "groups": {"body": {"connection_color": [0, 200, 83]}},
+    }
+
+
 def _edge_names(edges) -> list:
     """Index edge pairs -> spec name pairs (``array[[name, name]]``)."""
     return [
@@ -332,9 +453,11 @@ def build_sidecar(family: str, exports_root: Path = models.EXPORTS_ROOT) -> dict
     if not artifacts:
         raise SidecarError(f"no artifacts found for family '{family}' under {exports_root}")
 
-    is_pose = family == models.FAMILY_RTMW
+    is_rtmo = family == models.FAMILY_RTMO_BODY7
+    is_rtmw = family == models.FAMILY_RTMW
+    is_pose = is_rtmw or is_rtmo
     is_person_detector = family == models.FAMILY_RTMDET_PERSON
-    is_detector = family == models.FAMILY_RTMDET_PERSON
+    is_detector = is_person_detector
 
     per_size: dict[str, dict[int, dict[str, Path]]] = {}
     contracts: dict[str, dict] = {}
@@ -342,6 +465,10 @@ def build_sidecar(family: str, exports_root: Path = models.EXPORTS_ROOT) -> dict
     graph_output_names: set[str] | None = None
     for path, identity, batch, precision in artifacts:
         contract = _graph_contract(path)
+        if is_person_detector:
+            _validate_person_detector_outputs(path, contract["outputs"])
+        elif is_rtmo:
+            _validate_rtmo_outputs(path, contract["outputs"])
         input_names.add(contract["input_name"])
         names = tuple(sorted(contract["outputs"].keys()))
         if graph_output_names is None:
@@ -362,24 +489,37 @@ def build_sidecar(family: str, exports_root: Path = models.EXPORTS_ROOT) -> dict
         _check_channel_order(
             family, load_preprocessing(models.pipeline_json_path(path), identity), path
         )
-    declared_outputs = _declared_output_names(contracts, pose=is_pose)
+    declared_outputs = _declared_output_names(contracts)
 
+    if is_rtmo:
+        model_id, display_name = "rtmo-body7", "RTMO Body7"
+        role = [models.ROLE_OBJECT_DETECTOR, models.ROLE_POSE_ESTIMATOR]
+    elif is_detector:
+        model_id, display_name = "rtmdet-person", "RTMDet Person"
+        role = [models.ROLE_OBJECT_DETECTOR]
+    else:
+        model_id, display_name = "rtmw-wholebody", "RTMW WholeBody"
+        role = [models.ROLE_POSE_ESTIMATOR]
+
+    outputs = (
+        _bottom_up_output_blocks(contracts, declared_outputs)
+        if is_rtmo
+        else _output_blocks(contracts, pose=is_pose, output_names=declared_outputs)
+    )
     payload: dict = {
         "schema_version": SCHEMA_VERSION,
-        "model_id": (
-            "rtmdet-person" if is_detector
-            else "rtmw-wholebody"
-        ),
-        "display_name": (
-            "RTMDet Person" if is_detector
-            else "RTMW WholeBody"
-        ),
-        "role": [models.ROLE_OBJECT_DETECTOR] if is_detector else [models.ROLE_POSE_ESTIMATOR],
+        "model_id": model_id,
+        "display_name": display_name,
+        "role": role,
         "input": _input_block(contracts, prep, pose=is_pose, family=family),
         "batching": {"batch_axis": 0},
-        "outputs": _output_blocks(contracts, pose=is_pose, output_names=declared_outputs),
+        "outputs": outputs,
     }
-    if is_pose:
+    if is_rtmo:
+        payload["decode"] = _bottom_up_decode()
+        payload["pose"] = _rtmo_pose_block()
+        payload["overlay"] = _rtmo_overlay_block()
+    elif is_rtmw:
         # Pose decode lives under `pose.decode`; top-level `decode` is detection-only.
         payload["pose"] = _pose_block()
         payload["overlay"] = _overlay_block()

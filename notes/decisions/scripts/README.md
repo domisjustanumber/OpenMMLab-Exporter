@@ -27,6 +27,7 @@ They should now also run in the project environment (`uv run python <script>`).
 | `ort_placement.py` | onnxruntime CUDA profile: per-op time and provider placement ([0008](../0008-cut-nms-tail.md)) | host GPU |
 | `bench_ingraph_nms.py` | In-graph NMS at fixed thresholds vs dense + host decode ([0016](../0016-ingraph-nms-at-runtime-thresholds.md)); run on the real exported artifacts | host, project env, repo root |
 | `compare_variants.py`, `batch_tf32_check.py` | Output agreement across batch and precision; TF32 isolation ([0012](../0012-tf32-left-on.md)) | host GPU / CPU |
+| `rtmo_sidecar_probe.py` | RTMO graph shapes, candidate-sidecar checks and `BottomupResize` vs spec letterbox/`fit` ([0020](../0020-rtmo-sidecar-contract.md)) | in the container, repo at `/repo`, COCO images mounted |
 
 Command-line arguments are documented in each script's docstring. Paths passed at the time
 pointed at a temporary scratch directory, and the dense scripts expect the prototype's output

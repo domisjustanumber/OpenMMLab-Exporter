@@ -55,6 +55,9 @@ ROLE_LABEL_POSE = "pose"
 
 FAMILY_RTMDET_PERSON = "rtmdet-person"
 FAMILY_RTMW = "rtmw-wholebody"
+# Sidecar-only for now: RTMO artifacts are exported ad hoc; its upstream config and
+# weights are not registered in this repo and export_all does not select it.
+FAMILY_RTMO_BODY7 = "rtmo-body7"
 
 # Channel order each family's models consume (the config's data_preprocessor:
 # bgr_to_rgb=False -> BGR, True -> RGB). A family shares one sidecar input
@@ -65,9 +68,11 @@ CHANNEL_ORDER_RGB = "rgb"
 FAMILY_CHANNEL_ORDER = {
     FAMILY_RTMDET_PERSON: CHANNEL_ORDER_BGR,
     FAMILY_RTMW: CHANNEL_ORDER_RGB,
+    FAMILY_RTMO_BODY7: CHANNEL_ORDER_BGR,
 }
 
 WHOLEBODY_KEYPOINT_COUNT = 133
+COCO17_KEYPOINT_COUNT = 17
 
 PRECISIONS = ("fp32", "fp16")
 ARTIFACT_PRECISIONS = (*PRECISIONS, "int8")
@@ -77,11 +82,13 @@ DEFAULT_BATCH_SIZE = 2
 _FAMILY_BRANCHES = {
     FAMILY_RTMDET_PERSON: Path("detectors/object_detectors/rtmdet-person"),
     FAMILY_RTMW: Path("detectors/keypoint_detectors/rtmw/wholebody"),
+    FAMILY_RTMO_BODY7: Path("detectors/keypoint_detectors/rtmo/body7"),
 }
 
 _SIDECAR_FILENAMES = {
     FAMILY_RTMDET_PERSON: "rtmdet-person.yaml",
     FAMILY_RTMW: "rtmw-wholebody.yaml",
+    FAMILY_RTMO_BODY7: "rtmo-body7.yaml",
 }
 
 DATASET_NAME = "coco_val2017"
@@ -167,6 +174,10 @@ class RtmModelIdentity:
     # Model-zoo AP the PyTorch baseline must reproduce (0-1 scale), or None when
     # no comparable figure is published. See PUBLISHED_AP_TOLERANCE.
     published_ap: float | None = None
+    # Sidecars are supported, but the model is not part of the export matrix
+    # (no config/weights are registered in the checkout). Excluded from
+    # ALL_MODELS and the download set.
+    sidecar_only: bool = False
 
     @property
     def person_only(self) -> bool:
@@ -286,19 +297,38 @@ RTMW_MODELS = (
     ),
 )
 
+RTMO_BODY7_MODELS = (
+    RtmModelIdentity(
+        family=FAMILY_RTMO_BODY7, size_key="m", model_id="rtmo-body7-m",
+        display_name="RTMO Body7 M", role=ROLE_POSE_ESTIMATOR,
+        role_label=ROLE_LABEL_POSE, input_height=640, input_width=640,
+        num_classes=1, keypoint_count=COCO17_KEYPOINT_COUNT,
+        weights="rtmo-m_16xb16-600e_body7-640x640-39e78cc4_20231211.pth",
+        model_cfg="rtmo-m_16xb16-600e_body7-640x640.py",
+        deploy_cfg="pose-detection_rtmo_onnxruntime_dynamic-640x640.py",
+        sidecar_only=True,
+    ),
+)
+
+# Exportable models. Sidecar-only families live in SIDECAR_ONLY_MODELS and are
+# deliberately absent here so export_all, baselines and downloads ignore them.
 ALL_MODELS = RTMDET_MODELS + RTMW_MODELS
+SIDECAR_ONLY_MODELS = RTMO_BODY7_MODELS
+REGISTERED_MODELS = ALL_MODELS + SIDECAR_ONLY_MODELS
 
 RTMDET_PERSON_BY_SIZE = {m.size_key: m for m in RTMDET_PERSON_MODELS}
 RTMW_BY_SIZE = {m.size_key: m for m in RTMW_MODELS}
-MODEL_BY_ID = {m.model_id: m for m in ALL_MODELS}
+RTMO_BODY7_BY_SIZE = {m.size_key: m for m in RTMO_BODY7_MODELS}
+MODEL_BY_ID = {m.model_id: m for m in REGISTERED_MODELS}
 
 DETECTOR_SIZE_KEYS = tuple(dict.fromkeys(m.size_key for m in RTMDET_MODELS))
 POSE_SIZE_KEYS = tuple(m.size_key for m in RTMW_MODELS)
 
-FAMILIES = (FAMILY_RTMDET_PERSON, FAMILY_RTMW)
+FAMILIES = (FAMILY_RTMDET_PERSON, FAMILY_RTMW, FAMILY_RTMO_BODY7)
 FAMILY_IDENTITIES = {
     FAMILY_RTMDET_PERSON: RTMDET_PERSON_MODELS,
     FAMILY_RTMW: RTMW_MODELS,
+    FAMILY_RTMO_BODY7: RTMO_BODY7_MODELS,
 }
 
 

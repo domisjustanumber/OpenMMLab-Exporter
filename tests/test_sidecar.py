@@ -7,14 +7,16 @@ from onnx import helper
 from exporter import models, sidecar
 
 
-def _det_graph(path, batch="N", h=320, w=320, classes=80):
+def _det_graph(
+    path, batch="N", h=320, w=320, classes=80, box_coordinates=4, score_rows=None
+):
     """NMS-free detector outputs as exporter.nms_cut writes them."""
     anchors = sum((h // s) * (w // s) for s in (8, 16, 32))
     inputs = [helper.make_tensor_value_info("input", onnx.TensorProto.FLOAT, [batch, 3, h, w])]
     second = "scores" if classes == 1 else "class_logits"
-    second_shape = [batch, anchors] if classes == 1 else [batch, anchors, classes]
+    second_shape = [batch, score_rows or anchors] if classes == 1 else [batch, anchors, classes]
     outputs = [
-        helper.make_tensor_value_info("boxes", onnx.TensorProto.FLOAT, [batch, anchors, 4]),
+        helper.make_tensor_value_info("boxes", onnx.TensorProto.FLOAT, [batch, anchors, box_coordinates]),
         helper.make_tensor_value_info(second, onnx.TensorProto.FLOAT, second_shape),
     ]
     nodes = [
@@ -46,12 +48,38 @@ def _pose_graph(path, batch="N"):
     return path
 
 
+def _bottom_up_pose_graph(path, batch="N", keypoint_count=17, include_keypoints=True):
+    """RTMO's in-graph-NMS `dets` + `keypoints` layout."""
+    inputs = [helper.make_tensor_value_info("input", onnx.TensorProto.FLOAT, [batch, 3, 640, 640])]
+    outputs = [
+        helper.make_tensor_value_info("dets", onnx.TensorProto.FLOAT, [batch, "Q", 5]),
+    ]
+    if include_keypoints:
+        outputs.append(
+            helper.make_tensor_value_info(
+                "keypoints", onnx.TensorProto.FLOAT, [batch, "Q", keypoint_count, 3]
+            )
+        )
+    nodes = [
+        helper.make_node("ConstantOfShape", [], [output.name],
+                         value=helper.make_tensor("v", onnx.TensorProto.FLOAT, [1], [0.0]))
+        for output in outputs
+    ]
+    graph = helper.make_graph(nodes, "bottom_up_pose", inputs, outputs)
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)])
+    model.ir_version = 10
+    onnx.save(model, str(path))
+    return path
+
+
 def _plant_artifact(exports_root, identity, batch, precision, graph_fn):
     path = models.artifact_path(identity, batch, precision, exports_root)
     path.parent.mkdir(parents=True, exist_ok=True)
     if graph_fn is _det_graph:
         return _det_graph(path, batch=batch, h=identity.input_height, w=identity.input_width,
                           classes=identity.num_classes)
+    if graph_fn is _bottom_up_pose_graph:
+        return _bottom_up_pose_graph(path, batch=batch)
     return graph_fn(path)
 
 
@@ -92,9 +120,16 @@ def test_detector_sidecar_schema(tmp_path):
 
     decode = payload["decode"]
     assert decode["selection"] == "nms"
+    assert decode["boxes_output"] == "boxes"
     assert decode["scores_output"] == "scores"
     assert "class_logits_output" not in decode
+    assert decode["box_format"] == "xyxy"
+    assert decode["box_scale"] == "pixel"
+    assert decode["class_id_base"] == 0
+    assert decode["person_class_id"] == 0
     assert decode["is_person_only"] is True
+    assert decode["confidence_threshold_default"] == 0.7
+    assert decode["clamp_boxes"] is True
     # rtmdet-person's upstream test_cfg
     assert decode["nms"] == {"iou_threshold": 0.6, "score_threshold": 0.05,
                              "class_agnostic": False, "post_nms_top_k": 100}
@@ -115,6 +150,27 @@ def test_detector_sidecar_schema(tmp_path):
     assert set(nano_batches) == {"1"}
     assert "output_shapes" not in nano_batches["1"]
     assert medium_batches["1"]["precision_artifacts"]["fp32"]["filename"].endswith(".onnx")
+
+
+@pytest.mark.parametrize(
+    ("graph_options", "error"),
+    [
+        ({"classes": 80}, "required NMS-free layout"),
+        ({"classes": 1, "box_coordinates": 5}, "boxes must have shape"),
+        ({"classes": 1, "score_rows": 2099}, "scores must match"),
+    ],
+)
+def test_person_detector_sidecar_rejects_inaccurate_output_contracts(
+    tmp_path, graph_options, error
+):
+    root = tmp_path / "exports"
+    identity = models.RTMDET_PERSON_BY_SIZE["nano"]
+    path = models.artifact_path(identity, 1, "fp32", root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _det_graph(path, h=identity.input_height, w=identity.input_width, **graph_options)
+
+    with pytest.raises(sidecar.SidecarError, match=error):
+        sidecar.build_sidecar(models.FAMILY_RTMDET_PERSON, root)
 
 
 def test_person_detector_sidecar_is_separate_and_declares_person_only(tmp_path):
@@ -185,6 +241,106 @@ def test_pose_sidecar_schema(tmp_path):
     assert all(g.get("connections") for g in overlay["groups"].values())
 
 
+def test_rtmo_sidecar_schema(tmp_path):
+    root = tmp_path / "exports"
+    identity = models.RTMO_BODY7_BY_SIZE["m"]
+    _plant_artifact(root, identity, 1, "fp32", _bottom_up_pose_graph)
+
+    payload = sidecar.build_sidecar(models.FAMILY_RTMO_BODY7, root)
+    assert list(payload.keys()) == ["schema_version", "model_id", "display_name", "role", "input",
+                                    "batching", "outputs", "decode", "pose", "overlay", "sizes"]
+    assert payload["schema_version"] == sidecar.SCHEMA_VERSION
+    assert payload["model_id"] == "rtmo-body7"
+    assert payload["display_name"] == "RTMO Body7"
+    assert payload["role"] == ["object_detector", "pose_estimator"]
+    assert payload["batching"] == {"batch_axis": 0}
+
+    inp = payload["input"]
+    assert inp["name"] == "input"
+    assert inp["dtype"] == {"fp32": "float32"}
+    assert inp["layout"] == "NCHW"
+    assert inp["color_format"] == "bgr"
+    assert inp["normalization"] == "none"
+    assert "shape" not in inp
+    # RTMO uses the spec's full-frame `fit`, not a letterbox or a person crop.
+    assert inp["resize"] == {"method": "fit", "pad_value": 114, "interpolation": "linear"}
+    for invalid in ("pad_position", "rounding", "preserve_aspect_ratio", "crop_policy"):
+        assert invalid not in inp["resize"]
+
+    assert payload["outputs"] == [
+        {"name": "dets", "dtype": {"fp32": "float32"}, "shape": [-1, -1, 5], "rank": 3,
+         "semantic": "detections", "fields": ["x1", "y1", "x2", "y2", "score"]},
+        {"name": "keypoints", "dtype": {"fp32": "float32"}, "shape": [-1, -1, 17, 3], "rank": 4,
+         "semantic": "poses", "keypoint_axis": 2, "keypoint_count": 17},
+    ]
+
+    decode = payload["decode"]
+    assert decode == {
+        "selection": "none",
+        "box_format": "xyxy",
+        "box_scale": "pixel",
+        "score_field": "score",
+        "is_person_only": True,
+        "confidence_threshold_default": 0.1,
+        "clamp_boxes": True,
+    }
+    for invalid in ("nms", "top_k", "max_detections", "class_logits_output"):
+        assert invalid not in decode
+
+    pose = payload["pose"]
+    assert pose["estimator_type"] == "bottom_up"
+    assert pose["requires_object_detector"] is False
+    assert pose["landmark_schema"] == "COCO17"
+    assert len(pose["tracked_points"]) == 17
+    assert pose["tracked_points"][0] == "nose"
+    assert pose["decode"] == {"method": "coordinate", "coordinate_scale": "pixel"}
+    assert [c["name"] for c in pose["connections"]] == ["coco"]
+    tracked = set(pose["tracked_points"])
+    assert all(endpoint in tracked for edge in pose["connections"][0]["edges"] for endpoint in edge)
+
+    overlay = payload["overlay"]
+    assert overlay["skeleton"] == "coco"
+    assert "body" in overlay["groups"]
+
+    size = payload["sizes"]["m"]
+    assert size["input"]["shape"] == [-1, 3, 640, 640]
+    assert size["input"]["resize"]["target_size"] == [640, 640]
+    assert size["onnx"]["batch_artifacts"]["1"]["precision_artifacts"]["fp32"]["filename"] == (
+        "rtmo-body7-m_b1_fp32.onnx"
+    )
+
+
+def test_rtmo_sidecar_multi_batch_output_shapes(tmp_path):
+    root = tmp_path / "exports"
+    identity = models.RTMO_BODY7_BY_SIZE["m"]
+    _plant_artifact(root, identity, 1, "fp32", _bottom_up_pose_graph)
+    _plant_artifact(root, identity, 2, "fp16", _bottom_up_pose_graph)
+
+    payload = sidecar.build_sidecar(models.FAMILY_RTMO_BODY7, root)
+    assert payload["input"]["dtype"] == {"fp16": "float32", "fp32": "float32"}
+    batches = payload["sizes"]["m"]["onnx"]["batch_artifacts"]
+    assert batches["1"]["output_shapes"] == [[1, -1, 5], [1, -1, 17, 3]]
+    assert batches["2"]["output_shapes"] == [[2, -1, 5], [2, -1, 17, 3]]
+
+
+@pytest.mark.parametrize(
+    ("graph_options", "error"),
+    [
+        ({"include_keypoints": False}, "required bottom-up layout"),
+        ({"keypoint_count": 16}, "keypoints must have shape"),
+    ],
+)
+def test_rtmo_sidecar_rejects_wrong_outputs(tmp_path, graph_options, error):
+    root = tmp_path / "exports"
+    identity = models.RTMO_BODY7_BY_SIZE["m"]
+    path = models.artifact_path(identity, 1, "fp32", root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    _bottom_up_pose_graph(path, **graph_options)
+
+    with pytest.raises(sidecar.SidecarError, match=error):
+        sidecar.build_sidecar(models.FAMILY_RTMO_BODY7, root)
+
+
 def test_sidecar_family_mismatch_raises(tmp_path):
     root = tmp_path / "exports"
     identity = models.RTMDET_PERSON_BY_SIZE["nano"]
@@ -212,6 +368,8 @@ def test_sidecar_requires_artifacts(tmp_path):
     with pytest.raises(sidecar.SidecarError):
         sidecar.build_sidecar(models.FAMILY_RTMW, tmp_path)
     with pytest.raises(sidecar.SidecarError):
+        sidecar.build_sidecar(models.FAMILY_RTMO_BODY7, tmp_path)
+    with pytest.raises(sidecar.SidecarError):
         sidecar.build_sidecar(models.FAMILY_RTMDET_PERSON, tmp_path / "missing")
 
 
@@ -234,6 +392,13 @@ def test_write_all_sidecars_skips_missing(tmp_path):
     assert [p.name for p in written] == ["rtmdet-person.yaml", "rtmw-wholebody.yaml"]
 
 
+def test_write_all_sidecars_includes_rtmo(tmp_path):
+    root = tmp_path / "exports"
+    _plant_artifact(root, models.RTMO_BODY7_BY_SIZE["m"], 1, "fp32", _bottom_up_pose_graph)
+    written = sidecar.write_all_sidecars(root)
+    assert [p.name for p in written] == ["rtmo-body7.yaml"]
+
+
 def _write_pipeline(artifact, *, to_rgb: bool):
     import json
 
@@ -252,6 +417,7 @@ def _write_pipeline(artifact, *, to_rgb: bool):
     [
         (models.FAMILY_RTMDET_PERSON, models.RTMDET_PERSON_BY_SIZE["nano"], True, _det_graph),
         (models.FAMILY_RTMW, models.RTMW_BY_SIZE["m"], False, _pose_graph),
+        (models.FAMILY_RTMO_BODY7, models.RTMO_BODY7_BY_SIZE["m"], True, _bottom_up_pose_graph),
     ],
 )
 def test_sidecar_rejects_artifact_with_wrong_channel_order(

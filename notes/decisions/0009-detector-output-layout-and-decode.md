@@ -83,17 +83,16 @@ described the wrong preprocessing. The values were confirmed by AP:
 Measured with `scripts/onnx_coco_eval_dense.py` (modes `mmdet`, `spec_multilabel`,
 `spec_single`).
 
-## Spec dependency
+## Spec alignment
 
-The current skellytracker spec allows `class_logits` only with `selection: top_k`. This repo
-emits `class_logits` with `selection: nms`, which needs these spec changes:
+The updated skellytracker [`sidecar-spec.md`](../../../freemocap/skellytracker/specs/sidecar-spec.md)
+now documents the RTMDet-person `boxes` + `scores` layout, host-side `selection: nms`, and
+input-size-dependent row counts. The sidecar writer follows that vNEXT example and rejects
+artifacts whose output names or tensor shapes cannot be described by it. The real skellytracker
+release identifier is still pending; `vNEXT` remains the spec's placeholder.
 
-- `class_logits` allowed with `selection: nms`, with candidates as in step 1 above;
-- dense detection outputs may vary their row count with the input size;
-- the RTMDet reference example updated to this layout.
-
-Until skellytracker ships that revision, the COCO `rtmdet` sidecar is valid only against the
-proposed spec. `rtmdet-person` (`boxes` + `scores`) needs only the row-count change.
+The earlier COCO-80 `class_logits` + NMS design above is no longer part of this exporter's
+published family set ([0017](0017-person-detectors-only.md)).
 
 ## Superseded
 
