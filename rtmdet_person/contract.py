@@ -1,0 +1,84 @@
+"""The artifact contract of RTMDet-person (plan section 7).
+
+This module uses ASD-STE100 Simplified Technical English.
+
+It checks an ``onnx.ModelProto`` with the ``onnx`` package only. It does not run the model. The
+contract holds for every fp32 and fp16 artifact, new or reused:
+
+- One input ``input``: float32, ``[B, 3, H, W]``. All dimensions are static. ``H`` and ``W`` are the
+  size of the identity. ``B`` is the batch of the artifact.
+- Exactly two outputs, in this order: ``boxes`` ``[B, A, 4]`` and ``scores`` ``[B, A]``. Both are
+  float32. ``A`` is 2100 at 320 and 8400 at 640.
+- No ``TopK`` node and no ``NonMaxSuppression`` node. The host decode does the NMS.
+- ``onnx.checker`` with ``full_check`` accepts the model. An fp16 artifact keeps float32 input and
+  output, so this one check covers it.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import onnx
+
+from .identity import RtmdetPersonIdentity
+
+INPUT_NAME = "input"
+OUTPUT_NAMES = ["boxes", "scores"]
+FORBIDDEN_OPS = ("TopK", "NonMaxSuppression")
+
+
+def _static_shape(value_info: Any) -> list[int] | None:
+    """Return the shape as integers, or ``None`` when a dimension is not static."""
+    tensor_type = value_info.type.tensor_type
+    if not tensor_type.HasField("shape"):
+        return None
+    shape: list[int] = []
+    for dim in tensor_type.shape.dim:
+        if not dim.HasField("dim_value"):
+            return None
+        shape.append(int(dim.dim_value))
+    return shape
+
+
+def _check_tensor(problems: list[str], kind: str, value_info: Any, shape: list[int]) -> None:
+    name = value_info.name
+    elem_type = value_info.type.tensor_type.elem_type
+    if elem_type != onnx.TensorProto.FLOAT:
+        problems.append(f"{kind} {name!r} is {onnx.TensorProto.DataType.Name(elem_type)}, not FLOAT")
+    actual = _static_shape(value_info)
+    if actual is None:
+        problems.append(f"{kind} {name!r} does not have a static shape")
+    elif actual != shape:
+        problems.append(f"{kind} {name!r} has shape {actual}, expected {shape}")
+
+
+def validate(model: onnx.ModelProto, identity: RtmdetPersonIdentity, batch: int) -> list[str]:
+    """Return the contract problems of *model*. An empty list means the model is valid."""
+    problems: list[str] = []
+    graph = model.graph
+    initializers = {initializer.name for initializer in graph.initializer}
+    inputs = [value for value in graph.input if value.name not in initializers]
+    if [value.name for value in inputs] != [INPUT_NAME]:
+        problems.append(f"inputs are {[value.name for value in inputs]}, expected {[INPUT_NAME]}")
+    else:
+        _check_tensor(problems, "input", inputs[0], [batch, 3, identity.input_height, identity.input_width])
+
+    outputs = list(graph.output)
+    if [value.name for value in outputs] != OUTPUT_NAMES:
+        problems.append(f"outputs are {[value.name for value in outputs]}, expected {OUTPUT_NAMES}")
+    else:
+        _check_tensor(problems, "output", outputs[0], [batch, identity.anchors, 4])
+        _check_tensor(problems, "output", outputs[1], [batch, identity.anchors])
+
+    found = sorted({node.op_type for node in graph.node} & set(FORBIDDEN_OPS))
+    if found:
+        problems.append(f"the graph has {found} nodes; the NMS cut must remove them")
+
+    try:
+        onnx.checker.check_model(model, full_check=True)
+    except Exception as error:  # onnx raises several error types
+        problems.append(f"onnx.checker full_check failed: {error}")
+    return problems
+
+
+__all__ = ["FORBIDDEN_OPS", "INPUT_NAME", "OUTPUT_NAMES", "validate"]

@@ -11,6 +11,8 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 GENERIC_PACKAGES = ("report_core", "onnx_runtime", "onnx_convert")
 BANNED_IN_GENERIC = {"skellybench", "torch", "torchvision", "exporter", "rtmdet_person", "rtmw", "rtmo"}
+ADAPTER_PACKAGES = ("rtmdet_person",)
+BANNED_IN_ADAPTER = {"pipeline", "onnx_runtime", "onnxruntime", "skellybench", "torch", "torchvision", "faster_coco_eval"}
 SKIPPED_DIRS = {".venv", ".git", "build", "exports", "__pycache__", ".claude", "node_modules"}
 
 
@@ -31,6 +33,15 @@ def test_generic_package_imports_no_family_or_framework_code(package: str) -> No
     assert len(sources) >= 3, f"import scan found only {len(sources)} files in {package}"
     for source_file in sources:
         found = _imports(source_file) & BANNED_IN_GENERIC
+        assert not found, f"{source_file.name} imports {sorted(found)}"
+
+
+@pytest.mark.parametrize("package", ADAPTER_PACKAGES)
+def test_adapter_imports_no_pipeline_runtime_or_framework_code(package: str) -> None:
+    sources = sorted((REPO / package).glob("*.py"))
+    assert len(sources) >= 5, f"import scan found only {len(sources)} files in {package}"
+    for source_file in sources:
+        found = _imports(source_file) & BANNED_IN_ADAPTER
         assert not found, f"{source_file.name} imports {sorted(found)}"
 
 
