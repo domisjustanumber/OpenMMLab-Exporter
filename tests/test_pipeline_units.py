@@ -237,3 +237,43 @@ def test_lookup_weights_index_is_read_only(monkeypatch) -> None:
 def test_fake_adapter_satisfies_the_interface() -> None:
     assert check_adapter(FakeAdapter(Settings())) == []
 
+
+# --------------------------------------------------------------------------- the real rtmdet_person adapter
+
+
+def test_real_rtmdet_adapter_plans_through_the_pipeline_without_docker(tmp_path: Path) -> None:
+    from pipeline.orchestrator import plan_run, resolve_checkpoints
+    from rtmdet_person import RtmdetPersonAdapter
+
+    provider = ImageWeights()
+    adapter = RtmdetPersonAdapter(image_weights=provider)
+    index = {identity.weights: f"{number}" * 64 for number, identity in enumerate(adapter.identities())}
+    provider.set(index)
+    nano = adapter.identities()[0]
+    specs = [ArtifactSpec(adapter, nano, 3, "fp32"), ArtifactSpec(adapter, nano, 3, "fp16")]
+    checkpoints = resolve_checkpoints(specs, index)
+    assert checkpoints[("rtmdet-person", "nano")].sha256 == "0" * 64
+    plan = plan_run(specs, exports_root=tmp_path / "e", build_root=tmp_path / "b", checkpoints=checkpoints,
+                    accuracy=None, force=False, limit=None)
+    assert plan.exports[specs[0].key] == "export" and plan.needs_container
+    assert plan.export_keys[specs[0].key]["checkpoint_sha256"] == "0" * 64
+    assert specs[0].stem == "rtmdet-person-nano_b3_fp32"
+    assert adapter.subject_block(nano, 3, None)["subject_id"] == "rtmdet-person-nano_source"
+
+
+def test_real_rtmdet_source_data_builds_valid_skellybench_blocks() -> None:
+    from pipeline.accuracy import normalize_metrics
+    from rtmdet_person import source_validation
+    from skellybench import blocks
+    from skellybench.schema import validate_environment
+
+    metrics = normalize_metrics(source_validation.stats_to_metrics([0.4] * 12))
+    assert set(metrics) == {"ap", "ap50", "ap75", "ap_small", "ap_medium", "ap_large",
+                            "ar1", "ar10", "ar100", "ar_small", "ar_medium", "ar_large"}
+    environment = source_validation.environment_block(
+        {"python_version": "3.8.20", "platform": "Linux", "all_packages": {"mmdet": "3.3.0", "torch": "2.0.0"}},
+        {"image": "domscott/openmmlab-exporter", "tag": "df-abc", "digest": None, "dockerfile_sha256": "a" * 64,
+         "published": False},
+    )
+    validate_environment(blocks.build_external_environment(**environment))
+
