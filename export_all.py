@@ -288,8 +288,12 @@ def main(
     adapters: Sequence[Any] | None = None,
     image: Any | None = None,
     capture: Callable[..., Any] | None = None,
+    image_weights: Any | None = None,
 ) -> int:
-    """Run the CLI. *adapters*, *image* and *capture* replace the real ones in tests."""
+    """Run the CLI. *adapters*, *image*, *capture* and *image_weights* replace the real ones in tests.
+
+    *image_weights* must be the provider that the given *adapters* were made with.
+    """
     try:
         args = parse_args(argv)
     except SystemExit as exc:
@@ -304,7 +308,7 @@ def main(
 
     from pipeline import ImageWeights, RunStopError, describe_plan, execute
 
-    image_weights = ImageWeights()
+    image_weights = image_weights if image_weights is not None else ImageWeights()
     if adapters is None:
         adapters = load_adapters(args.roles, image_weights=image_weights)
     try:
