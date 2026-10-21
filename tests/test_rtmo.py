@@ -16,15 +16,14 @@ import pytest
 import yaml
 from onnx import helper
 
-from exporter import docker_runner, models
-from exporter import sidecar as legacy_sidecar
+from exporter import docker_runner
 from pipeline.family import check_adapter
 from report_core.hashing import sha256_file
 from rtmo import ADAPTER, RtmoAdapter, contract, export, model_report
 from rtmo import preprocess as adapter_preprocess
 from rtmo.identity import BY_SIZE, IDENTITIES
 from rtmo.keypoints import COCO17_EDGES, COCO17_TRACKED_POINTS
-from tests.test_sidecar import _bottom_up_pose_graph
+from tests._graphs import bottom_up_pose_graph as _bottom_up_pose_graph
 
 REPO = Path(__file__).resolve().parent.parent
 UPSTREAM_YAML = REPO / "notes" / "decisions" / "rtmo-body7.yaml"
@@ -65,10 +64,8 @@ def test_identities_and_sizes() -> None:
     assert [i.size_key for i in ADAPTER.identities()] == ["t", "s", "m", "l"]
     assert [ADAPTER.size_rank(i) for i in IDENTITIES] == [0, 1, 2, 3]
     assert [(i.input_height, i.input_width) for i in IDENTITIES] == [(416, 416)] + [(640, 640)] * 3
-    legacy = models.RTMO_BODY7_BY_SIZE["m"]
-    assert (M.model_id, M.display_name, M.weights, M.model_cfg, M.deploy_cfg) == (
-        legacy.model_id, legacy.display_name, legacy.weights, legacy.model_cfg, legacy.deploy_cfg,
-    )
+    assert (M.model_id, M.display_name) == ("rtmo-body7-m", "RTMO Body7 M")
+    assert M.weights == "rtmo-m_16xb16-600e_body7-640x640-39e78cc4_20231211.pth"
     assert len({i.size_key for i in IDENTITIES}) == 4
 
 
@@ -111,19 +108,15 @@ def test_published_ap_matches_the_model_zoo_metafile() -> None:
 
 def test_layout_and_stems(tmp_path: Path) -> None:
     assert ADAPTER.family_dir(tmp_path) == tmp_path / "detectors" / "keypoint_detectors" / "rtmo" / "body7"
-    assert ADAPTER.family_dir(tmp_path) == models.family_dir(models.FAMILY_RTMO_BODY7, tmp_path)
     assert ADAPTER.artifact_stem(T, 3, "fp32") == "rtmo-body7-t_b3_fp32"
     assert ADAPTER.artifact_stem(M, 1, "fp16") == "rtmo-body7-m_b1_fp16"
     assert ADAPTER.sidecar_filename() == "rtmo-body7.yaml"
-    assert ADAPTER.sidecar_filename() == models.sidecar_filename(models.FAMILY_RTMO_BODY7)
 
 
-def test_keypoints_equal_the_legacy_schema() -> None:
-    from exporter.coco17_schema import COCO17_EDGES as OLD_EDGES
-    from exporter.coco17_schema import COCO17_TRACKED_POINTS as OLD_POINTS
-
-    assert COCO17_TRACKED_POINTS == tuple(OLD_POINTS)
-    assert COCO17_EDGES == tuple(OLD_EDGES)
+def test_keypoints_are_the_coco17_person_keypoints() -> None:
+    assert len(COCO17_TRACKED_POINTS) == 17
+    assert COCO17_TRACKED_POINTS[:3] == ("nose", "left_eye", "right_eye")
+    assert all(a in COCO17_TRACKED_POINTS and b in COCO17_TRACKED_POINTS for a, b in COCO17_EDGES)
 
 
 def test_config_urls_are_listed_in_config_sources() -> None:
@@ -383,21 +376,15 @@ def test_report_blocks() -> None:
 
 
 def _entries(tmp_path: Path, plan):
-    """Plant artifacts in a legacy-style exports tree. Return (exports_root, adapter entries)."""
+    """Plant artifacts in an exports tree. Return (exports_root, adapter entries)."""
     root = tmp_path / "exports"
     entries = []
     for batch, precision in plan:
-        path = models.artifact_path(M, batch, precision, root)
+        path = ADAPTER.family_dir(root) / f"{ADAPTER.artifact_stem(M, batch, precision)}.onnx"
         path.parent.mkdir(parents=True, exist_ok=True)
         _bottom_up_pose_graph(path, batch=batch)
         entries.append({"identity": M, "batch": batch, "precision": precision, "path": path, "sha256": "0" * 64})
     return root, entries
-
-
-@pytest.mark.parametrize("plan", [[(1, "fp32")], [(1, "fp32"), (2, "fp16")], [(1, "fp32"), (3, "fp32"), (3, "fp16")]])
-def test_sidecar_equals_the_legacy_writer(tmp_path: Path, plan) -> None:
-    root, entries = _entries(tmp_path, plan)
-    assert ADAPTER.sidecar(entries) == legacy_sidecar.build_sidecar(models.FAMILY_RTMO_BODY7, root)
 
 
 def test_sidecar_is_consistent_with_the_committed_example(tmp_path: Path) -> None:

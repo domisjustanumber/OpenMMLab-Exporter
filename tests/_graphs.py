@@ -57,3 +57,50 @@ def make_detector_test_model(path: Path, classes: int, anchors_side: int = 8, ba
     model.ir_version = 10
     onnx.save(model, str(path))
     return path
+
+
+def det_graph(
+    path, batch="N", h=320, w=320, classes=80, box_coordinates=4, score_rows=None
+):
+    """NMS-free detector outputs as onnx_convert.nms_cut writes them."""
+    anchors = sum((h // s) * (w // s) for s in (8, 16, 32))
+    inputs = [helper.make_tensor_value_info("input", onnx.TensorProto.FLOAT, [batch, 3, h, w])]
+    second = "scores" if classes == 1 else "class_logits"
+    second_shape = [batch, score_rows or anchors] if classes == 1 else [batch, anchors, classes]
+    outputs = [
+        helper.make_tensor_value_info("boxes", onnx.TensorProto.FLOAT, [batch, anchors, box_coordinates]),
+        helper.make_tensor_value_info(second, onnx.TensorProto.FLOAT, second_shape),
+    ]
+    nodes = [
+        helper.make_node("ConstantOfShape", [], ["boxes"], value=helper.make_tensor("v", onnx.TensorProto.FLOAT, [1], [0.0])),
+        helper.make_node("ConstantOfShape", [], [second], value=helper.make_tensor("v", onnx.TensorProto.FLOAT, [1], [0.0])),
+    ]
+    graph = helper.make_graph(nodes, "det", inputs, outputs)
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)])
+    model.ir_version = 10
+    onnx.save(model, str(path))
+    return path
+
+
+def bottom_up_pose_graph(path, batch="N", keypoint_count=17, include_keypoints=True):
+    """RTMO's in-graph-NMS `dets` + `keypoints` layout."""
+    inputs = [helper.make_tensor_value_info("input", onnx.TensorProto.FLOAT, [batch, 3, 640, 640])]
+    outputs = [
+        helper.make_tensor_value_info("dets", onnx.TensorProto.FLOAT, [batch, "Q", 5]),
+    ]
+    if include_keypoints:
+        outputs.append(
+            helper.make_tensor_value_info(
+                "keypoints", onnx.TensorProto.FLOAT, [batch, "Q", keypoint_count, 3]
+            )
+        )
+    nodes = [
+        helper.make_node("ConstantOfShape", [], [output.name],
+                         value=helper.make_tensor("v", onnx.TensorProto.FLOAT, [1], [0.0]))
+        for output in outputs
+    ]
+    graph = helper.make_graph(nodes, "bottom_up_pose", inputs, outputs)
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)])
+    model.ir_version = 10
+    onnx.save(model, str(path))
+    return path

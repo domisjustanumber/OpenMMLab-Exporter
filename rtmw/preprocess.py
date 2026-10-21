@@ -3,8 +3,8 @@
 This module uses ASD-STE100 Simplified Technical English.
 
 RTMW is a top-down pose estimator. The host crops one person box with an affine transform and
-resizes the crop to the input size. The values follow the mmpose test pipeline and the legacy
-sidecar writer (decisions 0004 and 0019):
+resizes the crop to the input size. The values follow the mmpose test pipeline
+(decisions 0004 and 0019):
 
 - Color format ``rgb`` (``bgr_to_rgb=True``).
 - Normalization ``imagenet_rgb``: mean ``(123.675, 116.28, 103.53)``, standard deviation

@@ -15,9 +15,7 @@ import pytest
 import yaml
 from onnx import helper
 
-from exporter import docker_runner, models
-from exporter import sidecar as legacy_sidecar
-from exporter import wholebody_schema as legacy_schema
+from exporter import docker_runner
 from pipeline.family import check_adapter
 from report_core.hashing import sha256_file
 from rtmw import ADAPTER, RtmwAdapter, contract, export, keypoints, model_report
@@ -51,16 +49,14 @@ def test_adapter_satisfies_the_family_interface() -> None:
     assert ADAPTER.precisions == ("fp32", "fp16")
 
 
-def test_identities_match_the_legacy_registry() -> None:
-    assert [i.size_key for i in ADAPTER.identities()] == [m.size_key for m in models.RTMW_MODELS]
-    for identity, old in zip(IDENTITIES, models.RTMW_MODELS):
-        assert (identity.model_id, identity.display_name) == (old.model_id, old.display_name)
-        assert (identity.input_height, identity.input_width) == (old.input_height, old.input_width)
-        assert (identity.weights, identity.model_cfg, identity.deploy_cfg) == (old.weights, old.model_cfg, old.deploy_cfg)
-        assert identity.keypoint_count == old.keypoint_count == 133
-        assert identity.channel_order == old.channel_order == "rgb"
-        assert identity.family == old.family
+def test_identities() -> None:
+    assert [i.size_key for i in ADAPTER.identities()] == ["m", "l-256", "x-256", "l-384", "x-384"]
+    for identity in IDENTITIES:
+        assert identity.keypoint_count == 133
+        assert identity.channel_order == "rgb"
         assert identity.model_cfg_path.is_file() and identity.deploy_cfg_path.is_file()
+        assert identity.model_id == f"rtmw-wholebody-{identity.size_key}"
+        assert len(identity.backbone_weights) == 1 and identity.all_weights[0] == identity.weights
     assert [ADAPTER.size_rank(i) for i in IDENTITIES] == [0, 1, 2, 3, 4]
 
 
@@ -76,11 +72,9 @@ def test_input_size_matches_configs_width_height_order(identity) -> None:
 
 def test_layout_and_stems(tmp_path: Path) -> None:
     assert ADAPTER.family_dir(tmp_path) == tmp_path / "detectors" / "keypoint_detectors" / "rtmw" / "wholebody"
-    assert ADAPTER.family_dir(tmp_path) == models.family_dir(models.FAMILY_RTMW, tmp_path)
     assert ADAPTER.artifact_stem(M, 3, "fp32") == "rtmw-wholebody-m_b3_fp32"
     assert ADAPTER.artifact_stem(X384, 1, "fp16") == "rtmw-wholebody-x-384_b1_fp16"
-    assert ADAPTER.artifact_stem(X384, 1, "fp16") + ".onnx" == models.artifact_filename(models.RTMW_BY_SIZE["x-384"], 1, "fp16")
-    assert ADAPTER.sidecar_filename() == models.sidecar_filename(models.FAMILY_RTMW) == "rtmw-wholebody.yaml"
+    assert ADAPTER.sidecar_filename() == "rtmw-wholebody.yaml"
 
 
 def test_config_urls_are_listed_in_config_sources() -> None:
@@ -106,10 +100,10 @@ def test_checkpoint_record(adapter) -> None:
 # --------------------------------------------------------------------------- keypoints
 
 
-def test_keypoints_equal_the_legacy_schema() -> None:
-    assert keypoints.WHOLEBODY133_TRACKED_POINTS == legacy_schema.WHOLEBODY133_TRACKED_POINTS
-    assert keypoints.WHOLEBODY133_EDGES == legacy_schema.WHOLEBODY133_EDGES
-    assert keypoints.KEYPOINT_COUNT == 133
+def test_keypoints_are_the_coco133_wholebody_set() -> None:
+    assert len(keypoints.WHOLEBODY133_TRACKED_POINTS) == keypoints.KEYPOINT_COUNT == 133
+    assert keypoints.WHOLEBODY133_TRACKED_POINTS[0] == "nose"
+    assert all(0 <= a < 133 and 0 <= b < 133 for a, b in keypoints.WHOLEBODY133_EDGES)
     groups = keypoints.overlay_groups()
     assert sorted(groups) == ["body", "left_hand", "right_hand"]
     assert sum(len(edges) for edges in groups.values()) == len(keypoints.WHOLEBODY133_EDGES)
@@ -317,19 +311,19 @@ def test_report_blocks(adapter) -> None:
     assert adapter.notes(M, "fp32") == {"accuracy_notes": None, "performance_notes": None}
 
 
-# --------------------------------------------------------------------------- sidecar parity
+# --------------------------------------------------------------------------- sidecar
 
 
-def _legacy_artifacts(root: Path) -> list[dict]:
+def _artifacts(root: Path) -> list[dict]:
     plan = [("m", 1, "fp32"), ("m", 1, "fp16"), ("m", 3, "fp32"), ("m", 3, "fp16"),
             ("l-256", 1, "fp32"), ("x-384", 1, "fp32"), ("x-384", 1, "fp16")]
     entries = []
     for size, batch, precision in plan:
-        old = models.RTMW_BY_SIZE[size]
-        path = models.artifact_path(old, batch, precision, root)
+        identity = BY_SIZE[size]
+        path = ADAPTER.family_dir(root) / f"{ADAPTER.artifact_stem(identity, batch, precision)}.onnx"
         path.parent.mkdir(parents=True, exist_ok=True)
-        onnx.save(_pose_graph(BY_SIZE[size], batch), str(path))
-        entries.append({"identity": BY_SIZE[size], "batch": batch, "precision": precision, "path": path, "sha256": "0" * 64})
+        onnx.save(_pose_graph(identity, batch), str(path))
+        entries.append({"identity": identity, "batch": batch, "precision": precision, "path": path, "sha256": "0" * 64})
     return entries
 
 
@@ -337,29 +331,52 @@ def _dump(payload) -> str:
     return yaml.safe_dump(payload, explicit_start=True, sort_keys=False, width=120)
 
 
-def test_sidecar_equals_the_legacy_sidecar(adapter, tmp_path: Path) -> None:
-    entries = _legacy_artifacts(tmp_path)
-    expected = legacy_sidecar.build_sidecar(models.FAMILY_RTMW, tmp_path)
-    actual = adapter.sidecar(entries)
-    assert actual == expected
-    assert _dump(actual) == _dump(expected)
-    assert actual["model_id"] == "rtmw-wholebody" and "decode" not in actual
-    assert actual["outputs"][0]["semantic"] == "simcc_x" and actual["outputs"][1]["semantic"] == "simcc_y"
-    assert sorted(actual["sizes"]) == ["l-256", "m", "x-384"]
+def test_sidecar_schema(adapter, tmp_path: Path) -> None:
+    payload = adapter.sidecar(_artifacts(tmp_path))
+    assert list(payload) == ["schema_version", "model_id", "display_name", "role", "input", "batching",
+                             "outputs", "pose", "overlay", "sizes"]  # no top-level decode for pose
+    assert payload["model_id"] == "rtmw-wholebody" and payload["role"] == ["pose_estimator"]
+    assert _dump(payload).startswith("---")
+    assert sorted(payload["sizes"]) == ["l-256", "m", "x-384"]
+
+    # SimCC outputs use the spec semantics and omit the (size-dependent) shape.
+    assert [o["semantic"] for o in payload["outputs"]] == ["simcc_x", "simcc_y"]
+    assert all(o["keypoint_axis"] == 1 and o["keypoint_count"] == 133 for o in payload["outputs"])
+    assert "shape" not in payload["outputs"][0]
+
+    inp = payload["input"]
+    assert "shape" not in inp and inp["color_format"] == "rgb"
+    assert inp["resize"]["method"] == "affine_person_crop"  # required for top-down
+    assert inp["resize"]["crop_policy"]["expand_ratio"] == 1.25
+    size_m = payload["sizes"]["m"]["input"]
+    assert size_m["shape"] == [-1, 3, 256, 192] and size_m["resize"]["target_size"] == [256, 192]
+    size_x = payload["sizes"]["x-384"]["input"]
+    assert size_x["shape"] == [-1, 3, 384, 288] and size_x["resize"]["target_size"] == [384, 288]
+
+    pose = payload["pose"]
+    assert pose["estimator_type"] == "top_down_single_person"
+    assert pose["requires_object_detector"] is True
+    assert pose["decode"] == {"method": "simcc"}
+    assert len(pose["tracked_points"]) == 133 and pose["tracked_points"][0] == "nose"
+    connections = pose["connections"]
+    assert len(connections) == 1 and connections[0]["name"] == "wholebody"
+    assert sum(len(c["edges"]) for c in connections) == len(keypoints.WHOLEBODY133_EDGES)
+    tracked = set(pose["tracked_points"])
+    for edge in connections[0]["edges"]:  # name pairs that reference tracked points
+        assert len(edge) == 2 and all(isinstance(e, str) and e in tracked for e in edge)
+    overlay = payload["overlay"]
+    assert overlay["skeleton"] == "wholebody"
+    assert all(group.get("connections") for group in overlay["groups"].values())
 
 
-def test_sidecar_single_batch_equals_legacy_and_has_no_output_shapes(adapter, tmp_path: Path) -> None:
-    entries = [e for e in _legacy_artifacts(tmp_path) if e["batch"] == 1]
-    for extra in tmp_path.rglob("*_b3_*.onnx"):
-        extra.unlink()
-    expected = legacy_sidecar.build_sidecar(models.FAMILY_RTMW, tmp_path)
+def test_sidecar_single_batch_has_no_output_shapes(adapter, tmp_path: Path) -> None:
+    entries = [e for e in _artifacts(tmp_path) if e["batch"] == 1]
     actual = adapter.sidecar(entries)
-    assert actual == expected
     assert "output_shapes" not in actual["sizes"]["m"]["onnx"]["batch_artifacts"]["1"]
 
 
 def test_sidecar_is_independent_of_the_entry_order(adapter, tmp_path: Path) -> None:
-    entries = _legacy_artifacts(tmp_path)
+    entries = _artifacts(tmp_path)
     assert adapter.sidecar(entries) == adapter.sidecar(list(reversed(entries)))
 
 

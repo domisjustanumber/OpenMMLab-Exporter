@@ -1,7 +1,7 @@
 """ONNX Runtime sessions, preprocessing, decode, contract inspection and throughput timing.
 
 This package owns the generic ONNX Runtime work. It has no model-family logic.
-It does not import torch, skellybench, an adapter package or the legacy ``exporter`` package.
+It does not import torch, skellybench, an adapter package or the ``exporter`` package.
 Callers pass plain data in and receive plain data back.
 """
 

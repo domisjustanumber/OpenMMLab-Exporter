@@ -19,9 +19,9 @@ def downloader():
     return module
 
 
-def test_checkpoint_list_matches_the_registry_exactly(downloader):
-    """A weight the registry loads but this script cannot fetch is unfixable offline."""
-    assert set(downloader.CHECKPOINTS) == downloader.registry_weights()
+def test_checkpoint_list_matches_the_adapter_identities_exactly(downloader):
+    """A weight an adapter loads but this script cannot fetch is unfixable offline."""
+    assert set(downloader.CHECKPOINTS) == downloader.identity_weights()
 
 
 def test_checkpoint_urls_are_https_and_end_with_their_filename(downloader):
@@ -74,11 +74,11 @@ def test_embedded_hash_prefix(downloader):
     assert downloader.embedded_hash_prefix("plain.pth") is None
 
 
-def test_registry_weights_without_embedded_hash_are_known(downloader):
+def test_identity_weights_without_embedded_hash_are_known(downloader):
     """Pin down which downloads cannot be integrity-checked by filename alone."""
     unchecked = sorted(
         name
-        for name in downloader.registry_weights()
+        for name in downloader.identity_weights()
         if downloader.embedded_hash_prefix(name) is None
     )
     # The dated RTMW weights have no hash in their filenames.
@@ -119,7 +119,7 @@ def _no_image(monkeypatch):
     monkeypatch.setattr(docker_runner, "image_exists", lambda: False)
 
 
-def test_verify_fails_when_registry_weights_are_missing(tmp_path, downloader, monkeypatch):
+def test_verify_fails_when_identity_weights_are_missing(tmp_path, downloader, monkeypatch):
     monkeypatch.setattr(downloader, "PTH_DIR", tmp_path)
     _no_image(monkeypatch)
     assert downloader.verify_checkpoints() is False
@@ -134,7 +134,7 @@ def test_verify_fails_when_a_needed_weight_is_not_fetchable(tmp_path, downloader
 
 def test_verify_treats_unreferenced_local_files_as_non_fatal(tmp_path, downloader, monkeypatch):
     monkeypatch.setattr(downloader, "PTH_DIR", tmp_path)
-    monkeypatch.setattr(downloader, "registry_weights", lambda: set())
+    monkeypatch.setattr(downloader, "identity_weights", lambda: set())
     _no_image(monkeypatch)
     (tmp_path / "retired.pth").write_bytes(b"x")
     assert downloader.verify_checkpoints() is True

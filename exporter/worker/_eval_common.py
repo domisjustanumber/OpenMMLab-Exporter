@@ -1,7 +1,7 @@
 """Shared helpers for the in-container COCO val2017 eval workers.
 
 eval_pth.py (the PyTorch baseline; ONNX artifacts are evaluated host-side by
-exporter.onnx_eval): (1) write a derived model config whose
+onnx_runtime): (1) write a derived model config whose
 test_dataloader is repointed at the mounted COCO val2017 cache with
 batch_size/drop_last set, (2) run the relevant tools/test.py, (3) evaluate the
 predictions pkl with pycocotools (COCOeval), remapping RTMW's 133 wholebody
@@ -26,7 +26,7 @@ from pathlib import Path
 sys.path.insert(0, "/repo")
 
 # COCO-17 body keypoints are indices 0-16 of the Halpe-133 wholebody layout
-# (same order as COCO person keypoints) — see exporter.wholebody_schema.
+# (same order as COCO person keypoints) — see rtmw/keypoints.py.
 WHOLEBODY133_TO_COCO17 = list(range(17))
 
 DET_ANN = "coco/annotations/instances_val2017.json"

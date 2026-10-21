@@ -4,13 +4,13 @@ This module uses ASD-STE100 Simplified Technical English.
 
 The family has five models: M, L and X at 256x192, and L and X at 384x288. Each is a top-down
 whole-body pose estimator (133 keypoints) from the mmpose RTMW project. The export reads the upstream
-configs unchanged. The values come from the legacy registry ``exporter/models.py``, the download
-manifest ``mmdeploy-convert/download_files.py`` and ``mmdeploy-convert/CONFIG_SOURCES.md``.
+configs unchanged. The values agree with the download manifest ``mmdeploy-convert/download_files.py`` and
+with ``mmdeploy-convert/CONFIG_SOURCES.md``.
 
 The input sizes are true height and width (decision 0003). OpenMMLab names a size H x W: ``256x192``
 means height 256 and width 192. Its configs write the pair as (w, h).
 
-The ``l-256`` model uses the RTMW-X config with its own L checkpoint, as in the legacy registry. The
+The ``l-256`` model uses the RTMW-X config with its own L checkpoint, as before the schema-3 migration. The
 weights are in the Docker image under ``/data/pth``. ``rtmw.adapter`` reads the checkpoint URL from
 the download manifest, so that the manifest stays the only source.
 """
@@ -54,6 +54,8 @@ class RtmwIdentity:
     model_cfg: str
     deploy_cfg: str
     size_rank: int
+    backbone_weights: tuple[str, ...] = ()
+    """Extra checkpoints that the config loads with ``init_cfg`` (the backbone pretraining)."""
     family: str = FAMILY
 
     @property
@@ -63,6 +65,11 @@ class RtmwIdentity:
     @property
     def channel_order(self) -> str:
         return CHANNEL_ORDER
+
+    @property
+    def all_weights(self) -> tuple[str, ...]:
+        """Every checkpoint that the export loads."""
+        return (self.weights, *self.backbone_weights)
 
     @property
     def model_cfg_path(self) -> Path:
@@ -89,6 +96,7 @@ IDENTITIES: tuple[RtmwIdentity, ...] = (
         model_cfg="rtmw-m_8xb1024-270e_cocktail14-256x192.py",
         deploy_cfg="pose-detection_onnxruntime_dynamic-256x192.py",
         size_rank=0,
+        backbone_weights=("rtmpose-m_simcc-ucoco_dw-ucoco_270e-256x192-c8b76419_20230728.pth",),
     ),
     RtmwIdentity(
         size_key="l-256",
@@ -100,6 +108,7 @@ IDENTITIES: tuple[RtmwIdentity, ...] = (
         model_cfg="rtmw-x_8xb704-270e_cocktail14-256x192.py",
         deploy_cfg="pose-detection_onnxruntime_dynamic-256x192.py",
         size_rank=1,
+        backbone_weights=("rtmpose-x_simcc-ucoco_pt-aic-coco_270e-256x192-05f5bcb7_20230822.pth",),
     ),
     RtmwIdentity(
         size_key="x-256",
@@ -111,6 +120,7 @@ IDENTITIES: tuple[RtmwIdentity, ...] = (
         model_cfg="rtmw-x_8xb704-270e_cocktail14-256x192.py",
         deploy_cfg="pose-detection_onnxruntime_dynamic-256x192.py",
         size_rank=2,
+        backbone_weights=("rtmpose-x_simcc-ucoco_pt-aic-coco_270e-256x192-05f5bcb7_20230822.pth",),
     ),
     RtmwIdentity(
         size_key="l-384",
@@ -122,6 +132,7 @@ IDENTITIES: tuple[RtmwIdentity, ...] = (
         model_cfg="rtmw-x_8xb320-270e_cocktail14-384x288.py",
         deploy_cfg="pose-detection_onnxruntime_dynamic-384x288.py",
         size_rank=3,
+        backbone_weights=("rtmpose-x_simcc-ucoco_pt-aic-coco_270e-384x288-f5b50679_20230822.pth",),
     ),
     RtmwIdentity(
         size_key="x-384",
@@ -133,6 +144,7 @@ IDENTITIES: tuple[RtmwIdentity, ...] = (
         model_cfg="rtmw-x_8xb320-270e_cocktail14-384x288.py",
         deploy_cfg="pose-detection_onnxruntime_dynamic-384x288.py",
         size_rank=4,
+        backbone_weights=("rtmpose-x_simcc-ucoco_pt-aic-coco_270e-384x288-f5b50679_20230822.pth",),
     ),
 )
 

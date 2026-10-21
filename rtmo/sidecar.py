@@ -10,8 +10,7 @@ name, the data types and the output shapes.
 The sidecar declares a bottom-up one-stage model: roles ``object_detector`` and ``pose_estimator``,
 the full-frame ``fit`` resize, raw BGR input, the in-graph NMS (``decode.selection: none``) and
 the ``dets`` and ``keypoints`` outputs. The row axis ``Q`` is dynamic, so the sidecar declares no
-``max_detections``. The output equals the output of the legacy ``exporter.sidecar`` for this
-family.
+``max_detections`` (decision 0020).
 """
 
 from __future__ import annotations
@@ -28,7 +27,7 @@ from .identity import FAMILY, FAMILY_DISPLAY_NAME, SCORE_THRESHOLD, RtmoIdentity
 from .keypoints import COCO17_EDGES, COCO17_TRACKED_POINTS, KEYPOINT_COUNT, LANDMARK_SCHEMA
 
 # The skellytracker spec revision this writer targets. "vNEXT" is the placeholder of the spec until
-# skellytracker releases the revision. Change it here and in the legacy writer together.
+# skellytracker releases the revision. Change it here and in the other family writers together.
 SCHEMA_VERSION = "vNEXT"
 
 ROLES = ["object_detector", "pose_estimator"]

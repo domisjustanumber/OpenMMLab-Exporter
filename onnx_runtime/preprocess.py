@@ -1,6 +1,6 @@
 """Host preprocessing for the RTMDet-style sidecar input contract.
 
-This module is an independent runtime copy. It does not import the legacy exporter code.
+This module is an independent runtime copy. It does not import the exporter package.
 
 The steps follow the sidecar ``input`` block:
 

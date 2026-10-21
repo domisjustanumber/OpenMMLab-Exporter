@@ -109,16 +109,18 @@ def download_file(url: str, dest_path: Path, force: bool = False) -> bool:
     return False
 
 
-def registry_weights() -> set[str]:
-    """Every checkpoint the exporter registry loads, main weights and backbone inits."""
+def identity_weights() -> set[str]:
+    """Every checkpoint the family adapters load, main weights and backbone inits."""
     sys.path.insert(0, str(REPO_ROOT))
-    from exporter import models
-
-    weights = {name for identity in models.ALL_MODELS for name in identity.all_weights}
-    # The RTMO body7 family is export-only and lives in its adapter, not in the legacy registry.
+    from rtmdet_person.identity import IDENTITIES as RTMDET_IDENTITIES
     from rtmo.identity import IDENTITIES as RTMO_IDENTITIES
+    from rtmw.identity import IDENTITIES as RTMW_IDENTITIES
 
-    return weights | {identity.weights for identity in RTMO_IDENTITIES}
+    return {
+        name
+        for identity in (*RTMDET_IDENTITIES, *RTMW_IDENTITIES, *RTMO_IDENTITIES)
+        for name in identity.all_weights
+    }
 
 
 def download_checkpoints(force: bool = False) -> bool:
@@ -133,16 +135,16 @@ def download_checkpoints(force: bool = False) -> bool:
 
 
 def verify_checkpoints() -> bool:
-    """Report the checkout, the registry and the baked image. Downloads nothing."""
-    expected = registry_weights()
+    """Report the checkout, the adapter identities and the baked image. Downloads nothing."""
+    expected = identity_weights()
     local = {path.name: sha256_file(path) for path in sorted(PTH_DIR.glob("*.pth"))}
     print(f"checkout: {len(local)} checkpoint(s) in {PTH_DIR}")
-    print(f"registry: {len(expected)} checkpoint(s) loaded by exporter/models.py")
+    print(f"identities: {len(expected)} checkpoint(s) loaded by the family adapters")
 
     ok = True
     for label, names, fatal in (
-        ("in the registry but missing from the checkout", sorted(expected - set(local)), True),
-        ("in the registry but not fetchable by this script", sorted(expected - set(CHECKPOINTS)), True),
+        ("in an adapter identity but missing from the checkout", sorted(expected - set(local)), True),
+        ("in an adapter identity but not fetchable by this script", sorted(expected - set(CHECKPOINTS)), True),
         ("in the checkout but loaded by no identity", sorted(set(local) - expected), False),
     ):
         if names:
@@ -194,7 +196,7 @@ def main() -> int:
     parser.add_argument(
         "--verify",
         action="store_true",
-        help="report against the registry and the baked image; download nothing",
+        help="report against the adapter identities and the baked image; download nothing",
     )
     args = parser.parse_args()
 

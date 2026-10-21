@@ -9,7 +9,7 @@ name, the data types and the output shapes.
 
 The sidecar declares the shared contract of the family: input, batching, outputs and decode. It
 also lists every size, batch and precision artifact. The rules are in decisions 0004, 0008 and
-0009. The output equals the output of the legacy ``exporter.sidecar`` for this family.
+0009.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from .identity import FAMILY, FAMILY_DISPLAY_NAME, RtmdetPersonIdentity
 from .model_report import decode_params
 
 # The skellytracker spec revision this writer targets. "vNEXT" is the placeholder of the spec until
-# skellytracker releases the revision. Change it here and in the legacy writer together.
+# skellytracker releases the revision. Change it here and in the other family writers together.
 SCHEMA_VERSION = "vNEXT"
 
 

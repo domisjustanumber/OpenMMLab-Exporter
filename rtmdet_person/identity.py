@@ -4,8 +4,8 @@ This module uses ASD-STE100 Simplified Technical English.
 
 The family has two models: nano (320x320) and medium (640x640). Each is a person-only detector
 from the mmpose RTMPose project. The export reads the upstream configs unchanged (decision 0007).
-The values here come from the legacy registry ``exporter/models.py``, the download manifest
-``mmdeploy-convert/download_files.py`` and ``mmdeploy-convert/CONFIG_SOURCES.md``.
+The values here agree with the download manifest ``mmdeploy-convert/download_files.py`` and with
+``mmdeploy-convert/CONFIG_SOURCES.md``.
 
 The weights are in the Docker image under ``/data/pth``. The checkout copy of ``pth/`` is a build
 input only. The checkpoint URL is not stored here: ``rtmdet_person.adapter`` reads it from the
@@ -70,6 +70,8 @@ class RtmdetPersonIdentity:
     deploy_cfg: str
     published_ap: float
     size_rank: int
+    backbone_weights: tuple[str, ...] = ()
+    """Extra checkpoints that the config loads with ``init_cfg`` (the backbone pretraining)."""
     family: str = FAMILY
 
     @property
@@ -79,6 +81,11 @@ class RtmdetPersonIdentity:
     @property
     def channel_order(self) -> str:
         return CHANNEL_ORDER
+
+    @property
+    def all_weights(self) -> tuple[str, ...]:
+        """Every checkpoint that the export or the source pass loads."""
+        return (self.weights, *self.backbone_weights)
 
     @property
     def model_cfg_path(self) -> Path:
@@ -128,6 +135,7 @@ IDENTITIES: tuple[RtmdetPersonIdentity, ...] = (
         deploy_cfg="detection_onnxruntime_dynamic-640x640.py",
         published_ap=0.625,
         size_rank=1,
+        backbone_weights=("cspnext-m_8xb256-rsb-a1-600e_in1k-ecb3bbd9.pth",),
     ),
 )
 

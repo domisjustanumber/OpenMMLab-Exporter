@@ -9,7 +9,7 @@ Invoked as:
       --pipeline-out ... --env-out ... --img-h H --img-w W
 
 Exports a dynamic-batch fp32 ONNX via mmdeploy's deploy.py; batch
-specialization happens host-side (exporter.export_onnx.specialize_batch).
+specialization happens host-side (onnx_convert.specialize_batch).
 """
 
 from __future__ import annotations
@@ -67,7 +67,7 @@ def _merge_deploy_cfg(deploy_cfg_path: str, img_h: int, img_w: int) -> str:
     cfg = Config(backend_cfg.to_dict())
     cfg.merge_from_dict(shape_cfg.to_dict())
     # Batch stays dynamic (dim_param); pinning to a fixed batch happens
-    # host-side in exporter.export_onnx.specialize_batch.
+    # host-side in onnx_convert.specialize_batch.
     cfg.onnx_config.input_shape = onnx_input_shape(img_h, img_w)
     merged_path = Path(tempfile.mkstemp(suffix=".py", prefix="rtm_deploy_")[1])
     cfg.dump(str(merged_path))

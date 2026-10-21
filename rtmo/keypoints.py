@@ -2,8 +2,7 @@
 
 This module uses ASD-STE100 Simplified Technical English.
 
-The names are the COCO person keypoints in COCO order. It is a port of ``exporter/coco17_schema.py``
-that does not import the legacy package.
+The names are the COCO person keypoints in COCO order.
 """
 
 from __future__ import annotations

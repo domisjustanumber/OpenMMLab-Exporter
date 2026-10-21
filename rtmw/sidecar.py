@@ -9,8 +9,8 @@ name, the data types and the output shapes.
 
 The sidecar declares the shared contract of the family: input, batching, outputs, the pose block
 (133 keypoints, SimCC decode) and the overlay block. It also lists every size, batch and precision
-artifact. Pose decode is under ``pose.decode``; the sidecar has no top-level ``decode``. The output
-equals the output of the legacy ``exporter.sidecar`` for this family (decisions 0004 and 0019).
+artifact. Pose decode is under ``pose.decode``; the sidecar has no top-level ``decode``. The rules are in
+decisions 0004 and 0019.
 """
 
 from __future__ import annotations
