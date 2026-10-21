@@ -48,6 +48,8 @@ Run tests with `uv run pytest`. In this checkout, `uv sync` needs the temporary 
 
 ## Migration status
 
+**To resume the migration, read [`plans/RESUME-schema3-PLAN.md`](plans/RESUME-schema3-PLAN.md) first.**
+
 The legacy `exporter/*` modules are removed (last state: tag `pre-schema3`). The P8 remainder is open:
 
 - the full re-export with `--force` (person matrix: nano and medium, batch 1, 2, 3, fp32 and fp16;

@@ -157,7 +157,9 @@ Published images:
 
 | Date | Tag | Manifest digest | Weights |
 |---|---|---|---|
-| 2026-10-21 | `df-dcab32049439` (also `latest`) | `sha256:fbe2844725c7d8767180323df2559cfa371c3c0f4caaf72d619c2c031d49e03f` | 11 checkpoints, one layer each |
+| 2026-10-21 | `df-dcab32049439` | `sha256:fbe2844725c7d8767180323df2559cfa371c3c0f4caaf72d619c2c031d49e03f` | 11 checkpoints (with the 4 backbones, without RTMO), one layer each |
+| 2026-10-21 | `df-dcab32049439` | `sha256:dd6caa8d1b471043ce7e8cced38d161e74d79c073c3c99cf9cd4d8fa87a674c1` | 15 checkpoints (the 4 RTMO checkpoints added) |
+| 2026-10-21 | `df-dcab32049439` (also `latest`) | `sha256:fe297e9fa18dd31738994209217f124f9f27357e89414aa432c607e3f08807bc` | 11 checkpoints (the 4 backbones dropped, 0032). No layer uploaded: every layer already existed. |
 
 The layers are reproducible: a rebuild from the same Dockerfile and weights on any machine gives the
 same digest ([0031](notes/decisions/0031-per-checkpoint-layers-evidence.md)).
