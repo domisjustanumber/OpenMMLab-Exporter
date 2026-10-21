@@ -138,3 +138,18 @@ def test_verify_treats_unreferenced_local_files_as_non_fatal(tmp_path, downloade
     _no_image(monkeypatch)
     (tmp_path / "retired.pth").write_bytes(b"x")
     assert downloader.verify_checkpoints() is True
+
+
+def test_verify_names_the_image_by_image_ref(tmp_path, downloader, monkeypatch, capsys):
+    from exporter import docker_runner
+
+    monkeypatch.setattr(downloader, "PTH_DIR", tmp_path)
+    _no_image(monkeypatch)
+    downloader.verify_checkpoints()
+    assert docker_runner.image_ref() in capsys.readouterr().out
+
+
+def test_docker_runner_reads_the_same_manifest(downloader):
+    from exporter import docker_runner
+
+    assert docker_runner.manifest_checkpoints() == downloader.CHECKPOINTS
