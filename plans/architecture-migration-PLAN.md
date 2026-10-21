@@ -465,6 +465,8 @@ Each phase ends with `uv run pytest` green.
 - Headless screenshots of every page into `temp/playwright/`.
 - Back-port D10, D11, D13 and §4 change 3 to the prompt (ASD-STE100). Back up the prompt first: it is gitignored.
 
+**Remaining work is ordered in [`RESUME-schema3-PLAN.md`](RESUME-schema3-PLAN.md)**: report updates (stage timings, dataset) come before the P8 re-export.
+
 **P8 — cutover** — **partial, done 2026-10-21** (`5a35ddd`, 0033): legacy modules removed, docs, AGENTS.md and contracts rewritten in ASD-STE100; the four backbone checkpoints left the manifest (0032). Still to do: the full re-export with `--force`, removal of the pre-schema-3 reports in `exports/`, and an image rebuild that drops the backbone layers (publish needs the user's OK).
 - Delete the old reports, overviews, `eval_cache/`, and the legacy `exporter/*` modules except the Docker bridge (D3).
 - Evidence scripts (review 13): port `color_order.py` to the adapters. The scripts README says that `make_variants.py`, `run_baselines.py` and `bench_ingraph_nms.py` run at tag `pre-schema3`.

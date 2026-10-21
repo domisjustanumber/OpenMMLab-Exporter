@@ -43,24 +43,28 @@ a re-render only reads the JSON. So finish this stage, then do the full re-expor
 
 **Requirements (user, 2026-10-21):**
 
-1. Benchmark figures show the full end-to-end time as **FPS (images/s)** and **ms per image** (as now),
-   plus a **breakdown into preprocess, inference and postprocess** ms per image, for the specific
-   execution provider of the report.
+1. Benchmark figures show the full end-to-end time as **FPS (images/s)** and **ms per image**, plus a
+   **breakdown into preprocess, inference and postprocess** ms per image, for the specific execution
+   provider of the report. This applies on every page that shows performance.
 2. **Model reports and benchmark reports state the dataset** that the benchmark ran against.
 
 **What exists today** (checked on the 2026-10-21 smoke reports):
 
 | Item | State |
 |---|---|
-| End-to-end FPS and ms/image | In each performance record (`timing.images_per_second`, `timing.ms_per_image`) for each provider and mode. Shown on the benchmark page. |
+| End-to-end FPS and ms/image | In each performance record (`timing.images_per_second`, `timing.ms_per_image`) for each provider and mode. **Only the benchmark page shows both.** The model page shows images/s only. The family overview shows images/s and a "p50 ms" column that is the **median batch time** (12.1 ms for nano b3), not ms per image (3.85 ms). |
+| Stage boundaries | Not defined in any contract. `pipeline/benchmark.py:160-176` times `preprocess` (normalize and stack), `inference` and `decode`. In device mode, `inference` also holds the IO binding set-up, the input copy to the device and the output copy back. In host mode these happen inside `session.run`. |
+| Source pass timing | `tools/test.py` gives one wall time that includes model load and data loading. It has no stage breakdown. |
 | Stage breakdown | **Measured but not reported.** The JSON has an undocumented `timing.stage_ms_per_image` = `{preprocess, inference, decode}`. skellybench does not validate it, and no page shows it. Example, CUDA nano b3 fp32, device mode: preprocess 1.81, inference 1.51, decode 0.28 ms. |
 | Postprocess provider | `session.decode_provider` records where the decode ran. It can differ from the pass's provider: a TensorRT RTX pass decodes on CUDA, and an OpenVINO pass decodes on CPU. |
 | Excluded letterbox | Recorded only as `protocol.excluded_stages: ["letterbox"]`. Its time is not reported. |
 | Dataset, benchmark reports | A `dataset` block is present (`name: coco-val2017`, images used, selection, hashes) and shown on the benchmark page. The name does not state the annotation file or the category subset (person only). Performance reports have `annotation_sha256: null`. |
 | Dataset, model reports | **Missing** as its own field. It exists only inside the embedded accuracy snapshots. The model page and the family overview do not say which dataset or categories the AP is measured on. |
 
-**Work in skellybench** (on branch `exporter-plain-data-api`, before stage C merges and pins it; keep
-it 0.3.0 while unreleased, or bump it to 0.4.0):
+**Work in skellybench** (on branch `exporter-plain-data-api`, before stage C merges and pins it). The
+new fields are required, so **bump skellybench to 0.4.0**. Reports written with 0.3.0 then fail
+validation and readers skip them. That is acceptable: only scratch smoke reports use 0.3.0. Delete
+them, do not migrate them.
 
 1. Schema: make the stage breakdown a validated field of a performance record:
    `timing.stages_ms_per_image = {preprocess, inference, postprocess}` (non-negative numbers).
@@ -68,19 +72,30 @@ it 0.3.0 while unreleased, or bump it to 0.4.0):
    stage ran, and an optional `timing.excluded_ms_per_image = {letterbox: …}` for the stages left out
    of the total. Do not require the stages to add up exactly to `ms_per_image`. The renderer shows the
    unattributed rest as "other".
+   - **Define the stage boundaries once** and record them in the protocol (for example
+     `stage_definitions`), as `excluded_stages` is recorded today. Decide where the device copies
+     and the IO binding set-up count. Keep the Ultralytics boundaries of 0018 as the reference, so
+     the figures stay comparable with YOLO26. Then the same stage names mean the same work for every
+     provider and mode.
+   - A pass without a breakdown (the source pass, item 5) records the stages as not measured
+     (`null`). Do not make up a split.
 2. Schema: add a top-level `dataset` block to the model report, built from its own accuracy pass:
    `name`, `split`, `annotation_file`, `categories` (ids and names, for example `[1] person`),
    `images_used` of `images_available`, `selection`, and the two hashes. The validator checks that it
-   equals the dataset of `accuracy.self`. Add `annotation_file` and `categories` to the benchmark
-   `dataset` block too.
+   equals the dataset of `accuracy.self`. Add `annotation_file` and `categories` to the dataset block
+   of **accuracy** benchmark reports too.
+   - **Performance reports read no annotations** (today `annotation_sha256: null`). They state the image
+     source only: the image set (COCO val2017 images), the selection (stride sample of 120) and the
+     image-list hash. `annotation_file` and `categories` stay `null` there. Do not invent values.
 3. Render:
    - Benchmark page: the performance table shows FPS (images/s), end-to-end ms/image, then preprocess,
      inference and postprocess ms/image, the provider of each stage when it differs, and the
      excluded letterbox time as a note.
-   - Model page: the same columns in the performance table and the chart tooltip, and a dataset line
-     in the header and the accuracy section.
-   - Family overview: a dataset line in the header, stage columns in the "All rows" table, and the
-     breakdown in the hover text.
+   - Model page: the same columns in the performance table (it has images/s only today) and the chart
+     tooltip, and a dataset line in the header and the accuracy section.
+   - Family overview: a dataset line in the header; end-to-end ms/image and the stage columns in the
+     "All rows" table; the breakdown in the hover text. Rename the batch latency column to
+     "p50 ms per batch", so nobody reads it as ms per image.
    - Run summary: FPS and ms/image for each artifact.
 4. Tests for the validators and renderers, `capabilities` entries, `CHANGELOG.md`,
    `REPORT_CONTRACT.md`, `docs/api_documentation.md`.
@@ -89,16 +104,22 @@ it 0.3.0 while unreleased, or bump it to 0.4.0):
 
 5. `pipeline/benchmark.py`: write `stages_ms_per_image` with the key `postprocess` (was `decode`),
    `stage_providers` from the session (`decode_provider` for the postprocess stage), and the letterbox
-   time as `excluded_ms_per_image`. Do the same for the reference timing of the accuracy passes.
+   time as `excluded_ms_per_image`. Use the stage boundaries of item 1. Do the same for the reference
+   timing of the ONNX accuracy passes. The source pass has no breakdown (item 1): write `null` stages.
 6. Adapters: supply the dataset description through `evaluation()` or a new `dataset()` method:
    - `rtmdet-person`: COCO val2017, `instances_val2017.json`, category 1 person.
    - Export-only families write no model reports, so they need nothing yet.
 7. `pipeline/reports.py` and `pipeline/accuracy.py`: fill the new dataset fields.
 8. Tests (hermetic). Update `pipeline/REPORT_CONTRACT.md`, `Readme.md` (report section) and add a
    decision entry (for example 0034).
-9. Verify with a `--limit 8` run into a scratch exports root, then one full nano b3 run with
-   `--benchmark-providers all`. Check that the stages add up to roughly the end-to-end time for each
-   provider, and check the pages with headless screenshots.
+9. Verify with a `--limit 8` run into a scratch exports root, then one full nano b3 run:
+   `uv run --group benchmark python export_all.py --detectors --sizes nano --batch 3 --fp16 --benchmark-providers all --no-docker-build --exports-root <scratch>`.
+   Without `--group benchmark`, TensorRT RTX and OpenVINO report `unavailable`.
+   - For each provider and mode, the unattributed "other" must stay under about 10% of `ms_per_image`
+     (today: 3.60 of 3.85 ms on CUDA, about 6%). More than that means the stage boundaries miss work.
+     Fix them.
+   - Check the benchmark page, the model page, the overview and the run summary with headless
+     screenshots.
 10. Back-port the new fields to the architecture prompt (§7.3 benchmark report, §7.5 model report,
     §10 benchmark pipeline). They are general, not OpenMMLab-specific.
 
@@ -108,17 +129,24 @@ Do stage A first.
 
 1. Read `.claude/skills/run-exports/SKILL.md`.
 2. Back up `exports/` again if it changed after the 2026-10-21 backup.
-3. Check the plan: `uv run python export_all.py --detectors --sizes nano,medium --batch 1,2,3 --fp16 --benchmark-providers all --dry-run`.
+3. Check the plan: `uv run --group benchmark python export_all.py --detectors --sizes nano,medium --batch 1,2,3 --fp16 --force --benchmark-providers all --dry-run`.
 4. Re-export the detector matrix with validation and benchmarks:
    `uv run --group benchmark python export_all.py --detectors --sizes nano,medium --batch 1,2,3 --fp16 --force --benchmark-providers all`.
+   - **Keep `--force`.** The legacy artifacts in `exports/` have no creation records. Without `--force`,
+     the run reuses them and only warns, so pre-migration files stay that are not byte copies of a
+     current raw export.
    - Expect source AP 0.4033 (nano) and 0.6255 (medium), and ΔAP within the D5 limits (see 0017 for earlier values).
    - A failed comparison exits 1 and leaves the artifact out of the sidecar.
 5. Export the pose families (export only): `uv run python export_all.py --pose --batch 1,2,3 --fp16 --force`.
    - RTMW-L must use the `rtmw-l` configs (0032). The planner now re-exports stale artifacts by export key.
-6. Delete the legacy files in `exports/`:
+6. Delete the legacy files in `exports/`. **Select them by legacy file type only:**
    - `*.onnx.report.json/html`, `*.env.json`, `*.pipeline.json`;
-   - `exports/report-overview-*`;
-   - stale artifacts with no schema-3 model report.
+   - `exports/report-overview-*`.
+
+   Do **not** select artifacts by "no schema-3 model report". Export-only families (RTMW, RTMO) never
+   get model reports (D6), so that rule deletes every pose artifact. Keep each `.onnx` that has a
+   creation record in `build/raw/` or that its family sidecar lists. List any other `.onnx` and ask
+   the user before you delete it.
 
    Then delete `eval_cache/`, and the `eval_cache/` line in `.dockerignore`.
 7. Check the pages with headless screenshots in `temp/playwright/`: the family overview, a model page, the run summary.
@@ -129,7 +157,7 @@ Do stage A first.
 
 1. Review branch `exporter-plain-data-api`, including the stage A changes. Its 93 tests passed before stage A. Merge it to skellybench `main` and push.
 2. Pin the merged commit in this repo: `skellybench = { git = "https://github.com/domisjustanumber/skellybench.git", rev = "<sha>" }`. Remove the TEMPORARY path source and its comment, run `uv lock`, `uv sync --extra dev`, `uv run pytest`.
-3. The other exporters (RF-DETR, Ultralytics, Qualcomm) move to 0.3.0 later. Its changes are not backward compatible: `accuracy.method` is required, and every performance `protocol_id` changes. See its `CHANGELOG.md`.
+3. The other exporters (RF-DETR, Ultralytics, Qualcomm) move to 0.4.0 later. The changes since 0.2.0 are not backward compatible: `accuracy.method`, the model report `dataset` and the stage timings are required, and every performance `protocol_id` changes. See its `CHANGELOG.md`.
 
 ### D. Publish the migration (needs the user's OK)
 
