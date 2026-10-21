@@ -514,6 +514,25 @@ wheels = [
 ]
 
 [[package]]
+name = "onnxruntime-ep-nv-tensorrt-rtx-cu13"
+version = "0.4.0"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/9c/68/093626a054300fa7f4f1a6d18b775d185034c6bb7fb056ac4f9d1e9b50d4/onnxruntime_ep_nv_tensorrt_rtx_cu13-0.4.0-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:68b8f7306b50cf76daf997b8be24ec3813498c15d48e0ddd211db14f2a9daa19", size = 143733764, upload-time = "2026-08-14T08:06:18.272Z" },
+    { url = "https://files.pythonhosted.org/packages/0c/7d/7dae1810328c4ddc611129b66fa11edd14c8c814ac1b206c3fac481541af/onnxruntime_ep_nv_tensorrt_rtx_cu13-0.4.0-py3-none-win_amd64.whl", hash = "sha256:8aa0db63e31384024409818789eaa8ad136f0e83681dda204b7e3d178df2ff69", size = 104947525, upload-time = "2026-08-12T11:10:45.329Z" },
+    { url = "https://files.pythonhosted.org/packages/ea/da/7208fd4679431230e27811ce49572c37b81648e3b5db7d258a3cd65c733b/onnxruntime_ep_nv_tensorrt_rtx_cu13-0.4.0-py3-none-win_arm64.whl", hash = "sha256:be72baa379319b1df502758105d910531b15aa71545619758a00060339f78649", size = 96718908, upload-time = "2026-08-12T11:11:52.685Z" },
+]
+
+[[package]]
+name = "onnxruntime-ep-openvino"
+version = "1.6.1"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/80/50/691cfc0370ab26a62213741026a8e7a172215e02b37cb2ff73ab1b0e1e60/onnxruntime_ep_openvino-1.6.1-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:a1afbbad0f051523bac0ab10b0aa8f49112f60f2c008f2ffb6c43eaf435412e0", size = 54932183, upload-time = "2026-07-29T11:35:54.972Z" },
+    { url = "https://files.pythonhosted.org/packages/ba/a6/bc5881af8814fa85db6cf35bc11b8312e5e834618c063ae80731fd5153d2/onnxruntime_ep_openvino-1.6.1-py3-none-win_amd64.whl", hash = "sha256:e68011b97add4542bdf5e18ce863db0cbdf9a08977adadbe4681c0e1bfff6b1e", size = 68431624, upload-time = "2026-07-29T11:36:02.052Z" },
+]
+
+[[package]]
 name = "onnxruntime-gpu"
 version = "1.31.0"
 source = { registry = "https://pypi.org/simple" }
@@ -571,15 +590,23 @@ dependencies = [
     { name = "onnxruntime-gpu", extra = ["cuda", "cudnn"], marker = "(platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'" },
     { name = "opencv-python-headless", marker = "(platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'" },
     { name = "pillow", marker = "(platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'" },
-    { name = "pycocotools", marker = "(platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'" },
     { name = "pyyaml", marker = "(platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'" },
-    { name = "torch", marker = "(platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'" },
-    { name = "torchvision", marker = "(platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'" },
 ]
 
 [package.optional-dependencies]
 dev = [
     { name = "pytest", marker = "(platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'" },
+]
+
+[package.dev-dependencies]
+benchmark = [
+    { name = "onnxruntime-ep-nv-tensorrt-rtx-cu13", marker = "(platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'" },
+    { name = "onnxruntime-ep-openvino", marker = "(platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'" },
+]
+evidence = [
+    { name = "pycocotools", marker = "(platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'" },
+    { name = "torch", marker = "(platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'" },
+    { name = "torchvision", marker = "(platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'" },
 ]
 
 [package.metadata]
@@ -590,13 +617,21 @@ requires-dist = [
     { name = "onnxruntime-gpu", extras = ["cuda", "cudnn"], specifier = ">=1.31.0" },
     { name = "opencv-python-headless", specifier = ">=4.12.0" },
     { name = "pillow", specifier = ">=13.0.0" },
-    { name = "pycocotools", specifier = ">=2.0.10" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.1.1" },
     { name = "pyyaml", specifier = ">=6.0.3" },
+]
+provides-extras = ["dev"]
+
+[package.metadata.requires-dev]
+benchmark = [
+    { name = "onnxruntime-ep-nv-tensorrt-rtx-cu13", specifier = "==0.4.0" },
+    { name = "onnxruntime-ep-openvino", specifier = "==1.6.1" },
+]
+evidence = [
+    { name = "pycocotools", specifier = ">=2.0.10" },
     { name = "torch", specifier = ">=2.14.1", index = "https://download.pytorch.org/whl/cu130" },
     { name = "torchvision", specifier = ">=0.29.1", index = "https://download.pytorch.org/whl/cu130" },
 ]
-provides-extras = ["dev"]
 
 [[package]]
 name = "packaging"

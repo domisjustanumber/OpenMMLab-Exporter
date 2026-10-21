@@ -13,16 +13,25 @@ dependencies = [
     "onnxruntime-gpu[cuda,cudnn]>=1.31.0",
     "opencv-python-headless>=4.12.0",
     "pillow>=13.0.0",
-    "pycocotools>=2.0.10",
     "pyyaml>=6.0.3",
-    # Host-side decode: torchvision's batched_nms (mmcv's NMS kernel), run on the GPU.
-    "torch>=2.14.1",
-    "torchvision>=0.29.1",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=9.1.1",
+]
+
+[dependency-groups]
+# Evidence scripts in notes/decisions/scripts/ only. The host pipeline needs no torch (D13).
+evidence = [
+    "pycocotools>=2.0.10",
+    "torch>=2.14.1",
+    "torchvision>=0.29.1",
+]
+# Optional ONNX Runtime EP plugins for benchmark passes. CUDA is built into onnxruntime-gpu.
+benchmark = [
+    "onnxruntime-ep-openvino==1.6.1",
+    "onnxruntime-ep-nv-tensorrt-rtx-cu13==0.4.0",
 ]
 
 [tool.uv]
@@ -52,4 +61,4 @@ requires = ["hatchling>=1.32.4"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["exporter"]
+packages = ["exporter", "report_core", "onnx_runtime", "onnx_convert"]
