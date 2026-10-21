@@ -416,7 +416,7 @@ Each phase ends with `uv run pytest` green.
 - `source_validation` (§5), model_report with notes, sidecar.
 - Worker flags (§5.1).
 
-**P4 — `pipeline` + `export_all.py`**
+**P4 — `pipeline` + `export_all.py`** — **done 2026-10-21:** merged (`dd15788`), built by an Opus sub-agent; its deviations are listed in its merge and in 0028.
 - The family interface is in `pipeline/family.py` (`f33437f`). Adapters satisfy it structurally and never import `pipeline`.
 - Run context and run claim, devices (CUDA probe, D13), artifacts (byte-identical publish, fp16 from the published fp32), reuse (D10, D11), accuracy, benchmark (D8), reports (lineage, supersede, D5 gate, published-AP gate), sidecar gating.
 - `--render-reports`, `--dry-run`, and `--benchmark-only` with the contract check; the Docker rules of D31.
@@ -445,7 +445,12 @@ Each phase ends with `uv run pytest` green.
 - Port the guards that still apply: `test_models` size/channel order vs configs (add RTMO t/s/l), `test_nms_cut`, `test_nms_decode`, `test_sidecar` (incl. 0020's RTMO cases), `test_download_files`, `test_config_sources`.
 - Replace the old reconciliation tests in `test_docker_runner.py` with the §6 tests.
 
-**P7 — smoke and evidence**
+**P7 — smoke and evidence** — **detector part done 2026-10-21** (scratch exports root):
+  - `--limit 8`: all reports validate, no local paths, complete batches only (6 images), no model reports.
+  - Full val2017, nano b3, all four providers: source 0.4033 (published 0.403), fp32 0.4036 (ΔAP +0.0004 ok), fp16 0.4036 (ΔAP −0.0001 ok); matches 0017. TensorRT RTX ~280, CUDA ~255, CPU ~235, OpenVINO iGPU ~125 images/s.
+  - Reuse: the raw export (D10) and the source pass (D11) are reused with no Docker call; a republished fp32 pairs with the reused source pass through `parent_run_id`, and the old model reports move to `superseded/`.
+  - Scorer parity: identical AP to 6 decimals (0029). Pages checked by headless screenshot.
+  - Open: the pose export-only run (it adds the RTMO weights, so the image rebuilds and publishes), the backbone check, the prompt back-port.
 - Scratch exports root, `--limit 8`.
 - Then `nano`, batch 3, fp32 + fp16, full val2017, providers `cpu,cuda,tensorrt-rtx,openvino-gpu`.
 - Run it again and confirm that the raw export and the source pass are reused.
