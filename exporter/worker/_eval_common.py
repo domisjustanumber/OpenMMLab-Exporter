@@ -6,6 +6,13 @@ test_dataloader is repointed at the mounted COCO val2017 cache with
 batch_size/drop_last set, (2) run the relevant tools/test.py, (3) evaluate the
 predictions pkl with pycocotools (COCOeval), remapping RTMW's 133 wholebody
 keypoints to the 17 COCO body keypoints for pose, and (4) write metrics.json.
+
+The container runs Python 3.8: keep this file 3.8-compatible (no ``match``, no ``X | Y`` outside
+annotations, no ``str.removeprefix``, no ``dict[...]`` at runtime).
+
+Optional subset mode (``image_ids``): a filtered copy of the annotation file holds only the given
+images, in the given order, so the derived config evaluates only them. Without it the whole
+val2017 annotation file is used, as before.
 """
 
 from __future__ import annotations
@@ -68,6 +75,7 @@ def write_derived_cfg(
     pose: bool,
     input_h: int | None = None,
     input_w: int | None = None,
+    ann_override: str | None = None,
 ) -> str:
     """Derived cfg with the test dataloader repointed at the COCO cache.
 
@@ -80,7 +88,7 @@ def write_derived_cfg(
     bus error during evaluation. Single-process loading is fast enough here
     because inference, not decoding, dominates the run.
     """
-    ann = ann_file(coco_root, pose).replace("\\", "/")
+    ann = (ann_override or ann_file(coco_root, pose)).replace("\\", "/")
     imgs = img_dir(coco_root).replace("\\", "/")
     lines = [
         f"_base_ = ['{model_cfg}']",
@@ -111,6 +119,85 @@ def write_derived_cfg(
 
 
 
+def read_image_ids(path: str) -> list:
+    """Read an image id list: a JSON array of integers. The order is kept."""
+    with open(path, "r", encoding="utf-8") as handle:
+        ids = json.load(handle)
+    if not isinstance(ids, list) or not all(isinstance(value, int) for value in ids):
+        raise ValueError(f"{path}: expected a JSON array of integer image ids")
+    if len(set(ids)) != len(ids):
+        raise ValueError(f"{path}: image ids must be unique")
+    return [int(value) for value in ids]
+
+
+def write_subset_annotations(coco_root: str, pose: bool, image_ids: list, out_path: str) -> str:
+    """Write a copy of the annotation file with only *image_ids*, in that order.
+
+    Keeps every category and the other top-level keys. Raises when an id is not in the file.
+    """
+    with open(ann_file(coco_root, pose), "r", encoding="utf-8") as handle:
+        data = json.load(handle)
+    by_id = {int(image["id"]): image for image in data["images"]}
+    missing = [value for value in image_ids if value not in by_id]
+    if missing:
+        raise ValueError(f"image ids not in the annotation file: {missing[:10]}")
+    wanted = set(image_ids)
+    subset = dict(data)
+    subset["images"] = [by_id[value] for value in image_ids]
+    subset["annotations"] = [a for a in data["annotations"] if int(a["image_id"]) in wanted]
+    Path(out_path).parent.mkdir(parents=True, exist_ok=True)
+    with open(out_path, "w", encoding="utf-8") as handle:
+        json.dump(subset, handle)
+    return out_path
+
+
+def _field(pred, name):
+    return pred[name] if isinstance(pred, dict) else getattr(pred, name)
+
+
+def _to_list(values) -> list:
+    if hasattr(values, "detach"):
+        values = values.detach().cpu().numpy()
+    if hasattr(values, "tolist"):
+        return values.tolist()
+    return [list(value) if isinstance(value, (tuple, list)) else value for value in values]
+
+
+def dump_predictions(pkl_path: str, out_path: str) -> int:
+    """Write the raw detections of a tools/test.py pkl as JSON; return the detection count.
+
+    Each detection has ``image_id``, ``bbox_xyxy`` (source pixels), ``score`` and ``label`` (the
+    model's class index). Images appear in pkl order. This runs before any scoring.
+    """
+    import mmengine
+
+    detections = []
+    images = []
+    for sample in mmengine.load(pkl_path):
+        image_id = int(sample["img_id"]) if isinstance(sample, dict) else int(sample.img_id)
+        pred = sample["pred_instances"] if isinstance(sample, dict) else sample.pred_instances
+        images.append(image_id)
+        boxes = _to_list(_field(pred, "bboxes"))
+        scores = _to_list(_field(pred, "scores"))
+        labels = _to_list(_field(pred, "labels"))
+        for box, score, label in zip(boxes, scores, labels):
+            detections.append(
+                {
+                    "image_id": image_id,
+                    "bbox_xyxy": [float(v) for v in box],
+                    "score": float(score),
+                    "label": int(label),
+                }
+            )
+    Path(out_path).parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = out_path + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8") as handle:
+        json.dump({"image_ids": images, "detections": detections}, handle)
+    os.replace(tmp_path, out_path)
+    print(f"wrote predictions: {out_path} ({len(detections)} detections)")
+    return len(detections)
+
+
 def run_command(command: list[str]) -> None:
     print("Running:", " ".join(command))
     result = subprocess.run(command, capture_output=True, text=True)
@@ -139,16 +226,24 @@ def label_to_category_id(label: int, cat_ids: list[int]) -> int:
     return int(cat_ids[int(label)])
 
 
-def _single_category_stats(coco_gt, coco_dt, cat_id: int) -> tuple[float, float]:
-    """Standard COCOeval AP/AR (area=all, maxDets=100) restricted to one category."""
+def _single_category_all_stats(coco_gt, coco_dt, cat_id: int, img_ids=None) -> list:
+    """All twelve COCOeval stats, restricted to one category (and to *img_ids* when given)."""
     from pycocotools.cocoeval import COCOeval
 
     evaluator = COCOeval(coco_gt, coco_dt, iouType="bbox")
     evaluator.params.catIds = [cat_id]
+    if img_ids is not None:
+        evaluator.params.imgIds = list(img_ids)
     evaluator.evaluate()
     evaluator.accumulate()
     evaluator.summarize()
-    return float(evaluator.stats[0]), float(evaluator.stats[8])
+    return [float(value) for value in evaluator.stats]
+
+
+def _single_category_stats(coco_gt, coco_dt, cat_id: int) -> tuple[float, float]:
+    """Standard COCOeval AP/AR (area=all, maxDets=100) restricted to one category."""
+    stats = _single_category_all_stats(coco_gt, coco_dt, cat_id)
+    return stats[0], stats[8]
 
 
 def evaluate_pkl(
@@ -157,8 +252,16 @@ def evaluate_pkl(
     batch_size: int,
     pose: bool,
     person_only: bool = False,
+    ann_path: str | None = None,
+    image_ids: list | None = None,
 ) -> dict:
     """Evaluate a tools/test.py predictions pkl with pycocotools COCOeval.
+
+    With *ann_path* (a subset annotation file) and *image_ids*, only the images that appear in
+    the pkl and in *image_ids* are scored. Without them, behaviour is unchanged.
+
+    The metrics also hold ``stats`` (all values of the run that gives ``ap``; twelve for bbox)
+    and ``pycocotools_version``.
 
     Person-only detection models are headline-reported on the person category:
     standard COCOeval AP averages over every GT category, which would divide a
@@ -168,11 +271,12 @@ def evaluate_pkl(
     """
     import numpy as np
     import mmengine
+    import pycocotools
     from pycocotools.coco import COCO
     from pycocotools.cocoeval import COCOeval
 
     samples = mmengine.load(pkl_path)
-    ann = ann_file(coco_root, pose)
+    ann = ann_path or ann_file(coco_root, pose)
     coco_gt = COCO(ann)
     # Person-only models are trained on classes=('person',), so their label 0 is
     # the person category, not the first entry of the 80-class list.
@@ -251,7 +355,17 @@ def evaluate_pkl(
 
     coco_dt = coco_gt.loadRes(results)
 
+    score_img_ids = None
+    if image_ids is not None:
+        seen = set(
+            int(sample["img_id"]) if isinstance(sample, dict) else int(sample.img_id)
+            for sample in samples
+        )
+        score_img_ids = [value for value in image_ids if value in seen]
+
     evaluator = COCOeval(coco_gt, coco_dt, iouType="keypoints" if pose else "bbox")
+    if score_img_ids is not None:
+        evaluator.params.imgIds = list(score_img_ids)
     evaluator.evaluate()
     evaluator.accumulate()
     evaluator.summarize()
@@ -259,6 +373,7 @@ def evaluate_pkl(
     full_ar = float(evaluator.stats[8])
 
     ap, ar = full_ap, full_ar
+    stats = [float(value) for value in evaluator.stats]
     detail: dict = {"full_dataset_ap": full_ap, "full_dataset_ar": full_ar}
     if pose:
         detail.update({"pose_ap": full_ap, "pose_ar": full_ar})
@@ -266,18 +381,25 @@ def evaluate_pkl(
         # Re-run restricted to the person category so AP/AR are the standard
         # stats[0]/stats[8] (area=all, maxDets=100) — what mmdet's CocoMetric
         # reports for the classes=('person',) configs the model zoo AP comes from.
-        person_ap, person_ar = _single_category_stats(coco_gt, coco_dt, cat_ids[0])
+        stats = _single_category_all_stats(coco_gt, coco_dt, cat_ids[0], score_img_ids)
+        person_ap, person_ar = stats[0], stats[8]
         detail.update({"person_ap": person_ap, "person_ar": person_ar})
         ap, ar = person_ap, person_ar
     else:
         detail.update({"box_ap": full_ap, "box_ar": full_ar})
 
     full = _dataset_length_or_default(coco_root)
-    evaluated = (full // batch_size) * batch_size if full else None
+    if score_img_ids is not None:
+        full = len(image_ids)
+        evaluated = len(score_img_ids)
+    else:
+        evaluated = (full // batch_size) * batch_size if full else None
     dropped = (full - evaluated) if full else None
     return {
         "ap": ap,
         "ar": ar,
+        "stats": stats,
+        "pycocotools_version": getattr(pycocotools, "__version__", None) or _distribution_version(),
         "metrics_detail": detail,
         "full_image_count": full,
         "evaluated_image_count": evaluated,
@@ -286,6 +408,15 @@ def evaluate_pkl(
         "batch_size": batch_size,
         "dataset": "coco_val2017",
     }
+
+
+def _distribution_version() -> str | None:
+    try:
+        from importlib import metadata
+
+        return metadata.version("pycocotools")
+    except Exception:
+        return None
 
 
 def write_metrics(out_path: str, metrics: dict) -> None:
