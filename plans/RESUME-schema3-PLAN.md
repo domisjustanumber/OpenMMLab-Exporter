@@ -36,7 +36,75 @@ Throughput (end to end, images/s): TensorRT RTX ~280, CUDA ~255, CPU ~235, OpenV
 
 ## 2. Remaining work, in order
 
-### A. Finish P8 (needs a GPU, Docker and the dataset; about 1–2 h)
+### A. Report updates: stage timings and the dataset (do this before the re-export in B)
+
+JSON reports are written once. Reports written before this stage cannot gain the new fields, because
+a re-render only reads the JSON. So finish this stage, then do the full re-export in B.
+
+**Requirements (user, 2026-10-21):**
+
+1. Benchmark figures show the full end-to-end time as **FPS (images/s)** and **ms per image** (as now),
+   plus a **breakdown into preprocess, inference and postprocess** ms per image, for the specific
+   execution provider of the report.
+2. **Model reports and benchmark reports state the dataset** that the benchmark ran against.
+
+**What exists today** (checked on the 2026-10-21 smoke reports):
+
+| Item | State |
+|---|---|
+| End-to-end FPS and ms/image | In each performance record (`timing.images_per_second`, `timing.ms_per_image`) for each provider and mode. Shown on the benchmark page. |
+| Stage breakdown | **Measured but not reported.** The JSON has an undocumented `timing.stage_ms_per_image` = `{preprocess, inference, decode}`. skellybench does not validate it, and no page shows it. Example, CUDA nano b3 fp32, device mode: preprocess 1.81, inference 1.51, decode 0.28 ms. |
+| Postprocess provider | `session.decode_provider` records where the decode ran. It can differ from the pass's provider: a TensorRT RTX pass decodes on CUDA, and an OpenVINO pass decodes on CPU. |
+| Excluded letterbox | Recorded only as `protocol.excluded_stages: ["letterbox"]`. Its time is not reported. |
+| Dataset, benchmark reports | A `dataset` block is present (`name: coco-val2017`, images used, selection, hashes) and shown on the benchmark page. The name does not state the annotation file or the category subset (person only). Performance reports have `annotation_sha256: null`. |
+| Dataset, model reports | **Missing** as its own field. It exists only inside the embedded accuracy snapshots. The model page and the family overview do not say which dataset or categories the AP is measured on. |
+
+**Work in skellybench** (on branch `exporter-plain-data-api`, before stage C merges and pins it; keep
+it 0.3.0 while unreleased, or bump it to 0.4.0):
+
+1. Schema: make the stage breakdown a validated field of a performance record:
+   `timing.stages_ms_per_image = {preprocess, inference, postprocess}` (non-negative numbers).
+   Add an optional `timing.stage_providers = {preprocess, inference, postprocess}` that names where each
+   stage ran, and an optional `timing.excluded_ms_per_image = {letterbox: …}` for the stages left out
+   of the total. Do not require the stages to add up exactly to `ms_per_image`. The renderer shows the
+   unattributed rest as "other".
+2. Schema: add a top-level `dataset` block to the model report, built from its own accuracy pass:
+   `name`, `split`, `annotation_file`, `categories` (ids and names, for example `[1] person`),
+   `images_used` of `images_available`, `selection`, and the two hashes. The validator checks that it
+   equals the dataset of `accuracy.self`. Add `annotation_file` and `categories` to the benchmark
+   `dataset` block too.
+3. Render:
+   - Benchmark page: the performance table shows FPS (images/s), end-to-end ms/image, then preprocess,
+     inference and postprocess ms/image, the provider of each stage when it differs, and the
+     excluded letterbox time as a note.
+   - Model page: the same columns in the performance table and the chart tooltip, and a dataset line
+     in the header and the accuracy section.
+   - Family overview: a dataset line in the header, stage columns in the "All rows" table, and the
+     breakdown in the hover text.
+   - Run summary: FPS and ms/image for each artifact.
+4. Tests for the validators and renderers, `capabilities` entries, `CHANGELOG.md`,
+   `REPORT_CONTRACT.md`, `docs/api_documentation.md`.
+
+**Work in this repository:**
+
+5. `pipeline/benchmark.py`: write `stages_ms_per_image` with the key `postprocess` (was `decode`),
+   `stage_providers` from the session (`decode_provider` for the postprocess stage), and the letterbox
+   time as `excluded_ms_per_image`. Do the same for the reference timing of the accuracy passes.
+6. Adapters: supply the dataset description through `evaluation()` or a new `dataset()` method:
+   - `rtmdet-person`: COCO val2017, `instances_val2017.json`, category 1 person.
+   - Export-only families write no model reports, so they need nothing yet.
+7. `pipeline/reports.py` and `pipeline/accuracy.py`: fill the new dataset fields.
+8. Tests (hermetic). Update `pipeline/REPORT_CONTRACT.md`, `Readme.md` (report section) and add a
+   decision entry (for example 0034).
+9. Verify with a `--limit 8` run into a scratch exports root, then one full nano b3 run with
+   `--benchmark-providers all`. Check that the stages add up to roughly the end-to-end time for each
+   provider, and check the pages with headless screenshots.
+10. Back-port the new fields to the architecture prompt (§7.3 benchmark report, §7.5 model report,
+    §10 benchmark pipeline). They are general, not OpenMMLab-specific.
+
+### B. Finish P8 (needs a GPU, Docker and the dataset; about 1–2 h)
+
+Do stage A first.
 
 1. Read `.claude/skills/run-exports/SKILL.md`.
 2. Back up `exports/` again if it changed after the 2026-10-21 backup.
@@ -57,18 +125,18 @@ Throughput (end to end, images/s): TensorRT RTX ~280, CUDA ~255, CPU ~235, OpenV
 8. Fact-check `Readme.md` (462 lines, written by a sub-agent) against the code and the new reports.
 9. Update `CLAUDE.md` "Migration status", the plan §9 P8, and decision 0033 (or a new entry).
 
-### B. skellybench (needs the user's OK to push)
+### C. skellybench (needs the user's OK to push)
 
-1. Review branch `exporter-plain-data-api`. Its 93 tests pass. Merge it to skellybench `main` and push.
+1. Review branch `exporter-plain-data-api`, including the stage A changes. Its 93 tests passed before stage A. Merge it to skellybench `main` and push.
 2. Pin the merged commit in this repo: `skellybench = { git = "https://github.com/domisjustanumber/skellybench.git", rev = "<sha>" }`. Remove the TEMPORARY path source and its comment, run `uv lock`, `uv sync --extra dev`, `uv run pytest`.
 3. The other exporters (RF-DETR, Ultralytics, Qualcomm) move to 0.3.0 later. Its changes are not backward compatible: `accuracy.method` is required, and every performance `protocol_id` changes. See its `CHANGELOG.md`.
 
-### C. Publish the migration (needs the user's OK)
+### D. Publish the migration (needs the user's OK)
 
 1. Push `schema3-migration` and open a PR into `onnx-only` (or `main`).
 2. Decide whether the tag `pre-schema3` is pushed. Three evidence scripts run only at that tag (`notes/decisions/scripts/README.md`).
 
-### D. Decision log gaps
+### E. Decision log gaps
 
 The plan (§10) reserved entries 0021–0027. They are not written yet. Numbers 0028–0033 exist.
 
@@ -84,7 +152,7 @@ The plan (§10) reserved entries 0021–0027. They are not written yet. Numbers 
 
 Also mark 0006, 0011 and 0014 as superseded where these entries replace them.
 
-### E. Later (not part of the migration)
+### F. Later (not part of the migration)
 
 - **Pose accuracy:** skellybench needs a keypoint predictions format and OKS AP. Then RTMW (COCO-WholeBody vs COCO-17, person-box source) and RTMO (plan §8 flagged items: NMS caps, dynamic rows, fp16 with in-graph NMS, the spec's `fit` text).
 - **Configs:** the RTMDet and RTMW-M/X configs still point their `init_cfg` at `/data/pth/<backbone>` files that the image no longer holds. This is harmless: the export does not read them (0032). Change them to the upstream URL only with a reason, because the config SHA-256 is part of the export and source keys.
@@ -96,6 +164,6 @@ Also mark 0006, 0011 and 0014 as superseded where these entries replace them.
 
 - **Supervisor plus sub-agents** (prompt §17.2): Sonnet for well-specified ports, adapters, tests and docs; Opus for orchestration; the supervisor keeps real-environment checks, merges and every publish.
 - **Each sub-agent brief states its base commit**, with `git reset --hard <base>` if the worktree starts elsewhere. Worktrees started on an old base more than once.
-- **In a worktree, `../freemocap/skellybench` does not resolve.** Run the tests from the main checkout, or link the path. This goes away once skellybench is pinned (B2).
+- **In a worktree, `../freemocap/skellybench` does not resolve.** Run the tests from the main checkout, or link the path. This goes away once skellybench is pinned (C2).
 - **Commit in small steps.** Two sessions ended and one hit a usage limit mid-task. A stopped sub-agent resumes with a message; one whose session ended does not.
 - **Verify, do not trust:** run parity checks on real data, check contracts against real graphs, and check fakes against the real tool once. Every real-environment check in this migration found a bug that the unit tests missed: the Unicode crash, the false "published" status, the environment shape, the RTMW axes, the RTMW-L pairing, and stale artifact reuse.
