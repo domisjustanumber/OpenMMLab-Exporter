@@ -32,6 +32,7 @@ superseded rather than rewriting history.
 | [0019](0019-rtmw-real-export-sidecar-contract.md) | Real RTMW M export confirms the ONNX input/output contract and generated sidecar | evidence |
 | [0020](0020-rtmo-sidecar-contract.md) | RTMO fits the vNEXT bottom-up contract; sidecar writer emits `fit` | accepted; sidecar-only |
 | [0030](0030-published-image-workflow.md) | Published image workflow: `df-<sha>` tags, weights label, manifest-only baking, recovery from the image, per-checkpoint layers | accepted; supersedes the reconciliation table of [0006](0006-docker-image-dockerfile-stamp.md) |
+| [0031](0031-per-checkpoint-layers-evidence.md) | First real build: per-checkpoint layers are byte-reproducible across contexts; two Docker bugs fixed | evidence |
 
 ## Open work
 

@@ -394,7 +394,7 @@ Each phase ends with `uv run pytest` green.
   - add the `evidence` group (torch cu130, torchvision, pycocotools) for `notes/decisions/scripts/`;
   - add the `benchmark` group (OpenVINO, TensorRT RTX EPs).
 
-**P2a — published image workflow** (§6) — **code done 2026-10-21:** merged (`fe0df1c`). The real build, determinism check and first publish are in progress.
+**P2a — published image workflow** (§6) — **done except the first publish, 2026-10-21:** merged (`fe0df1c`). The first real build found and fixed two bugs (`25dea66`, `221dcb1`). A `--no-cache` rebuild from a context with different mtimes gave the same image ID: layers are reproducible (0031). The first push waits for the user's OK.
 - Machine setup, once per building machine (D32). **Done on this machine 2026-10-21:** the classic store was purged and the containerd store is active (`driver-type: io.containerd.snapshotter.v1`, no images, no build cache). Steps for another building machine:
   1. Confirm nothing exists only in Docker: the image's weights label equals `pth/`.
   2. Optional: push the current image under a safety tag.
@@ -410,7 +410,7 @@ Each phase ends with `uv run pytest` green.
   2. Add one checkpoint, push, and confirm that only that layer uploads.
 - Publish the first `df-<sha>` image and record its digest in the README.
 
-**P3 — `rtmdet_person` adapter + worker flags**
+**P3 — `rtmdet_person` adapter + worker flags** — **done 2026-10-21:** merged (`d59a892`). Real-container check: source pass on 24 images at batch 3 honours `--image-ids`, gives the twelve stats and the container GPU UUID (same as the host); raw nano b1/b3 exports meet the contract, and b1 is bit-identical to the pre-migration artifact. One shape bug fixed (`f7b72a7`: the environment `python` must be a mapping).
 - Identity, export (D9, D10), `nms_cut`, preprocess.
 - `benchmark_contract`: the mmdet version from the container env → `cuda:0`; fail closed on an unknown version.
 - `source_validation` (§5), model_report with notes, sidecar.
