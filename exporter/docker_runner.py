@@ -69,6 +69,18 @@ CLASSIC_STORE_HELP = """error: this machine must build the image, but Docker is 
 # ---------------------------------------------------------------------------
 
 
+def _echo(text: str) -> None:
+    """Print streamed tool output. Characters the console encoding lacks become ``?``.
+
+    Docker and pip print progress bars with Unicode box characters. A Windows console or a
+    redirected stdout often uses cp1252, and a plain ``print`` then raises ``UnicodeEncodeError``
+    in the middle of a build.
+    """
+    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
+    sys.stdout.write(text.encode(encoding, errors="replace").decode(encoding, errors="replace"))
+    sys.stdout.flush()
+
+
 def _docker(
     args: list[str], *, env: Mapping[str, str] | None = None, stream: bool = False
 ) -> subprocess.CompletedProcess[str]:
@@ -89,7 +101,7 @@ def _docker(
         lines: list[str] = []
         for line in process.stdout:
             lines.append(line)
-            print(line, end="", flush=True)
+            _echo(line)
         return subprocess.CompletedProcess(command, process.wait(), "".join(lines), "")
     except FileNotFoundError:
         return subprocess.CompletedProcess(command, 127, "", "docker executable not found")
@@ -495,10 +507,11 @@ def download_missing() -> bool:
     process = subprocess.Popen(
         [sys.executable, str(DOWNLOADER)],
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        encoding="utf-8", errors="replace",
     )
     assert process.stdout is not None
     for line in process.stdout:
-        print(line, end="")
+        _echo(line)
     return process.wait() == 0
 
 

@@ -600,3 +600,14 @@ def test_image_weights_index_falls_back_to_hashing_without_a_label(env):
     env.fake.add_local(env.ref, env.image_files(*env.all), labels=False)
     assert docker_runner.image_weights_index() == {n: _sha(env.files[n]) for n in env.all}
     assert env.fake.count("run") == 1
+
+
+def test_echo_survives_a_console_without_unicode(monkeypatch):
+    """Docker and pip progress bars must not crash a build on a cp1252 stdout (2026-10-21 build)."""
+    import io
+
+    raw = io.BytesIO()
+    console = io.TextIOWrapper(raw, encoding="cp1252", errors="strict", newline="\n", write_through=True)
+    monkeypatch.setattr(docker_runner.sys, "stdout", console)
+    docker_runner._echo("#10 1.0 ━━━━ 1.2 MB done\n")
+    assert raw.getvalue() == b"#10 1.0 ???? 1.2 MB done\n"
