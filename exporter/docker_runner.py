@@ -280,6 +280,28 @@ def _repo_digest(inspected: dict | None) -> str | None:
     return None
 
 
+def _registry_digest(ref: str) -> str | None:
+    """Manifest digest of ``ref`` in the registry, or None when the tag is absent or unreachable."""
+    result = _docker(["buildx", "imagetools", "inspect", ref, "--format", "{{json .Manifest}}"])
+    if result.returncode != 0:
+        return None
+    try:
+        digest = json.loads(result.stdout).get("digest")
+    except (json.JSONDecodeError, AttributeError):
+        return None
+    return digest if isinstance(digest, str) and digest.startswith("sha256:") else None
+
+
+def is_published(ref: str, inspected: dict | None) -> bool:
+    """True when the registry holds exactly the local image of ``ref``.
+
+    A local ``RepoDigests`` entry does not prove a push: the containerd image store records the
+    manifest digest of a local build there too (seen on the first real build, 2026-10-21).
+    """
+    local = _repo_digest(inspected)
+    return local is not None and _registry_digest(ref) == local
+
+
 def uses_containerd_store() -> bool:
     result = _docker(["info", "--format", "{{json .DriverStatus}}"])
     return result.returncode == 0 and CONTAINERD_SNAPSHOTTER in result.stdout
@@ -296,7 +318,7 @@ def image_record(index: Mapping[str, str] | None = None) -> dict:
         "tag": ref.split(":", 1)[1],
         "digest": digest,
         "dockerfile_sha256": dockerfile_sha256(),
-        "published": digest is not None,
+        "published": is_published(ref, inspected),
         "weights": weights,
     }
 
@@ -425,8 +447,8 @@ def plan_image(*, build: bool = True, rebuild: bool = False) -> ImagePlan:
                 missing = sorted(set(host) - set(index))
     plan.will_build = rebuild or index is None or bool(missing)
     if not plan.will_build:
-        if local is not None and _repo_digest(local) is None:
-            plan.actions.append("retry docker push (the local image has no RepoDigests entry)")
+        if local is not None and not is_published(image_ref(), local):
+            plan.actions.append("retry docker push (the registry does not hold the local image)")
         return plan
     reason = (
         "--rebuild-docker" if rebuild
@@ -711,8 +733,8 @@ def ensure_image(build: bool = True, *, rebuild: bool = False) -> WeightsSource:
         print(f"building {ref}: {reason}")
         index = _rebuild(host, index)
         publish()
-    elif _repo_digest(local) is None:
-        print(f"{ref} has no RepoDigests entry (never published); retrying the push")
+    elif not is_published(ref, local):
+        print(f"the registry does not hold the local {ref}; retrying the push")
         publish()
 
     _verified = WeightsSource((_inspect_local(ref) or {}).get("Id"), index, dict(host), True)

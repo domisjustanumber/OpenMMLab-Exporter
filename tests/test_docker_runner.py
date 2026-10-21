@@ -147,20 +147,28 @@ class FakeDocker:
 
     # -- helpers for tests
     def add_local(self, ref, files: dict[str, bytes], *, digest=True, labels=True):
+        """A local image. Like the containerd store, RepoDigests always holds the local manifest
+        digest. ``digest=True`` means the registry also holds this exact image (published)."""
         index = {n: _sha(b) for n, b in files.items()}
         cfg_labels = {docker_runner.WEIGHTS_LABEL: json.dumps(index)} if labels else {}
+        manifest = "sha256:" + "d" * 64
         self.local[ref] = {
-            "Id": "sha256:" + "1" * 64,
+            "Id": manifest,
             "Config": {"Labels": cfg_labels},
-            "RepoDigests": [f"{models.DOCKER_REPOSITORY}@sha256:{'d' * 64}"] if digest else [],
+            "RepoDigests": [f"{models.DOCKER_REPOSITORY}@{manifest}"],
             "RootFS": {"Layers": [f"sha256:base{i}" for i in range(2)]},
         }
         self.image_files[ref] = dict(files)
+        if digest and ref not in self.registry:
+            self.registry[ref] = {
+                "labels": cfg_labels, "files": dict(files), "digest": manifest, "local_only": True,
+            }
 
     def add_registry(self, ref, files: dict[str, bytes]):
         index = {n: _sha(b) for n, b in files.items()}
         self.registry[ref] = {
-            "labels": {docker_runner.WEIGHTS_LABEL: json.dumps(index)}, "files": dict(files)
+            "labels": {docker_runner.WEIGHTS_LABEL: json.dumps(index)}, "files": dict(files),
+            "digest": "sha256:" + "f" * 64,
         }
 
     def names(self):
@@ -187,7 +195,11 @@ class FakeDocker:
             return cp(0, json.dumps([image])) if image else cp(1)
         if args[:3] == ["buildx", "imagetools", "inspect"]:
             entry = self.registry.get(args[3])
-            return cp(0, json.dumps(entry["labels"])) if entry else cp(1)
+            if not entry:
+                return cp(1)
+            if "{{json .Manifest}}" in args:
+                return cp(0, json.dumps({"digest": entry["digest"], "size": 1}))
+            return cp(0, json.dumps(entry["labels"]))
         if args[0] == "info":
             driver = docker_runner.CONTAINERD_SNAPSHOTTER if self.containerd else "overlay2"
             return cp(0, json.dumps([["driver-type", driver]]))
@@ -195,8 +207,10 @@ class FakeDocker:
             entry = self.registry.get(args[1])
             if not entry:
                 return cp(1)
-            self.add_local(args[1], {}, digest=True)
+            self.add_local(args[1], {}, digest=False)
             self.local[args[1]]["Config"]["Labels"] = entry["labels"]
+            self.local[args[1]]["Id"] = entry["digest"]
+            self.local[args[1]]["RepoDigests"] = [f"{models.DOCKER_REPOSITORY}@{entry['digest']}"]
             self.image_files[args[1]] = dict(entry["files"])
             return cp()
         if args[0] == "create":
@@ -216,15 +230,18 @@ class FakeDocker:
             return cp()
         if args[0] == "tag":
             self.local[args[2]] = self.local[args[1]]
+            self.image_files[args[2]] = self.image_files[args[1]]
             return cp()
         if args[:2] == ["buildx", "build"]:
             return self._build(args, cp)
         if args[0] == "push":
             if not self.push_ok:
                 return cp(1)
-            self.local[args[1]]["RepoDigests"] = [
-                f"{models.DOCKER_REPOSITORY}@sha256:{'e' * 64}"
-            ]
+            image = self.local[args[1]]
+            self.registry[args[1]] = {
+                "labels": image["Config"]["Labels"], "files": dict(self.image_files[args[1]]),
+                "digest": image["Id"],
+            }
             return cp()
         if args[0] == "run":
             files = self.image_files[args[args.index("-c") - 1]]
@@ -250,9 +267,12 @@ class FakeDocker:
         ]
         files = {n: self.pth.joinpath(n).read_bytes() for n in names}
         for ref in re.search(r'"name=([^"]+)"', output).group(1).split(","):
+            # The containerd store records the manifest digest of a local build in RepoDigests,
+            # although nothing was pushed (seen on the first real build, 2026-10-21).
+            manifest = "sha256:" + "2" * 64
             self.local[ref] = {
-                "Id": "sha256:" + "2" * 64, "Config": {"Labels": labels},
-                "RepoDigests": [], "RootFS": {"Layers": layers},
+                "Id": manifest, "Config": {"Labels": labels},
+                "RepoDigests": [f"{models.DOCKER_REPOSITORY}@{manifest}"], "RootFS": {"Layers": layers},
             }
             self.image_files[ref] = files
         return cp()
@@ -368,7 +388,7 @@ def test_registry_miss_builds_and_publishes(env):
     pushes = [a for a, _ in env.fake.calls if a[0] == "push"]
     assert pushes == [["push", env.ref], ["push", env.latest]]
     record = docker_runner.image_record()
-    assert record["published"] is True and record["digest"] == "sha256:" + "e" * 64
+    assert record["published"] is True and record["digest"] == "sha256:" + "2" * 64
     assert record["tag"] == f"df-{DF_SHA[:12]}" and record["image"] == "domscott/openmmlab-exporter"
     assert record["dockerfile_sha256"] == DF_SHA
     assert record["weights"] == {n: _sha(env.files[n]) for n in env.all}
@@ -523,7 +543,8 @@ def test_push_failure_warns_and_continues(env, capsys):
     assert docker_runner.image_record()["published"] is False
 
 
-def test_publish_is_retried_while_repo_digests_are_empty(env):
+def test_publish_is_retried_while_the_registry_lacks_the_local_image(env):
+    """A local RepoDigests entry is not proof of a push under the containerd store."""
     env.put(*env.all)
     env.fake.add_local(env.ref, env.image_files(*env.all), digest=False)
     docker_runner.ensure_image()
