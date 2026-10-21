@@ -4,6 +4,7 @@ import onnx
 import pytest
 
 from exporter import docker_runner, export_onnx, models
+from tests._graphs import make_detector_test_model
 
 
 def _tiny_dynamic_model(path: Path) -> Path:
@@ -65,7 +66,7 @@ def test_export_fp32_onnx_uses_worker_and_caches(tmp_path, monkeypatch):
         out = Path(args[args.index("--out") + 1].replace("/repo", str(models.REPO_ROOT)))
         pipeline = Path(args[args.index("--pipeline-out") + 1].replace("/repo", str(models.REPO_ROOT)))
         env = Path(args[args.index("--env-out") + 1].replace("/repo", str(models.REPO_ROOT)))
-        _tiny_dynamic_model(out)
+        make_detector_test_model(out, classes=1)  # mmdeploy-style graph: the host cuts its NMS tail
         pipeline.write_text("{}")
         env.write_text('{"gpu": null, "packages": {}}')
         return None
@@ -78,6 +79,9 @@ def test_export_fp32_onnx_uses_worker_and_caches(tmp_path, monkeypatch):
     assert calls["count"] == 1
     model = onnx.load(str(artifact))
     assert model.graph.input[0].type.tensor_type.shape.dim[0].dim_value == 2
+    # detectors ship the NMS-free dense layout, and the raw mmdeploy graph is not kept
+    assert [o.name for o in model.graph.output] == ["boxes", "scores"]
+    assert not list((build_root / "dynamic").glob("*.mmdeploy.onnx"))
     assert models.pipeline_json_path(artifact).is_file()
     assert models.env_json_path(artifact).is_file()
     # the dynamic graph is an intermediate, so it belongs under build/, not exports/

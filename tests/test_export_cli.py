@@ -64,12 +64,12 @@ def test_dry_run_prints_matrix(capsys):
     assert "rtmdet-person-nano b1 fp16" in out
 
 
-def test_medium_selection_dry_run_includes_both_families(capsys):
+def test_medium_selection_dry_run_is_the_person_detector(capsys):
     assert export_all.main([
         "--detectors", "--sizes", "medium", "--batch", "1", "--dry-run",
     ]) == 0
     out = capsys.readouterr().out.splitlines()
-    assert out == ["rtmdet-medium b1 fp16", "rtmdet-person-medium b1 fp16"]
+    assert out == ["rtmdet-person-medium b1 fp16"]
 
 
 def _fake_modules(monkeypatch, tmp_path):
@@ -94,7 +94,7 @@ def _fake_modules(monkeypatch, tmp_path):
         return {"ap": 0.5, "ar": 0.6, "metrics_detail": {"box_ap": 0.5, "box_ar": 0.6},
                 "from_cache": False, "cache_path": None}
 
-    def validate(identity, batch, precision, artifact_path, *, coco_cache, build_root=None):
+    def validate(identity, batch, precision, artifact_path, *, coco_cache, exports_root=None, build_root=None):
         calls["validate"] += 1
         return {"ap": 0.49, "ar": 0.59, "metrics_detail": {"box_ap": 0.49, "box_ar": 0.59},
                 "evaluated_image_count": 10, "dropped_image_count": 0, "dropped_percent": 0.0,

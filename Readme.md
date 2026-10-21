@@ -13,10 +13,11 @@ pipeline; batch conversion is intentionally out of scope.
 uv sync --extra dev
 ```
 
-Requires Python >= 3.14 (pinned in `.python-version`; see `pyproject.toml` for
-`numpy` / `onnx` / `onnxruntime` / `pyyaml` / `pillow` / `onnxconverter-common`).
-Conversion and AP/AR validation run inside Docker (`mmdeploy-convert/Dockerfile.exporter`,
-image `openmmlab-exporter`, built automatically on first use):
+Requires Python >= 3.14 (pinned in `.python-version`), Windows or Linux x86_64, and an
+NVIDIA GPU: ONNX validation runs host-side on CUDA (`onnxruntime-gpu`, CUDA torch and
+torchvision; see `pyproject.toml`). Conversion and the PyTorch baseline evaluation run
+inside Docker (`mmdeploy-convert/Dockerfile.exporter`, image `openmmlab-exporter`, built
+automatically on first use):
 
 ```bash
 docker build -f mmdeploy-convert/Dockerfile.exporter -t openmmlab-exporter .
@@ -61,7 +62,7 @@ rebuilds, or stops:
 ```
 error: the openmmlab-exporter image and .../mmdeploy-convert/pth disagree about weights.
   baked into the image only (1): a rebuild would drop them
-    rtmdet_m_8xb32-300e_coco_20220719_112220-229f527c.pth
+    rtmdet_m_8xb32-100e_coco-obj365-person-235e8209.pth
 
     rebuild anyway       --rebuild-image --force
     use the baked ones   --use-image-weights
@@ -152,8 +153,8 @@ uv run python -m exporter.export_all --detectors --pose --batch=1,2,3 --fp32 --f
 
 Flags:
 
-- `--detectors` exports RTMDet models. COCO 80-class and person-only detectors are written to separate `rtmdet/` and `rtmdet-person/` families with independent sidecars. `--pose` exports RTMW wholebody models. If neither is set, both are exported.
-- `--sizes` accepts a comma/list value: detectors `nano,tiny,small,medium,large,xlarge`; pose `m,l-256,x-256,l-384,x-384`. `medium` selects both the 80-class `rtmdet-medium` and person-only `rtmdet-person-medium`, which are emitted to separate families.
+- `--detectors` exports the person-only RTMDet detectors (`rtmdet-person/` family). `--pose` exports RTMW wholebody models. If neither is set, both are exported.
+- `--sizes` accepts a comma/list value: detectors `nano,medium`; pose `m,l-256,x-256,l-384,x-384`.
 - `--batch` / `--batches` accepts one or more fixed batch sizes (>= 1).
 - `--fp32`, `--fp16` can be combined. If none is set, `fp16` is exported.
 - `--skip-validation` exports artifacts + reports without running COCO val2017 eval (metrics are null).
@@ -193,12 +194,7 @@ exports/
 ├── report-overview-<UTCstamp>.json
 ├── report-overview-<UTCstamp>.html
 ├── detectors/
-│   ├── object_detectors/rtmdet/                 # COCO 80-class, BGR input
-│   │   ├── rtmdet.yaml                          # family sidecar
-│   │   ├── rtmdet-medium_b2_fp16.onnx
-│   │   ├── rtmdet-tiny_b2_fp16.onnx
-│   │   └── ...
-│   ├── object_detectors/rtmdet-person/          # person-only
+│   ├── object_detectors/rtmdet-person/          # person-only RTMDet
 │   │   ├── rtmdet-person.yaml                   # family sidecar
 │   │   ├── rtmdet-person-nano_b2_fp16.onnx
 │   │   └── ...
@@ -233,10 +229,11 @@ the PyTorch fp32 baseline with the converted ONNX on COCO val2017:
 PyTorch baselines are cached per (weights, batch) with a sha256 fingerprint
 under `eval_cache/` and shared across precisions. Pose models are evaluated
 on the 17 COCO body keypoints (indices 0-16 of the Halpe-133 output).
-ONNX artifacts are raw-head exports, so validation applies the consumer-side
-decoding the sidecar declares (score >= 0.05, class-wise NMS IoU 0.6, top 100 —
-mirroring the PyTorch test config) before COCOeval, exactly as Ultralytics
-validates its un-NMS'd ONNX exports through its predictor postprocess.
+ONNX artifacts are evaluated host-side on the GPU (`exporter/onnx_eval.py`),
+preprocessed and decoded exactly as the family sidecar declares (letterbox, then
+class-wise NMS with the upstream `test_cfg` values), so the reported AP is what a
+sidecar consumer gets. Design decisions and the measurements behind them are in
+[`notes/decisions/`](notes/decisions/README.md).
 
 ### Accuracy & benchmarking caveats
 
@@ -244,13 +241,13 @@ Both caveats below are surfaced in every generated report — the JSON `notes`
 block and a **Notes & Caveats** section in the HTML — so the numbers are not
 read in isolation.
 
-- **NMS is applied outside the ONNX graph.** Detector exports use the raw-head
-  (`_no-nms`) config: the graph's `NonMaxSuppression` is neutralized
-  (IoU threshold 1.0, no score filter, no top-k cap) so the artifact emits the
-  full dense detection set, and NMS/decoding is left to the consumer (see the
-  sidecar `decode` block). Measured AP/AR therefore depend on the consumer's
-  decode settings and **may differ from an export that bakes NMS into the
-  graph**. Pose models contain no NMS.
+- **NMS is applied outside the ONNX graph.** Detectors are exported from the
+  upstream configs and the exporter cuts mmdeploy's NMS tail off the graph, so
+  the artifact emits every anchor point's decoded box (`boxes`) and sigmoid
+  class scores (`class_logits`, or `scores` for person-only models). The
+  consumer runs NMS as the sidecar `decode` block declares (the upstream
+  `test_cfg`), and validation uses exactly that decode. Pose models contain no
+  NMS.
 - **FPS depends on batch size.** Throughput is measured at each artifact's
   fixed batch size (CPU ONNX Runtime, drop-last) and the PyTorch baseline is
   evaluated at the same batch size. FPS / ms-per-image scale strongly with
@@ -266,18 +263,20 @@ variants into sortable detector/pose tables with two rows per variant
 
 Each role exports one YAML sidecar per family following the skellytracker
 [sidecar spec](https://github.com/freemocap/skellytracker/blob/philip/sidecar_implementation/specs/sidecar-spec.md):
-`rtmdet.yaml`, `rtmdet-person.yaml`, and `rtmw-wholebody.yaml`.
+`rtmdet-person.yaml` and `rtmw-wholebody.yaml`.
 
 A family shares one input contract, so models are grouped by the channel order
-they were trained on: the RTMDet models (`rtmdet`, `rtmdet-person`) consume
-BGR and RTMW consumes RGB. Building a sidecar fails if an artifact's
+they were trained on: the RTMDet person detectors consume BGR and RTMW
+consumes RGB. Building a sidecar fails if an artifact's
 preprocessing disagrees with its family.
 
-- **Detectors** (`role: [object_detector]`) declare one `detections` output
-  (`shape`/`rank`, `fields: [x1, y1, x2, y2, score]`, xyxy) and a top-level
-  `decode` with `requires_nms: true`. The class-id tensor has no spec semantic,
-  so it is not declared; `max_detections` is omitted when the graph's box count
-  is dynamic.
+- **Detectors** (`role: [object_detector]`) declare the NMS-free outputs
+  `boxes` (`[-1, -1, 4]`, xyxy in model-input pixels) and `scores`
+  (`[-1, -1]`, sigmoid-activated); the row count varies with the input size, so
+  per-batch `output_shapes` carry it. `decode` declares `selection: nms` with
+  the upstream `test_cfg` (score > 0.05, IoU 0.6, top 100), and the input
+  declares mmdet's letterbox (`top_left`, `half_up`, pad 114). See
+  [`notes/decisions/0009`](notes/decisions/0009-detector-output-layout-and-decode.md).
 - **Pose** (`role: [pose_estimator]`) declares `simcc_x`/`simcc_y` outputs and,
   under `pose`: `estimator_type: top_down_single_person`,
   `requires_object_detector: true`, `input.resize.method: affine_person_crop`
@@ -309,11 +308,9 @@ CLI against the built image.
 
 ## Source checkpoints
 
-The `rtmdet/` family covers the five CSPNeXt full-COCO entries in the upstream
-MMDetection RTMDet table (tiny, s, m, l, x). Person-only nano and medium remain
-exclusively in `rtmdet-person/`. The X-P6, L-ConvNeXt-B, L-Swin-B and
-L-Swin-B-P6 entries are not exported: their checkpoints were hosted on a
-third-party GitHub release that no longer exists. The standard checkpoints come
-from the OpenMMLab model zoo, at the URLs recorded in
+Detectors are the person-only RTMDet nano and medium (`rtmdet-person/`). The
+COCO 80-class RTMDet models are not exported (see
+[`notes/decisions/0017`](notes/decisions/0017-person-detectors-only.md)). Checkpoints
+come from the OpenMMLab model zoo, at the URLs recorded in
 `mmdeploy-convert/download_files.py`. Person-tuned checkpoints originate from
 <https://platform.openmmlab.com/deploee/onnx-detail?search=rtmdet%20person%20static>.

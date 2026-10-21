@@ -1,6 +1,7 @@
 """Shared helpers for the in-container COCO val2017 eval workers.
 
-Both eval_pth.py and eval_onnx.py: (1) write a derived model config whose
+eval_pth.py (the PyTorch baseline; ONNX artifacts are evaluated host-side by
+exporter.onnx_eval): (1) write a derived model config whose
 test_dataloader is repointed at the mounted COCO val2017 cache with
 batch_size/drop_last set, (2) run the relevant tools/test.py, (3) evaluate the
 predictions pkl with pycocotools (COCOeval), remapping RTMW's 133 wholebody
@@ -109,14 +110,6 @@ def write_derived_cfg(
     return out_path
 
 
-def configure_onnx_eval_dataloader(config: dict, batch_size: int) -> dict:
-    """Set deterministic, single-process loading for ONNX evaluation."""
-    config["batch_size"] = batch_size
-    config["drop_last"] = True
-    config["num_workers"] = 0
-    config["persistent_workers"] = False
-    return config
-
 
 def run_command(command: list[str]) -> None:
     print("Running:", " ".join(command))
@@ -134,29 +127,6 @@ def _dataset_length_or_default(coco_root: str) -> int:
     except OSError:
         return 0
 
-
-def _consumer_nms(bboxes, labels, scores, score_thr: float = 0.05, iou_thr: float = 0.6,
-                  max_per_img: int = 100):
-    """Class-wise NMS decoding for raw-head detection exports (RTMDet test_cfg)."""
-    import numpy as np
-    import torch
-    from torchvision.ops import nms
-
-    bboxes = torch.as_tensor(np.asarray(bboxes), dtype=torch.float32)
-    scores_t = torch.as_tensor(np.asarray(scores), dtype=torch.float32)
-    labels_t = torch.as_tensor(np.asarray(labels), dtype=torch.long)
-    keep = scores_t >= score_thr
-    bboxes, scores_t, labels_t = bboxes[keep], scores_t[keep], labels_t[keep]
-    keep_indices = []
-    for label in labels_t.unique():
-        mask = labels_t == label
-        keep_indices.append(nms(bboxes[mask], scores_t[mask], iou_thr))
-    if not keep_indices:
-        return [], [], []
-    kept = torch.cat(keep_indices)
-    order = scores_t[kept].argsort(descending=True)[:max_per_img]
-    kept = kept[order]
-    return (bboxes[kept].tolist(), labels_t[kept].tolist(), scores_t[kept].tolist())
 
 
 def label_to_category_id(label: int, cat_ids: list[int]) -> int:
@@ -187,7 +157,6 @@ def evaluate_pkl(
     batch_size: int,
     pose: bool,
     person_only: bool = False,
-    apply_nms: bool = False,
 ) -> dict:
     """Evaluate a tools/test.py predictions pkl with pycocotools COCOeval.
 
@@ -196,11 +165,6 @@ def evaluate_pkl(
     person model's AP by ~80. Full-dataset AP/AR are always kept in the detail
     block for transparency.
 
-    ``apply_nms`` runs the consumer-side decoding the sidecar contract declares
-    for raw-head exports (score >= 0.05, class-wise NMS IoU 0.6, top 100) so
-    that ONNX validation is comparable to the NMS'd PyTorch baseline — this
-    mirrors how Ultralytics validates its (un-NMS'd) ONNX exports through its
-    predictor postprocess.
     """
     import numpy as np
     import mmengine
@@ -260,8 +224,6 @@ def evaluate_pkl(
                     sample_max if max_candidate_score is None
                     else max(max_candidate_score, sample_max)
                 )
-            if apply_nms:
-                bboxes, labels, scores = _consumer_nms(bboxes, labels, scores)
             for box, label, score in zip(bboxes, labels, scores):
                 x1, y1, x2, y2 = [float(v) for v in box]
                 results.append(
@@ -279,8 +241,7 @@ def evaluate_pkl(
         else:
             diagnostic = (
                 f"{candidate_count} detection candidate(s) returned by the model, "
-                f"max score={max_candidate_score}; consumer score threshold=0.05 "
-                "when NMS is enabled"
+                f"max score={max_candidate_score}"
             )
         raise RuntimeError(
             f"evaluation produced no COCO predictions from {len(samples)} image(s); "

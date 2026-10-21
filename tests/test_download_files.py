@@ -57,8 +57,8 @@ def test_module_has_a_working_entry_point(downloader):
 
 def test_embedded_hash_prefix(downloader):
     assert (
-        downloader.embedded_hash_prefix("rtmdet_tiny_8xb32-300e_coco_20220902_112414-78e30dcc.pth")
-        == "78e30dcc"
+        downloader.embedded_hash_prefix("rtmdet_nano_8xb32-100e_coco-obj365-person-05d8511e.pth")
+        == "05d8511e"
     )
     assert (
         downloader.embedded_hash_prefix(
@@ -90,7 +90,7 @@ def test_registry_weights_without_embedded_hash_are_known(downloader):
 
 
 def test_download_rejects_bytes_that_do_not_match_the_filename(tmp_path, downloader, monkeypatch):
-    name = "rtmdet_tiny_8xb32-300e_coco_20220902_112414-78e30dcc.pth"
+    name = "rtmdet_nano_8xb32-100e_coco-obj365-person-05d8511e.pth"
     dest = tmp_path / name
 
     def fake_urlretrieve(url, path, reporthook=None):

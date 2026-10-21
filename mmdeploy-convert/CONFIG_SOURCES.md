@@ -17,33 +17,20 @@ mmpose `v1.3.2`, and mmpretrain `1.2.0`. mmdeploy comes from the base image
 
 | File | Origin |
 |---|---|
-| `rtmdet_tiny_8xb32-300e_coco.py` | One-line shim, `_base_ = 'mmdet::rtmdet/rtmdet_tiny_8xb32-300e_coco.py'`, resolved from the pinned mmdet install. Inherited config: `https://github.com/open-mmlab/mmdetection/blob/v3.3.0/configs/rtmdet/rtmdet_tiny_8xb32-300e_coco.py` |
-| `rtmdet_s_8xb32-300e_coco.py` | Same, for `rtmdet_s`: `https://github.com/open-mmlab/mmdetection/blob/v3.3.0/configs/rtmdet/rtmdet_s_8xb32-300e_coco.py` |
-| `rtmdet_m_8xb32-300e_coco.py` | One-line shim for the full COCO medium model: `https://github.com/open-mmlab/mmdetection/blob/v3.3.0/configs/rtmdet/rtmdet_m_8xb32-300e_coco.py` |
-| `rtmdet_l_8xb32-300e_coco.py` | Same, for `rtmdet_l`: `https://github.com/open-mmlab/mmdetection/blob/v3.3.0/configs/rtmdet/rtmdet_l_8xb32-300e_coco.py` |
-| `rtmdet_x_8xb32-300e_coco.py` | Same, for `rtmdet_x`: `https://github.com/open-mmlab/mmdetection/blob/v3.3.0/configs/rtmdet/rtmdet_x_8xb32-300e_coco.py` |
-| `rtmdet_tiny_8xb32-300e_coco_no-nms.py` | **local only.** Inherits the tiny shim and overrides `test_cfg` (`nms.iou_threshold=1.0`, `score_thr=0.0`, `max_per_img=100000`) so the export is a raw head. |
-| `rtmdet_s_8xb32-300e_coco_no-nms.py` | **local only.** As above, for `rtmdet_s`. |
-| `rtmdet_m_8xb32-300e_coco_no-nms.py` | **local only.** Raw-head override of the full COCO medium config. |
-| `rtmdet_l_8xb32-300e_coco_no-nms.py` | **local only.** As above, for `rtmdet_l`. |
-| `rtmdet_x_8xb32-300e_coco_no-nms.py` | **local only.** As above, for `rtmdet_x`. |
 | `rtmdet_m_640-8xb32_coco-person.py` | Filename matches mmpose's RTMPose person config; content adapted locally (the backbone `init_cfg` points at `/data/pth`). Original: `https://github.com/open-mmlab/mmpose/blob/v1.3.2/projects/rtmpose/rtmdet/person/rtmdet_m_640-8xb32_coco-person.py` |
 | `rtmdet_nano_320-8xb32_coco-person.py` | Filename matches mmpose's RTMPose person config; content adapted locally. Original: `https://github.com/open-mmlab/mmpose/blob/v1.3.2/projects/rtmpose/rtmdet/person/rtmdet_nano_320-8xb32_coco-person.py` |
-| `rtmdet_m_640-8xb32_coco-person_no-nms.py` | **local only.** Raw-head override of the medium person config. |
-| `rtmdet_nano_320-8xb32_coco-person_no-nms.py` | **local only.** Raw-head override of the nano person config. |
 | `rtmw-m_8xb1024-270e_cocktail14-256x192.py` | Full copy of the mmpose RTMW training config with the backbone `init_cfg` checkpoint repointed at `/data/pth`. Original: `https://github.com/open-mmlab/mmpose/blob/v1.3.2/configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-m_8xb1024-270e_cocktail14-256x192.py` |
 | `rtmw-x_8xb704-270e_cocktail14-256x192.py` | Same, for `rtmw-x` 256x192. Original: `https://github.com/open-mmlab/mmpose/blob/v1.3.2/configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-x_8xb704-270e_cocktail14-256x192.py` |
 | `rtmw-x_8xb320-270e_cocktail14-384x288.py` | Same, for `rtmw-x` 384x288. Original: `https://github.com/open-mmlab/mmpose/blob/v1.3.2/configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-x_8xb320-270e_cocktail14-384x288.py` |
 
 `rtmdet_m_640-8xb32_coco-person.py` inherits MMDetection's built-in full RTMDet-M
-config through the `mmdet::` config registry. The separately exported 80-class
-medium model uses the vendored `rtmdet_m_8xb32-300e_coco.py` shim.
+config through the `mmdet::` config registry (resolved from the pinned mmdet install).
 
 ## deploy_cfgs/
 
 | File | Origin |
 |---|---|
-| `detection_onnxruntime_dynamic-320x320.py` | **local only.** 13 lines: `_base_` = mmdeploy `configs/mmdet/_base_/base_static.py`, a fixed `input_shape`, and a dynamic `batch_size` axis. Derived from mmdeploy's `configs/mmdet/detection/detection_onnxruntime_dynamic.py`, which carries no shape suffix. |
+| `detection_onnxruntime_dynamic-320x320.py` | **local only.** `_base_` = mmdeploy `configs/mmdet/_base_/base_static.py`, a fixed `input_shape`, and a dynamic `batch_size` axis. Derived from mmdeploy's `configs/mmdet/detection/detection_onnxruntime_dynamic.py`, which carries no shape suffix. |
 | `detection_onnxruntime_dynamic-640x640.py` | **local only.** As above, at 640x640. |
 | `pose-detection_onnxruntime_dynamic-256x192.py` | **local only.** 11 lines: `_base_` = mmdeploy `configs/mmpose/pose-detection_static.py` plus `input_shape`, `output_names=['simcc_x', 'simcc_y']` and a dynamic batch axis. |
 | `pose-detection_onnxruntime_dynamic-384x288.py` | **local only.** As above, at 384x288. |
@@ -62,3 +49,16 @@ L-ConvNeXt-B, L-Swin-B and L-Swin-B-P6 models: their checkpoints were only ever
 hosted on the third-party `orange0-jp/orange-weights` GitHub releases, which
 now 404 (as does `mim download`, which saves the 404 body as the .pth), and no
 mirror with a matching hash could be found.
+
+The seven `rtmdet_*_no-nms.py` raw-head configs were removed when detectors switched
+to exporting from the upstream configs unchanged. They overrode `test_cfg` to neutralize
+mmdeploy's in-graph NMS, but mmdeploy still baked in its default caps (pre-NMS top 5000,
+200 boxes per class) because the deploy configs' `post_processing` sat at the top level,
+where mmdeploy never reads it. The exporter now cuts the NMS tail off the graph instead
+(`exporter/nms_cut.py`); everything the raw-head configs changed lay after that cut, so
+the cut graphs are bit-identical with or without them. The unread `post_processing`
+blocks were removed from the detection deploy configs at the same time.
+
+The five COCO-80 shims `rtmdet_{tiny,s,m,l,x}_8xb32-300e_coco.py` were removed with the
+COCO-80 `rtmdet` family: the exporter ships only the person-only detectors
+(`notes/decisions/0017-person-detectors-only.md`).

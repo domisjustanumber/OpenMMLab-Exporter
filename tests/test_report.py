@@ -114,7 +114,7 @@ def test_overview_two_rows_per_payload(tmp_path):
 
 
 def test_write_overview_relative_links(tmp_path):
-    identity = models.RTMDET_COCO_BY_SIZE["small"]
+    identity = models.RTMDET_PERSON_BY_SIZE["nano"]
     exports_root = tmp_path / "exports"
     artifact = models.artifact_path(identity, 1, "fp32", exports_root)
     artifact.parent.mkdir(parents=True)
@@ -129,5 +129,5 @@ def test_write_overview_relative_links(tmp_path):
     html = html_path.read_text(encoding="utf-8")
     assert "Detector Conversions" in html
     assert "Pose Estimator Conversions" not in html
-    rel = "detectors/object_detectors/rtmdet/rtmdet-small_b1_fp32.onnx.report.html"
+    rel = "detectors/object_detectors/rtmdet-person/rtmdet-person-nano_b1_fp32.onnx.report.html"
     assert f"href='{rel}'" in html

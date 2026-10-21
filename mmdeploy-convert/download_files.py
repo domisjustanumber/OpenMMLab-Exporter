@@ -31,12 +31,7 @@ REPO_ROOT = SCRIPT_DIR.parent
 PTH_DIR = SCRIPT_DIR / "pth"
 
 CHECKPOINTS = {
-    "rtmdet_tiny_8xb32-300e_coco_20220902_112414-78e30dcc.pth": "https://download.openmmlab.com/mmdetection/v3.0/rtmdet/rtmdet_tiny_8xb32-300e_coco/rtmdet_tiny_8xb32-300e_coco_20220902_112414-78e30dcc.pth",
-    "rtmdet_s_8xb32-300e_coco_20220905_161602-387a891e.pth": "https://download.openmmlab.com/mmdetection/v3.0/rtmdet/rtmdet_s_8xb32-300e_coco/rtmdet_s_8xb32-300e_coco_20220905_161602-387a891e.pth",
-    "rtmdet_m_8xb32-300e_coco_20220719_112220-229f527c.pth": "https://download.openmmlab.com/mmdetection/v3.0/rtmdet/rtmdet_m_8xb32-300e_coco/rtmdet_m_8xb32-300e_coco_20220719_112220-229f527c.pth",
     "rtmdet_m_8xb32-100e_coco-obj365-person-235e8209.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmpose/rtmdet_m_8xb32-100e_coco-obj365-person-235e8209.pth",
-    "rtmdet_l_8xb32-300e_coco_20220719_112030-5a0be7c4.pth": "https://download.openmmlab.com/mmdetection/v3.0/rtmdet/rtmdet_l_8xb32-300e_coco/rtmdet_l_8xb32-300e_coco_20220719_112030-5a0be7c4.pth",
-    "rtmdet_x_8xb32-300e_coco_20220715_230555-cc79b9ae.pth": "https://download.openmmlab.com/mmdetection/v3.0/rtmdet/rtmdet_x_8xb32-300e_coco/rtmdet_x_8xb32-300e_coco_20220715_230555-cc79b9ae.pth",
     "rtmdet_nano_8xb32-100e_coco-obj365-person-05d8511e.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmpose/rtmdet_nano_8xb32-100e_coco-obj365-person-05d8511e.pth",
     "cspnext-m_8xb256-rsb-a1-600e_in1k-ecb3bbd9.pth": "https://download.openmmlab.com/mmdetection/v3.0/rtmdet/cspnext_rsb_pretrain/cspnext-m_8xb256-rsb-a1-600e_in1k-ecb3bbd9.pth",
     "rtmw-dw-l-m_simcc-cocktail14_270e-256x192-20231122.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-dw-l-m_simcc-cocktail14_270e-256x192-20231122.pth",

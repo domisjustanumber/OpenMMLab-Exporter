@@ -268,13 +268,14 @@ NOTES: tuple[dict, ...] = (
         "id": "nms",
         "title": "NMS is applied outside the ONNX graph",
         "text": (
-            "Detector exports use the raw-head (_no-nms) config: the graph's "
-            "NonMaxSuppression is neutralized (IoU threshold 1.0, no score filter, no top-k "
-            "cap) so the artifact emits the full dense detection set, and NMS/decoding is left "
-            "to the consumer (see the sidecar decode block — validation uses score >= 0.05, "
-            "class-wise NMS IoU 0.6, top 100). Because suppression and its thresholds live "
-            "outside the graph, measured AP/AR depend on the consumer's decode settings and may "
-            "differ from an export that bakes NMS in. Pose models contain no NMS."
+            "Detectors are exported from the upstream mmdet/mmpose configs and the exporter cuts "
+            "mmdeploy's NMS tail off the graph, so the artifact emits every anchor point's decoded "
+            "box (boxes) and sigmoid class scores (class_logits, or scores for person-only "
+            "models). NMS runs on the host as the sidecar's decode block declares, with the "
+            "upstream test_cfg values (COCO: score > 0.001, class-wise NMS IoU 0.65, top 300; "
+            "person: score > 0.05, IoU 0.6, top 100). ONNX AP/AR are measured host-side on the "
+            "GPU with exactly that decode, so they are what a sidecar consumer gets. Pose models "
+            "contain no NMS."
         ),
     },
     {

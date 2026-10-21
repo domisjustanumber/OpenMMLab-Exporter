@@ -53,7 +53,6 @@ ROLE_POSE_ESTIMATOR = "pose_estimator"
 ROLE_LABEL_DETECTION = "detection"
 ROLE_LABEL_POSE = "pose"
 
-FAMILY_RTMDET = "rtmdet"
 FAMILY_RTMDET_PERSON = "rtmdet-person"
 FAMILY_RTMW = "rtmw-wholebody"
 
@@ -64,7 +63,6 @@ FAMILY_RTMW = "rtmw-wholebody"
 CHANNEL_ORDER_BGR = "bgr"
 CHANNEL_ORDER_RGB = "rgb"
 FAMILY_CHANNEL_ORDER = {
-    FAMILY_RTMDET: CHANNEL_ORDER_BGR,
     FAMILY_RTMDET_PERSON: CHANNEL_ORDER_BGR,
     FAMILY_RTMW: CHANNEL_ORDER_RGB,
 }
@@ -77,18 +75,38 @@ DEFAULT_PRECISION = "fp16"
 DEFAULT_BATCH_SIZE = 2
 
 _FAMILY_BRANCHES = {
-    FAMILY_RTMDET: Path("detectors/object_detectors/rtmdet"),
     FAMILY_RTMDET_PERSON: Path("detectors/object_detectors/rtmdet-person"),
     FAMILY_RTMW: Path("detectors/keypoint_detectors/rtmw/wholebody"),
 }
 
 _SIDECAR_FILENAMES = {
-    FAMILY_RTMDET: "rtmdet.yaml",
     FAMILY_RTMDET_PERSON: "rtmdet-person.yaml",
     FAMILY_RTMW: "rtmw-wholebody.yaml",
 }
 
 DATASET_NAME = "coco_val2017"
+
+
+@dataclass(frozen=True)
+class DetectorNms:
+    """A detector family's host-side NMS, copied from the upstream config's ``test_cfg``.
+
+    The exported graph stops before NMS (exporter.nms_cut), so these settings are part of
+    the family's decode contract (sidecar ``decode.nms``) and drive host-side validation.
+    mmdet's per-level ``nms_pre`` is deliberately absent: the sidecar spec cannot express it
+    and dropping it measured no AP difference (rtmdet-tiny 0.4114 vs 0.4113).
+    """
+
+    iou_threshold: float
+    score_threshold: float
+    post_nms_top_k: int  # test_cfg.max_per_img
+
+
+# Resolved from the upstream config in the exporter image (mmengine Config.fromfile): the
+# person configs override mmdet's RTMDet test_cfg (mmpose projects/rtmpose/rtmdet/person).
+FAMILY_NMS = {
+    FAMILY_RTMDET_PERSON: DetectorNms(iou_threshold=0.6, score_threshold=0.05, post_nms_top_k=100),
+}
 
 
 def default_coco_cache() -> Path | None:
@@ -128,7 +146,7 @@ def resolve_coco_cache(cli_value: str | None = None) -> Path:
 class RtmModelIdentity:
     family: str
     size_key: str
-    model_id: str  # artifact name prefix, e.g. "rtmdet-tiny"
+    model_id: str  # artifact name prefix, e.g. "rtmdet-person-nano"
     display_name: str  # e.g. "RTMDet Nano"
     role: str  # ROLE_OBJECT_DETECTOR | ROLE_POSE_ESTIMATOR
     role_label: str  # ROLE_LABEL_DETECTION | ROLE_LABEL_POSE
@@ -139,10 +157,9 @@ class RtmModelIdentity:
     input_width: int
     num_classes: int  # 1 = person-only, 80 = COCO
     weights: str  # filename under PTH_DIR
-    model_cfg: str  # filename under MODEL_CFG_DIR (raw-head / no-nms export variant)
+    model_cfg: str  # filename under MODEL_CFG_DIR: the upstream config, exported and evaluated as-is
     deploy_cfg: str  # shape/backend config filename under DEPLOY_CFG_DIR
     keypoint_count: int = 0  # pose only
-    baseline_model_cfg: str = ""  # NMS variant for the PyTorch baseline eval; defaults to model_cfg
     # Extra checkpoints a config pulls in via init_cfg (backbone pretraining),
     # e.g. rtmdet_m_640-8xb32_coco-person.py -> CSPNeXt In1k. These are loaded in
     # addition to `weights`, so they belong in the export/baseline fingerprints.
@@ -174,10 +191,6 @@ class RtmModelIdentity:
         return MODEL_CFG_DIR / self.model_cfg
 
     @property
-    def baseline_model_cfg_path(self) -> Path:
-        return MODEL_CFG_DIR / (self.baseline_model_cfg or self.model_cfg)
-
-    @property
     def deploy_cfg_path(self) -> Path:
         return DEPLOY_CFG_DIR / self.deploy_cfg
 
@@ -186,20 +199,15 @@ class RtmModelIdentity:
         return (-1, 3, self.input_height, self.input_width)
 
 
-_COCO_80 = 80
 
 # A PyTorch baseline further than this from `published_ap` means the eval itself
 # is broken (wrong category mapping, pipeline or dataset), not the model.
 PUBLISHED_AP_TOLERANCE = 0.01
 
-# Published AP sources:
-# - COCO-80 RTMDet: box AP from mmdet configs/rtmdet/README.md (docs/RTMDet_readme.md),
-#   which reflects the post-PR#9494 test_cfg these configs use; mmdet's metafile.yml
-#   still carries the older, ~0.2 lower figures.
-# - Person RTMDet: "Model AP (COCO)" from mmpose projects/rtmpose/README.md; the
-#   configs restrict the dataset to classes=('person',), so it is person bbox AP.
-# - RTMW: none. The published figure is COCO-WholeBody AP, which the COCO-17
-#   keypoint scorer does not compute.
+# Published AP source: "Model AP (COCO)" in mmpose projects/rtmpose/README.md. The
+# configs restrict the dataset to classes=('person',), so it is person bbox AP.
+# RTMW: none. Its published figure is COCO-WholeBody AP, which the COCO-17 keypoint
+# scorer does not compute.
 
 RTMDET_PERSON_MODELS = (
     RtmModelIdentity(
@@ -207,8 +215,7 @@ RTMDET_PERSON_MODELS = (
         display_name="RTMDet Person Nano", role=ROLE_OBJECT_DETECTOR,
         role_label=ROLE_LABEL_DETECTION, input_height=320, input_width=320,
         num_classes=1, weights="rtmdet_nano_8xb32-100e_coco-obj365-person-05d8511e.pth",
-        model_cfg="rtmdet_nano_320-8xb32_coco-person_no-nms.py",
-        baseline_model_cfg="rtmdet_nano_320-8xb32_coco-person.py",
+        model_cfg="rtmdet_nano_320-8xb32_coco-person.py",
         deploy_cfg="detection_onnxruntime_dynamic-320x320.py",
         published_ap=0.403,
     ),
@@ -217,72 +224,14 @@ RTMDET_PERSON_MODELS = (
         display_name="RTMDet Person Medium", role=ROLE_OBJECT_DETECTOR,
         role_label=ROLE_LABEL_DETECTION, input_height=640, input_width=640,
         num_classes=1, weights="rtmdet_m_8xb32-100e_coco-obj365-person-235e8209.pth",
-        model_cfg="rtmdet_m_640-8xb32_coco-person_no-nms.py",
-        baseline_model_cfg="rtmdet_m_640-8xb32_coco-person.py",
+        model_cfg="rtmdet_m_640-8xb32_coco-person.py",
         deploy_cfg="detection_onnxruntime_dynamic-640x640.py",
         published_ap=0.625,
         backbone_weights=("cspnext-m_8xb256-rsb-a1-600e_in1k-ecb3bbd9.pth",),
     ),
 )
 
-RTMDET_COCO_MODELS = (
-    RtmModelIdentity(
-        family=FAMILY_RTMDET, size_key="tiny", model_id="rtmdet-tiny",
-        display_name="RTMDet Tiny", role=ROLE_OBJECT_DETECTOR,
-        role_label=ROLE_LABEL_DETECTION, input_height=640, input_width=640,
-        num_classes=_COCO_80,
-        weights="rtmdet_tiny_8xb32-300e_coco_20220902_112414-78e30dcc.pth",
-        model_cfg="rtmdet_tiny_8xb32-300e_coco_no-nms.py",
-        baseline_model_cfg="rtmdet_tiny_8xb32-300e_coco.py",
-        deploy_cfg="detection_onnxruntime_dynamic-640x640.py",
-        published_ap=0.411,
-    ),
-    RtmModelIdentity(
-        family=FAMILY_RTMDET, size_key="small", model_id="rtmdet-small",
-        display_name="RTMDet Small", role=ROLE_OBJECT_DETECTOR,
-        role_label=ROLE_LABEL_DETECTION, input_height=640, input_width=640,
-        num_classes=_COCO_80,
-        weights="rtmdet_s_8xb32-300e_coco_20220905_161602-387a891e.pth",
-        model_cfg="rtmdet_s_8xb32-300e_coco_no-nms.py",
-        baseline_model_cfg="rtmdet_s_8xb32-300e_coco.py",
-        deploy_cfg="detection_onnxruntime_dynamic-640x640.py",
-        published_ap=0.446,
-    ),
-    RtmModelIdentity(
-        family=FAMILY_RTMDET, size_key="medium", model_id="rtmdet-medium",
-        display_name="RTMDet Medium", role=ROLE_OBJECT_DETECTOR,
-        role_label=ROLE_LABEL_DETECTION, input_height=640, input_width=640,
-        num_classes=_COCO_80, weights="rtmdet_m_8xb32-300e_coco_20220719_112220-229f527c.pth",
-        model_cfg="rtmdet_m_8xb32-300e_coco_no-nms.py",
-        baseline_model_cfg="rtmdet_m_8xb32-300e_coco.py",
-        deploy_cfg="detection_onnxruntime_dynamic-640x640.py",
-        published_ap=0.494,
-    ),
-    RtmModelIdentity(
-        family=FAMILY_RTMDET, size_key="large", model_id="rtmdet-large",
-        display_name="RTMDet Large", role=ROLE_OBJECT_DETECTOR,
-        role_label=ROLE_LABEL_DETECTION, input_height=640, input_width=640,
-        num_classes=_COCO_80,
-        weights="rtmdet_l_8xb32-300e_coco_20220719_112030-5a0be7c4.pth",
-        model_cfg="rtmdet_l_8xb32-300e_coco_no-nms.py",
-        baseline_model_cfg="rtmdet_l_8xb32-300e_coco.py",
-        deploy_cfg="detection_onnxruntime_dynamic-640x640.py",
-        published_ap=0.515,
-    ),
-    RtmModelIdentity(
-        family=FAMILY_RTMDET, size_key="xlarge", model_id="rtmdet-xlarge",
-        display_name="RTMDet XLarge", role=ROLE_OBJECT_DETECTOR,
-        role_label=ROLE_LABEL_DETECTION, input_height=640, input_width=640,
-        num_classes=_COCO_80,
-        weights="rtmdet_x_8xb32-300e_coco_20220715_230555-cc79b9ae.pth",
-        model_cfg="rtmdet_x_8xb32-300e_coco_no-nms.py",
-        baseline_model_cfg="rtmdet_x_8xb32-300e_coco.py",
-        deploy_cfg="detection_onnxruntime_dynamic-640x640.py",
-        published_ap=0.528,
-    ),
-)
-
-RTMDET_MODELS = RTMDET_COCO_MODELS + RTMDET_PERSON_MODELS
+RTMDET_MODELS = RTMDET_PERSON_MODELS
 
 RTMW_MODELS = (
     RtmModelIdentity(
@@ -339,7 +288,6 @@ RTMW_MODELS = (
 
 ALL_MODELS = RTMDET_MODELS + RTMW_MODELS
 
-RTMDET_COCO_BY_SIZE = {m.size_key: m for m in RTMDET_COCO_MODELS}
 RTMDET_PERSON_BY_SIZE = {m.size_key: m for m in RTMDET_PERSON_MODELS}
 RTMW_BY_SIZE = {m.size_key: m for m in RTMW_MODELS}
 MODEL_BY_ID = {m.model_id: m for m in ALL_MODELS}
@@ -347,9 +295,8 @@ MODEL_BY_ID = {m.model_id: m for m in ALL_MODELS}
 DETECTOR_SIZE_KEYS = tuple(dict.fromkeys(m.size_key for m in RTMDET_MODELS))
 POSE_SIZE_KEYS = tuple(m.size_key for m in RTMW_MODELS)
 
-FAMILIES = (FAMILY_RTMDET, FAMILY_RTMDET_PERSON, FAMILY_RTMW)
+FAMILIES = (FAMILY_RTMDET_PERSON, FAMILY_RTMW)
 FAMILY_IDENTITIES = {
-    FAMILY_RTMDET: RTMDET_COCO_MODELS,
     FAMILY_RTMDET_PERSON: RTMDET_PERSON_MODELS,
     FAMILY_RTMW: RTMW_MODELS,
 }

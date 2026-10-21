@@ -26,24 +26,6 @@ def test_write_derived_cfg_disables_inherited_dataloader_workers(tmp_path):
     assert "persistent_workers=False," in text
 
 
-def test_configure_onnx_eval_dataloader_disables_inherited_workers():
-    config = {
-        "batch_size": 5,
-        "drop_last": False,
-        "num_workers": 10,
-        "persistent_workers": True,
-    }
-
-    result = _eval_common.configure_onnx_eval_dataloader(config, 2)
-
-    assert result == {
-        "batch_size": 2,
-        "drop_last": True,
-        "num_workers": 0,
-        "persistent_workers": False,
-    }
-
-
 @pytest.mark.parametrize("person_only", [False, True])
 def test_evaluate_pkl_rejects_empty_detections(
     tmp_path, monkeypatch, person_only
@@ -191,21 +173,43 @@ def test_baseline_uses_baseline_cfg_and_pose_flag(tmp_path, monkeypatch):
     assert "--model-cfg" in captured["args"]
 
 
-def test_validate_onnx_fills_drop_last_stats(tmp_path, monkeypatch):
-    identity = models.RTMDET_COCO_BY_SIZE["tiny"]
-    monkeypatch.setattr(validation, "run_worker", lambda *a, **k: None)
-    monkeypatch.setattr(validation, "count_val_images", lambda cache: 10)
-    metrics_path = validation._metrics_out(tmp_path, f"{identity.model_id}_fp32_b4_metrics.json")
-    _write(metrics_path, json.dumps({"ap": 0.4, "ar": 0.5, "metrics_detail": {"box_ap": 0.4, "box_ar": 0.5}}))
-    artifact = tmp_path / "rtmdet-tiny_b4_fp32.onnx"
-    artifact.write_bytes(b"onnx")
+def test_validate_onnx_detector_runs_host_eval_against_family_sidecar(tmp_path, monkeypatch):
+    from exporter import onnx_eval
+
+    identity = models.RTMDET_PERSON_BY_SIZE["nano"]
+    artifact = tmp_path / "rtmdet-person-nano_b4_fp32.onnx"
+    captured = {}
+
+    def fake_evaluate(artifact_path, sidecar_path, size_key, coco_cache):
+        captured.update(artifact=artifact_path, sidecar=sidecar_path, size=size_key)
+        return {"ap": 0.41, "ar": 0.6, "evaluated_image_count": 8}
+
+    monkeypatch.setattr(onnx_eval, "evaluate_detector", fake_evaluate)
+    monkeypatch.setattr(validation, "run_worker", lambda *a, **k: pytest.fail("no container ONNX eval"))
     result = validation.validate_onnx_artifact(
-        identity, 4, "fp32", artifact, coco_cache=tmp_path, build_root=tmp_path
+        identity, 4, "fp32", artifact, coco_cache=tmp_path,
+        exports_root=tmp_path / "exports", build_root=tmp_path / "build",
     )
+    assert result["ap"] == 0.41
+    assert captured == {
+        "artifact": artifact,
+        "sidecar": models.sidecar_path(models.FAMILY_RTMDET_PERSON, tmp_path / "exports"),
+        "size": "nano",
+    }
+    written = json.loads(validation._metrics_out(tmp_path / "build", "rtmdet-person-nano_fp32_b4_metrics.json")
+                         .read_text(encoding="utf-8"))
+    assert written["ap"] == 0.41
+
+
+def test_validate_onnx_pose_is_not_evaluated_yet(tmp_path, monkeypatch):
+    monkeypatch.setattr(validation, "count_val_images", lambda cache: 10)
+    monkeypatch.setattr(validation, "run_worker", lambda *a, **k: pytest.fail("no container ONNX eval"))
+    result = validation.validate_onnx_artifact(
+        models.RTMW_BY_SIZE["m"], 4, "fp16", tmp_path / "x.onnx", coco_cache=tmp_path, build_root=tmp_path
+    )
+    assert result["ap"] is None and result["onnx_eval"] == "not_implemented_for_pose"
     assert result["evaluated_image_count"] == 8
     assert result["dropped_image_count"] == 2
-    assert result["batching_policy"] == "drop_last"
-    assert result["static_batch_size"] == 4
 
 
 # COCO's 80 category ids are non-contiguous: 12, 26, 29, 30, 45, 66, 68, 69, 71
@@ -307,12 +311,12 @@ def test_evaluate_pkl_person_only_uses_standard_person_stats(tmp_path, monkeypat
 
 
 def test_check_published_ap_catches_mapping_bug():
-    tiny = models.RTMDET_COCO_BY_SIZE["tiny"]
-    validation.check_published_ap(tiny, tiny.published_ap + 0.009)
-    with pytest.raises(validation.BaselineMismatchError, match="rtmdet-tiny"):
-        validation.check_published_ap(tiny, 0.066)  # the old label + 1 result
+    nano = models.RTMDET_PERSON_BY_SIZE["nano"]
+    validation.check_published_ap(nano, nano.published_ap + 0.009)
+    with pytest.raises(validation.BaselineMismatchError, match="rtmdet-person-nano"):
+        validation.check_published_ap(nano, 0.066)  # e.g. the old label + 1 result on COCO-80
     with pytest.raises(validation.BaselineMismatchError):
-        validation.check_published_ap(tiny, None)
+        validation.check_published_ap(nano, None)
 
 
 def test_check_published_ap_skips_models_without_reference():
@@ -327,7 +331,7 @@ def test_every_detector_has_published_ap():
 
 
 def _baseline_fixture(tmp_path, monkeypatch, ap):
-    identity = models.RTMDET_COCO_BY_SIZE["tiny"]
+    identity = models.RTMDET_PERSON_BY_SIZE["nano"]
     _fake_weights(tmp_path, identity.weights)
     monkeypatch.setattr(models, "PTH_DIR", tmp_path / "mmdeploy-convert" / "pth")
     monkeypatch.setattr(models, "EVAL_CACHE", tmp_path / "eval_cache")

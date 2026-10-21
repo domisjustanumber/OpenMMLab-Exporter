@@ -15,7 +15,7 @@ from pathlib import Path
 import onnx
 from onnx import helper
 
-from exporter import models
+from exporter import models, nms_cut
 from exporter.docker_runner import (
     WeightsSource,
     container_weights_path,
@@ -24,6 +24,11 @@ from exporter.docker_runner import (
     run_worker,
     worker_path,
 )
+
+
+# Part of a detector's dynamic-graph cache key: bump it whenever the host-side graph surgery
+# changes, so a graph cached before the change is re-exported rather than reused.
+DETECTOR_GRAPH_VERSION = "nmscut1"
 
 
 def _sha256_file(path: Path) -> str:
@@ -45,15 +50,16 @@ def dynamic_cache_stem(
     """
     weights_sha = (weights_source.sha256(identity.weights) if weights_source else None) or "unknown"
     image = (weights_source.image_id if weights_source else None) or "noimage"
-    return "_".join(
-        (
-            identity.model_id,
-            weights_sha[:12],
-            _sha256_file(identity.model_cfg_path)[:12],
-            _sha256_file(identity.deploy_cfg_path)[:12],
-            image.removeprefix("sha256:")[:12],
-        )
-    )
+    parts = [
+        identity.model_id,
+        weights_sha[:12],
+        _sha256_file(identity.model_cfg_path)[:12],
+        _sha256_file(identity.deploy_cfg_path)[:12],
+        image.removeprefix("sha256:")[:12],
+    ]
+    if identity.role == models.ROLE_OBJECT_DETECTOR:
+        parts.append(DETECTOR_GRAPH_VERSION)
+    return "_".join(parts)
 
 
 def dynamic_cache_paths(
@@ -90,19 +96,26 @@ def export_dynamic_fp32(
     for path in (onnx_path, pipeline_path, env_path):
         path.parent.mkdir(parents=True, exist_ok=True)
 
+    # Detectors: mmdeploy's graph ends in its NMS tail, which the host cuts off below.
+    is_detector = identity.role == models.ROLE_OBJECT_DETECTOR
+    worker_out = onnx_path.with_name(onnx_path.stem + ".mmdeploy.onnx") if is_detector else onnx_path
     args = [
         "--model-cfg", host_to_container(identity.model_cfg_path),
         "--deploy-cfg", host_to_container(identity.deploy_cfg_path),
         "--weights", container_weights_path(identity.weights, weights_source),
-        "--out", worker_path(onnx_path),
+        "--out", worker_path(worker_out),
         "--pipeline-out", worker_path(pipeline_path),
         "--env-out", worker_path(env_path),
         "--img-h", str(identity.input_height),
         "--img-w", str(identity.input_width),
     ]
     run_worker("export_fp32.py", args)
-    if not onnx_path.is_file():
-        raise RuntimeError(f"worker did not produce {onnx_path}")
+    if not worker_out.is_file():
+        raise RuntimeError(f"worker did not produce {worker_out}")
+    if is_detector:
+        outputs = nms_cut.cut_nms(worker_out, onnx_path)
+        worker_out.unlink()
+        print(f"cut NMS tail: {onnx_path.name} outputs {outputs}")
     return onnx_path
 
 

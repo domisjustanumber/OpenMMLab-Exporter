@@ -1,8 +1,9 @@
 """Validation orchestration: PyTorch fp32 baselines and full COCO val2017 ONNX eval.
 
-AP/AR evaluation runs inside the openmmlab-exporter Docker image (mmdeploy/mmdet/
-mmpose live there) with the COCO val2017 dataset mounted read-only at
-/repo/coco_cache — it is read from the shared ``../_datasets/coco_data/coco_val2017`` root;
+The PyTorch baseline evaluation runs inside the openmmlab-exporter Docker image
+(mmdeploy/mmdet/mmpose live there) with the COCO val2017 dataset mounted read-only at
+/repo/coco_cache; every ONNX evaluation runs host-side on the GPU (exporter.onnx_eval),
+decoding the artifact as its sidecar declares — it is read from the shared ``../_datasets/coco_data/coco_val2017`` root;
 nothing is downloaded. PyTorch baselines are cached on disk per
 (model, batch) with a weights sha256 fingerprint.
 """
@@ -164,7 +165,7 @@ def get_or_create_source_baseline(
     run_worker(
         "eval_pth.py",
         [
-            "--model-cfg", worker_path(identity.baseline_model_cfg_path),
+            "--model-cfg", worker_path(identity.model_cfg_path),
             "--weights", container_weights_path(identity.weights, weights_source),
             "--batch", str(batch_size),
             "--coco-root", "/repo/coco_cache",
@@ -204,35 +205,31 @@ def validate_onnx_artifact(
     artifact_path: Path,
     *,
     coco_cache: Path,
+    exports_root: Path = models.EXPORTS_ROOT,
     build_root: Path = models.BUILD_ROOT,
-    gpus: bool = True,
 ) -> dict:
-    """Full COCO val2017 AP/AR for an exported ONNX artifact (in-container eval)."""
+    """Full COCO val2017 AP/AR for an exported ONNX artifact, evaluated host-side on the GPU.
+
+    The artifact is decoded exactly as its family sidecar declares (exporter.onnx_eval), so
+    the sidecar must already list it. Pose models have no host-side eval yet: their ONNX
+    metrics are reported as not evaluated rather than run through mmdeploy in the container.
+    """
     metrics_path = _metrics_out(
         build_root, f"{identity.model_id}_{precision}_b{batch_size}_metrics.json"
     )
-    run_worker(
-        "eval_onnx.py",
-        [
-            "--model-cfg", worker_path(identity.model_cfg_path),
-            "--deploy-cfg", worker_path(identity.deploy_cfg_path),
-            "--onnx", worker_path(Path(artifact_path)),
-            "--batch", str(batch_size),
-            "--coco-root", "/repo/coco_cache",
-            "--out", worker_path(metrics_path),
-            *_role_flags(identity),
-        ],
-        coco_cache=coco_cache,
-        gpus=gpus,
-    )
-    metrics = _read_json(metrics_path)
-    if metrics is None:
-        raise RuntimeError(f"eval worker did not produce {metrics_path}")
+    if identity.role == models.ROLE_POSE_ESTIMATOR:
+        full = count_val_images(coco_cache)
+        print(f"warning: no host-side ONNX eval for {identity.model_id} yet; AP not measured")
+        return {"ap": None, "ar": None, "onnx_eval": "not_implemented_for_pose",
+                **compute_drop_last_stats(full, batch_size)}
 
-    if "evaluated_image_count" not in metrics:
-        full = metrics.get("full_image_count", count_val_images(coco_cache))
-        stats = compute_drop_last_stats(full, batch_size)
-        metrics.update(stats)
-    metrics.setdefault("batching_policy", "drop_last")
-    metrics.setdefault("static_batch_size", batch_size)
+    from exporter import onnx_eval
+
+    metrics = onnx_eval.evaluate_detector(
+        Path(artifact_path),
+        models.sidecar_path(identity.family, exports_root),
+        identity.size_key,
+        Path(coco_cache),
+    )
+    onnx_eval.write_metrics(metrics_path, metrics)
     return metrics

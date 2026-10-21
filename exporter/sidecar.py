@@ -3,7 +3,6 @@
 One YAML sidecar per model family, rewritten after every variant so
 interrupted runs converge on a complete catalog:
 
-- exports/detectors/object_detectors/rtmdet/rtmdet.yaml
 - exports/detectors/object_detectors/rtmdet-person/rtmdet-person.yaml
 - exports/detectors/keypoint_detectors/rtmw/wholebody/rtmw-wholebody.yaml
 
@@ -11,6 +10,12 @@ The sidecar declares the shared runtime contract (input, batching, outputs,
 decode) plus a sizes map listing every exported size x batch x precision
 artifact. Like the revised yolo26 sidecars, batch conversion is NOT part of
 the contract: `batching` is just {"batch_axis": 0}.
+
+Detector sidecars follow the skellytracker spec's vNEXT revision as proposed in
+skellytracker plans/sidecar-spec-rtmdet-nms-free.md: NMS-free `boxes` plus
+`scores` (person) or `class_logits` (COCO) outputs, decoded host-side with
+`selection: nms` and the family's upstream test_cfg (models.FAMILY_NMS). The
+host-side validation (exporter.onnx_eval) decodes exactly what this declares.
 """
 
 from __future__ import annotations
@@ -21,11 +26,24 @@ from pathlib import Path
 import onnx
 import yaml
 
-from exporter import models
+from exporter import models, nms_cut
 from exporter.preprocess import load_preprocessing
 from exporter.wholebody_schema import WHOLEBODY133_EDGES, WHOLEBODY133_TRACKED_POINTS
 
-SCHEMA_VERSION = "v2024.09.1019"
+# The skellytracker spec revision this writer targets. "vNEXT" is the spec's own placeholder
+# until skellytracker releases the revision; replace both together.
+SCHEMA_VERSION = "vNEXT"
+
+# mmdet's RTMDet test pipeline: Resize(keep_ratio=True) rounds with int(x + 0.5) and
+# Pad(size=...) pads bottom/right with 114 (spec: letterbox, top_left, half_up). mmdeploy's
+# pipeline.json describes its own SDK runtime (a stretch) instead, so it is not used here.
+DETECTOR_RESIZE = {
+    "method": "letterbox",
+    "pad_position": "top_left",
+    "rounding": "half_up",
+    "pad_value": 114,
+    "interpolation": "linear",
+}
 
 
 class SidecarError(Exception):
@@ -131,7 +149,7 @@ def _check_channel_order(family: str, prep, source: Path) -> None:
         )
 
 
-def _input_block(contracts: dict, prep, *, pose: bool) -> dict:
+def _input_block(contracts: dict, prep, *, pose: bool, family: str) -> dict:
     dtype_map = {
         precision: contract["input_dtype"] for precision, contract in sorted(contracts.items())
     }
@@ -144,39 +162,36 @@ def _input_block(contracts: dict, prep, *, pose: bool) -> dict:
             "crop_policy": {"expand_ratio": 1.25, "maintain_aspect_ratio": True},
         }
     else:
-        resize = {
-            "method": "letterbox",
-            "preserve_aspect_ratio": prep.keep_ratio,
-            "interpolation": "linear" if prep.resize_interpolation == "bilinear" else prep.resize_interpolation,
-        }
-        if prep.keep_ratio:
-            resize["pad_value"] = (
-                int(prep.pad_value) if float(prep.pad_value).is_integer() else prep.pad_value
-            )
+        resize = dict(DETECTOR_RESIZE)
     block = {
         "name": next(iter(contracts.values()))["input_name"],
         "dtype": dtype_map,
         "layout": "NCHW",
+        "color_format": models.FAMILY_CHANNEL_ORDER[family],
         "normalization": _normalization_mode(prep),
         "resize": resize,
     }
     return block
 
 
-# The `detections` tensor fields. mmdeploy emits boxes/scores and a *separate*
-# class-id tensor, which the spec's closed `semantic` set cannot express, so the
-# class-id tensor is not declared as an output.
-_DETECTION_FIELDS = ("x1", "y1", "x2", "y2", "score")
+# NMS-free detector outputs (exporter.nms_cut) -> spec detection semantics.
+_DETECTOR_SEMANTICS = {
+    nms_cut.BOXES: "boxes",
+    nms_cut.SCORES: "scores",
+    nms_cut.CLASS_LOGITS: "class_logits",
+}
 
 
 def _declared_output_names(contracts: dict, *, pose: bool) -> list[str]:
     """Output tensor names the sidecar contract declares, in declaration order."""
-    representative = next(iter(contracts.values()))
-    names = []
-    for name in representative["outputs"]:
-        if not pose and "label" in name.lower():
-            continue
-        names.append(name)
+    names = list(next(iter(contracts.values()))["outputs"])
+    if not pose:
+        unknown = [name for name in names if name not in _DETECTOR_SEMANTICS]
+        if unknown or nms_cut.BOXES not in names:
+            raise SidecarError(
+                f"detector outputs {names} are not the NMS-free layout "
+                f"({nms_cut.BOXES} + {nms_cut.SCORES} or {nms_cut.CLASS_LOGITS}); re-export"
+            )
     return names
 
 
@@ -198,16 +213,19 @@ def _output_blocks(contracts: dict, *, pose: bool, output_names: list[str]) -> l
             }
         else:
             shape = list(next(iter(contracts.values()))["outputs"][name]["shape"])
-            if shape:
-                shape[0] = -1  # batch dim is always reported wild in the contract
+            # Batch is always wild; the row (anchor-point) count varies with the input size
+            # (2100 at 320, 8400 at 640), so the family contract leaves it wild too and
+            # per-batch `output_shapes` carry the concrete values.
+            shape[0:2] = [-1, -1]
             block = {
                 "name": name,
                 "dtype": dtype_map,
                 "shape": shape,
                 "rank": len(shape),
-                "semantic": "detections",
-                "fields": list(_DETECTION_FIELDS),
+                "semantic": _DETECTOR_SEMANTICS[name],
             }
+            if name == nms_cut.CLASS_LOGITS:
+                block["class_axis"] = -1
         blocks.append(block)
     return blocks
 
@@ -246,35 +264,30 @@ def _sizes_block(family: str, per_size: dict, output_names: list[str]) -> dict:
     return sizes
 
 
-def _detector_decode(per_size: dict, *, person_only: bool) -> dict:
-    """Spec `decode` block for a detector.
-
-    `max_detections` is omitted when the graph's box count is dynamic — the spec
-    has no `null` (optional fields are omitted, never emitted as null).
-    """
-    max_detections = None
-    for batches in per_size.values():
-        for precisions in batches.values():
-            contract = _graph_contract(next(iter(precisions.values())))
-            outputs = contract["outputs"]
-            info = outputs.get("dets") or next(
-                (o for o in outputs.values() if o["shape"][-1:] == [5]), None
-            )
-            shape = info["shape"] if info else []
-            if len(shape) == 3 and isinstance(shape[1], int) and shape[1] > 0:
-                max_detections = shape[1]
-                break
-    decode = {
+def _detector_decode(family: str, output_names: list[str], *, person_only: bool) -> dict:
+    """Spec `decode` block for an NMS-free detector: host NMS with the upstream test_cfg."""
+    nms = models.FAMILY_NMS[family]
+    decode: dict = {"selection": "nms", "boxes_output": nms_cut.BOXES}
+    if nms_cut.CLASS_LOGITS in output_names:
+        decode["class_logits_output"] = nms_cut.CLASS_LOGITS
+        decode["score_activation"] = "none"  # the graph already applies the sigmoid
+    else:
+        decode["scores_output"] = nms_cut.SCORES
+    decode.update({
         "box_format": "xyxy",
+        "box_scale": "pixel",
         "class_id_base": 0,
         "person_class_id": 0,
-        "score_field": "score",
-        "may_include_non_person_classes": not person_only,
-        "requires_nms": True,
+        "is_person_only": person_only,
         "confidence_threshold_default": 0.7,
-    }
-    if max_detections is not None:
-        decode["max_detections"] = max_detections
+        "clamp_boxes": True,
+        "nms": {
+            "iou_threshold": nms.iou_threshold,
+            "score_threshold": nms.score_threshold,
+            "class_agnostic": False,
+            "post_nms_top_k": nms.post_nms_top_k,
+        },
+    })
     return decode
 
 
@@ -321,7 +334,7 @@ def build_sidecar(family: str, exports_root: Path = models.EXPORTS_ROOT) -> dict
 
     is_pose = family == models.FAMILY_RTMW
     is_person_detector = family == models.FAMILY_RTMDET_PERSON
-    is_detector = family in (models.FAMILY_RTMDET, models.FAMILY_RTMDET_PERSON)
+    is_detector = family == models.FAMILY_RTMDET_PERSON
 
     per_size: dict[str, dict[int, dict[str, Path]]] = {}
     contracts: dict[str, dict] = {}
@@ -354,17 +367,15 @@ def build_sidecar(family: str, exports_root: Path = models.EXPORTS_ROOT) -> dict
     payload: dict = {
         "schema_version": SCHEMA_VERSION,
         "model_id": (
-            "rtmdet-person" if is_person_detector
-            else "rtmdet" if is_detector
+            "rtmdet-person" if is_detector
             else "rtmw-wholebody"
         ),
         "display_name": (
-            "RTMDet Person" if is_person_detector
-            else "RTMDet" if is_detector
+            "RTMDet Person" if is_detector
             else "RTMW WholeBody"
         ),
         "role": [models.ROLE_OBJECT_DETECTOR] if is_detector else [models.ROLE_POSE_ESTIMATOR],
-        "input": _input_block(contracts, prep, pose=is_pose),
+        "input": _input_block(contracts, prep, pose=is_pose, family=family),
         "batching": {"batch_axis": 0},
         "outputs": _output_blocks(contracts, pose=is_pose, output_names=declared_outputs),
     }
@@ -373,7 +384,7 @@ def build_sidecar(family: str, exports_root: Path = models.EXPORTS_ROOT) -> dict
         payload["pose"] = _pose_block()
         payload["overlay"] = _overlay_block()
     else:
-        payload["decode"] = _detector_decode(per_size, person_only=is_person_detector)
+        payload["decode"] = _detector_decode(family, declared_outputs, person_only=is_person_detector)
     payload["sizes"] = _sizes_block(family, per_size, declared_outputs)
     return payload
 

@@ -16,7 +16,6 @@ def _referenced() -> tuple[set[str], set[str]]:
     deploy_cfgs: set[str] = set()
     for identity in models.ALL_MODELS:
         model_cfgs.add(identity.model_cfg)
-        model_cfgs.add(identity.baseline_model_cfg or identity.model_cfg)
         deploy_cfgs.add(identity.deploy_cfg)
     return model_cfgs, deploy_cfgs
 
@@ -56,7 +55,6 @@ def test_config_sources_marks_locally_authored_configs():
     text = DOC.read_text(encoding="utf-8")
     assert "local only" in text
     for name in (
-        "rtmdet_tiny_8xb32-300e_coco_no-nms.py",
         "detection_onnxruntime_dynamic-640x640.py",
         "pose-detection_onnxruntime_dynamic-256x192.py",
     ):

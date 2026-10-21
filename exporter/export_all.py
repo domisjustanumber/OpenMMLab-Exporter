@@ -188,9 +188,11 @@ def main(argv: list[str] | None = None) -> int:
                     weights_source=weights_source,
                 )
             baseline = baselines[key]
+            # The host-side eval decodes as the family sidecar declares, so it must list this artifact.
+            _safe_rewrite_sidecar(identity.family, exports_root)
             converted = validation.validate_onnx_artifact(
                 identity, batch, precision, artifact, coco_cache=coco_cache,
-                build_root=build_root,
+                exports_root=exports_root, build_root=build_root,
             )
             bench = benchmark.benchmark_onnx(
                 artifact,
