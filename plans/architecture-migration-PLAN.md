@@ -394,7 +394,7 @@ Each phase ends with `uv run pytest` green.
   - add the `evidence` group (torch cu130, torchvision, pycocotools) for `notes/decisions/scripts/`;
   - add the `benchmark` group (OpenVINO, TensorRT RTX EPs).
 
-**P2a — published image workflow** (§6) — **done except the first publish, 2026-10-21:** merged (`fe0df1c`). The first real build found and fixed two bugs (`25dea66`, `221dcb1`). A `--no-cache` rebuild from a context with different mtimes gave the same image ID: layers are reproducible (0031). The first push waits for the user's OK.
+**P2a — published image workflow** (§6) — **done except the first publish, 2026-10-21:** merged (`fe0df1c`). The first real build found and fixed two bugs (`25dea66`, `221dcb1`). A `--no-cache` rebuild from a context with different mtimes gave the same image ID: layers are reproducible (0031). First publish 2026-10-21 with the user's OK: `df-dcab32049439` and `latest` = `sha256:fbe28447…` (registry digest verified; 14 layers uploaded, the base layers already existed in the repository).
 - Machine setup, once per building machine (D32). **Done on this machine 2026-10-21:** the classic store was purged and the containerd store is active (`driver-type: io.containerd.snapshotter.v1`, no images, no build cache). Steps for another building machine:
   1. Confirm nothing exists only in Docker: the image's weights label equals `pth/`.
   2. Optional: push the current image under a safety tag.

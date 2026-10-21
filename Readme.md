@@ -83,6 +83,15 @@ published tag without pulling:
 docker buildx imagetools inspect domscott/openmmlab-exporter:latest --format '{{json .Image.Config.Labels}}'
 ```
 
+Published images:
+
+| Date | Tag | Manifest digest | Weights |
+|---|---|---|---|
+| 2026-10-21 | `df-dcab32049439` (also `latest`) | `sha256:fbe2844725c7d8767180323df2559cfa371c3c0f4caaf72d619c2c031d49e03f` | 11 checkpoints, one layer each |
+
+The layers are reproducible: a rebuild from the same Dockerfile and weights on any machine gives the
+same digest ([0031](notes/decisions/0031-per-checkpoint-layers-evidence.md)).
+
 ## COCO val2017
 
 Validation reads a shared COCO val2017 copy that lives outside both
