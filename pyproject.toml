@@ -8,15 +8,39 @@ dependencies = [
     "numpy>=2.5.4",
     "onnx>=1.23.2",
     "onnxconverter-common>=1.16.0",
-    "onnxruntime>=1.31.0",
+    # GPU build (includes the CPU provider). ONNX validation runs host-side on CUDA;
+    # the [cuda,cudnn] extras ship the CUDA 13 runtime as pip wheels.
+    "onnxruntime-gpu[cuda,cudnn]>=1.31.0",
+    "opencv-python-headless>=4.12.0",
     "pillow>=13.0.0",
+    "pycocotools>=2.0.10",
     "pyyaml>=6.0.3",
+    # Host-side decode: torchvision's batched_nms (mmcv's NMS kernel), run on the GPU.
+    "torch>=2.14.1",
+    "torchvision>=0.29.1",
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=9.1.1",
 ]
+
+[tool.uv]
+# onnxruntime-gpu's CUDA wheels exist only for these platforms.
+environments = [
+    "sys_platform == 'win32'",
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+]
+
+[[tool.uv.index]]
+# CUDA 13.0 build, matching the CUDA runtime onnxruntime-gpu's extras install.
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu130" }
+torchvision = { index = "pytorch-cu130" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
