@@ -1,0 +1,239 @@
+"""Unit tests of the pipeline modules: devices, dataset, reuse, artifacts, sidecar, decoders, image."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from exporter import docker_runner
+from pipeline import ImageWeights, devices
+from pipeline import coco_dataset as cd
+from pipeline import reuse
+from pipeline.artifacts import ArtifactSpec, link_steps, publish_fp32, validate_artifact_file
+from pipeline.decoders import UnknownDecoderError, build_decoder, decoder_provider
+from pipeline.errors import ArtifactContractError, LineageError
+from pipeline.family import check_adapter
+from pipeline.sidecar import discover_artifacts
+from tests._pipeline_fakes import GPU_UUID, OTHER_UUID, FakeAdapter, Settings, make_dataset, write_graph
+
+REPO = Path(__file__).resolve().parent.parent
+
+
+# --------------------------------------------------------------------------- devices
+
+
+def _host(*uuids: str) -> dict:
+    return {"gpus": [{"uuid": uuid, "name": "NVIDIA GeForce RTX 3070", "vendor": "nvidia"} for uuid in uuids]}
+
+
+def test_cuda_device_maps_by_uuid_not_by_index() -> None:
+    # CUDA order puts the fast GPU first; nvidia-smi (host.gpus) lists it second.
+    cuda = [{"cuda_index": 0, "uuid": GPU_UUID}, {"cuda_index": 1, "uuid": OTHER_UUID}]
+    host = _host(OTHER_UUID, GPU_UUID)
+    assert devices.mapped_gpu_uuid(host, cuda, 0) == GPU_UUID
+    assert devices.mapped_gpu_uuid(host, cuda, 1) == OTHER_UUID
+
+
+def test_cuda_uuid_gets_the_gpu_prefix_and_unknown_devices_raise() -> None:
+    assert devices.cuda_uuid([{"cuda_index": 0, "uuid": "23465ec5"}], 0) == "GPU-23465ec5"
+    with pytest.raises(devices.DeviceMappingError):
+        devices.cuda_uuid(None, 0)
+    with pytest.raises(devices.DeviceMappingError):
+        devices.mapped_gpu_uuid(_host(OTHER_UUID), [{"cuda_index": 0, "uuid": GPU_UUID}], 0)
+
+
+def test_cuda_execution_names_the_host_gpu() -> None:
+    host = {**_host(GPU_UUID), "cpu": {"name": "cpu"}}
+    ort = SimpleNamespace(__version__="1.31.0", get_ep_devices=lambda: [])
+    block = devices.ort_execution(host, [{"cuda_index": 0, "uuid": GPU_UUID}], "cuda", ort_module=ort, libraries={})
+    assert block["device"]["host_gpu_uuid"] == GPU_UUID
+    assert block["label"] == "CUDA (RTX 3070)"
+
+
+def test_each_provider_lists_only_its_own_libraries(monkeypatch) -> None:
+    seen = []
+    monkeypatch.setattr(devices.local, "loaded_native_libraries", lambda patterns: seen.append(tuple(patterns)) or {})
+    devices.loaded_libraries("cpu")
+    devices.loaded_libraries("cuda")
+    devices.loaded_libraries("openvino_gpu")
+    assert seen == [("cudart", "cudnn", "cublas"), ("openvino",)]
+
+
+def test_pipeline_never_sets_cuda_device_order() -> None:
+    for source in (REPO / "pipeline").glob("*.py"):
+        text = source.read_text(encoding="utf-8")
+        assert "os.environ[\"CUDA_DEVICE_ORDER\"]" not in text and "putenv" not in text, source.name
+
+
+def test_pipeline_creates_sessions_only_through_onnx_runtime_session() -> None:
+    for source in (REPO / "pipeline").glob("*.py"):
+        assert "InferenceSession(" not in source.read_text(encoding="utf-8"), source.name
+
+
+# --------------------------------------------------------------------------- dataset
+
+
+def test_dataset_root_lookup_order(tmp_path: Path) -> None:
+    env = {cd.ENV_VAR: str(tmp_path / "env")}
+    assert cd.resolve_dataset_root(tmp_path / "cli", environ=env) == (tmp_path / "cli").resolve()
+    assert cd.resolve_dataset_root(None, environ=env) == (tmp_path / "env").resolve()
+    assert cd.resolve_dataset_root(None, environ={}) == cd.DEFAULT_DATA_ROOT.resolve()
+    assert cd.DEFAULT_DATA_ROOT.parts[-3:] == ("_datasets", "coco_data", "coco_val2017")
+
+
+def test_missing_dataset_lists_every_problem(tmp_path: Path) -> None:
+    with pytest.raises(cd.CocoDatasetError, match="images folder.*\n.*annotation file"):
+        cd.ensure_validation_dataset(tmp_path)
+
+
+def test_accuracy_images_use_complete_batches_and_annotation_ids(tmp_path: Path, monkeypatch) -> None:
+    root = make_dataset(tmp_path, count=7)
+    monkeypatch.setattr(cd, "EXPECTED_IMAGE_COUNT", 7)
+    dataset = cd.ensure_validation_dataset(root)
+    truth = cd.build_ground_truth(dataset.annotation_file)
+    paths = cd.list_image_paths(dataset)
+    images = cd.accuracy_images(paths, truth, batch_size=3, limit=None, annotation_sha="a" * 64)
+    assert images.image_ids == (101, 102, 103, 104, 105, 106)
+    assert images.dataset["images_used"] == 6 and images.dataset["images_available"] == 7
+    assert images.full
+    limited = cd.accuracy_images(paths, truth, batch_size=2, limit=4, annotation_sha="a" * 64)
+    assert len(limited.paths) == 4 and not limited.full
+    assert limited.dataset["limit"] == 4 and "stride" in limited.dataset["selection"]
+
+
+def test_stride_subset_is_spread_and_deterministic() -> None:
+    paths = [Path(f"{index:03d}.jpg") for index in range(10)]
+    assert [path.name for path in cd.stride_subset(paths, 5)] == ["000.jpg", "002.jpg", "004.jpg", "006.jpg", "008.jpg"]
+    assert cd.stride_subset(paths, 50) == paths
+    with pytest.raises(ValueError):
+        cd.complete_batches(paths[:2], 3)
+
+
+# --------------------------------------------------------------------------- reuse
+
+
+def test_key_hash_is_order_independent() -> None:
+    assert reuse.key_hash({"a": 1, "b": [1, 2]}) == reuse.key_hash({"b": [1, 2], "a": 1})
+    assert reuse.key_hash({"a": 1}) != reuse.key_hash({"a": 2})
+
+
+def test_raw_export_lookup_needs_the_key_and_the_bytes(tmp_path: Path) -> None:
+    raw = write_graph(tmp_path / "raw" / "m_b1_fp32.onnx", 1)
+    from report_core import sha256_file
+
+    blocks = {"run": {"run_id": "r"}, "host": {}, "environment": {}}
+    reuse.write_raw_record(raw, export_key="k1", export_key_inputs={"x": 1}, raw_sha256=sha256_file(raw),
+                           blocks=blocks, steps=[{"step": "s", "run_id": "r"}])
+    assert reuse.creation_path(raw).name == "m_b1_fp32.creation.json"
+    assert reuse.find_raw_export(raw, "k1").run_id == "r"
+    assert reuse.find_raw_export(raw, "k2") is None
+    write_graph(raw, 1, doc="changed bytes")
+    assert reuse.find_raw_export(raw, "k1") is None
+    raw.unlink()
+    assert reuse.find_raw_export(raw, "k1") is None
+
+
+# --------------------------------------------------------------------------- artifacts
+
+
+def test_link_steps_keeps_only_the_parent_input() -> None:
+    steps = [
+        {"step": "a", "input_sha256": "p", "output_sha256": "x"},
+        {"step": "b", "input_sha256": "x", "output_sha256": "y"},
+        {"step": "c", "output_sha256": "z"},
+    ]
+    linked = link_steps(steps, parent_sha256="p")
+    assert linked[0]["input_sha256"] == "p"
+    assert "input_sha256" not in linked[1]
+    with pytest.raises(LineageError):
+        link_steps([{"step": "a", "input_sha256": "q", "output_sha256": "x"}], parent_sha256="p")
+    with pytest.raises(LineageError):
+        link_steps([steps[0], {"step": "b", "input_sha256": "other", "output_sha256": "y"}], parent_sha256="p")
+
+
+def test_publish_fp32_is_byte_identical(tmp_path: Path) -> None:
+    raw = write_graph(tmp_path / "raw.onnx", 1)
+    target = tmp_path / "out" / "model.onnx"
+    from report_core import sha256_file
+
+    assert publish_fp32(raw, target) == sha256_file(raw)
+    assert target.read_bytes() == raw.read_bytes()
+
+
+def test_contract_failure_raises(tmp_path: Path) -> None:
+    adapter = FakeAdapter(Settings())
+    spec = ArtifactSpec(adapter, adapter.identities()[0], 2, "fp32")
+    with pytest.raises(ArtifactContractError, match="input shape"):
+        validate_artifact_file(spec, write_graph(tmp_path / "m.onnx", 1))
+
+
+# --------------------------------------------------------------------------- sidecar
+
+
+def test_sidecar_discovery_uses_the_adapter_stems_and_skips_blocked_and_invalid(tmp_path: Path) -> None:
+    adapter = FakeAdapter(Settings())
+    family = adapter.family_dir(tmp_path)
+    write_graph(family / "fake-det-nano_b1_fp32.onnx", 1)
+    write_graph(family / "fake-det-nano_b12_fp16.onnx", 12)
+    write_graph(family / "fake-det-medium_b2_fp32.onnx", 3)  # wrong batch in the graph
+    write_graph(family / "fake-det-nano_b3_fp32.onnx", 3)
+    write_graph(family / "unrelated.onnx", 1)
+    found = discover_artifacts(adapter, family, blocked={"fake-det-nano_b3_fp32.onnx": "failed"})
+    assert sorted((entry["identity"].size_key, entry["batch"], entry["precision"]) for entry in found) == [
+        ("nano", 1, "fp32"), ("nano", 12, "fp16")]
+
+
+# --------------------------------------------------------------------------- decoders, image, interface
+
+
+def test_unknown_decoder_key_raises() -> None:
+    with pytest.raises(UnknownDecoderError):
+        build_decoder({"key": "simcc", "params": {}}, provider="cpu")
+    assert decoder_provider("tensorrt_rtx") == "cuda"
+    assert decoder_provider("openvino_gpu") == "cpu"
+
+
+def test_nms_decoder_runs_on_cpu() -> None:
+    import numpy as np
+
+    decode = build_decoder(
+        {"key": "nms_boxes_scores", "params": {"selection": "nms", "boxes_output": "boxes", "scores_output": "scores",
+                                               "nms": {"iou_threshold": 0.6, "score_threshold": 0.05}}},
+        provider="cpu", output_ranks={"boxes": 3, "scores": 2}, confidence_threshold=0.0,
+    )
+    boxes = np.array([[[0, 0, 10, 10], [0, 0, 10, 10], [20, 20, 30, 30]]], np.float32)
+    scores = np.array([[0.9, 0.8, 0.04]], np.float32)
+    ((out_boxes, out_scores, classes),) = decode({"boxes": boxes, "scores": scores}, [(0, 0, 32, 32, 32, 32)])
+    assert out_scores.tolist() == pytest.approx([0.9])
+    assert classes.tolist() == [0]
+
+
+def test_image_weights_provider_raises_until_set() -> None:
+    provider = ImageWeights()
+    with pytest.raises(RuntimeError):
+        provider()
+    provider.set({"a.pth": "1" * 64})
+    assert provider() == {"a.pth": "1" * 64}
+
+
+def test_lookup_weights_index_is_read_only(monkeypatch) -> None:
+    calls = []
+    label = json.dumps({"a.pth": "1" * 64})
+
+    def fake_docker(args, **_kwargs):
+        calls.append(args[:2])
+        if args[:2] == ["image", "inspect"]:
+            return SimpleNamespace(returncode=1, stdout="", stderr="")
+        return SimpleNamespace(returncode=0, stdout=json.dumps({docker_runner.WEIGHTS_LABEL: label}), stderr="")
+
+    monkeypatch.setattr(docker_runner, "_docker", fake_docker)
+    assert docker_runner.lookup_weights_index("repo:df-abc") == {"a.pth": "1" * 64}
+    assert calls == [["image", "inspect"], ["buildx", "imagetools"]]
+
+
+def test_fake_adapter_satisfies_the_interface() -> None:
+    assert check_adapter(FakeAdapter(Settings())) == []
+
