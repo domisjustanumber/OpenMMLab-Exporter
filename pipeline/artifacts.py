@@ -257,13 +257,15 @@ def ensure_artifact(
     checkpoint_sha256: str,
     export_key_inputs: Mapping[str, Any] | None,
     force: bool,
+    replace: bool = False,
 ) -> ArtifactInfo:
     """Reuse or make one published artifact.
 
     The caller makes fp32 before fp16 of the same size and batch. *export_key_inputs* is needed
-    only for a new fp32 artifact.
+    only for a new fp32 artifact. *replace* makes a stale published artifact again. Unlike *force*,
+    it can still reuse a raw export whose export key matches.
     """
-    if not force:
+    if not force and not replace:
         reused = reuse_artifact(spec, exports_root=exports_root, checkpoint_sha256=checkpoint_sha256)
         if reused is not None:
             return reused

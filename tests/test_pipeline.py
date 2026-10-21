@@ -512,3 +512,37 @@ def test_cuda_device_order_is_never_set(world: World) -> None:
     before = os.environ.get("CUDA_DEVICE_ORDER")
     assert world.run("--sizes", "nano") == 0
     assert os.environ.get("CUDA_DEVICE_ORDER") == before
+
+
+def test_changed_export_inputs_make_the_published_artifacts_again(world: World) -> None:
+    """A published artifact from other export inputs is stale (0032: a config change for RTMW-L)."""
+    adapters = [world.pose]
+    assert world.run("--sizes", "nano", "--skip-validation", adapters=adapters) == 0
+    fp32 = world.family(world.pose) / "fake-pose-nano_b3_fp32.onnx"
+    fp16 = world.family(world.pose) / "fake-pose-nano_b3_fp16.onnx"
+    before = (fp32.read_bytes(), fp16.read_bytes())
+    exports = len(world.settings.exports)
+
+    # Same inputs: the artifacts are reused.
+    assert world.run("--sizes", "nano", "--skip-validation", adapters=adapters) == 0
+    assert len(world.settings.exports) == exports and (fp32.read_bytes(), fp16.read_bytes()) == before
+
+    # Other inputs, and only fp32 requested: fp32 is exported again, and its fp16 child on disk is
+    # converted again from the new fp32.
+    world.settings.export_version = "changed"
+    assert world.run("--sizes", "nano", "--fp32", "--skip-validation", adapters=adapters) == 0
+    assert len(world.settings.exports) == exports + 1
+    assert fp32.read_bytes() != before[0] and fp16.read_bytes() != before[1]
+    assert any("export inputs changed" in warning for warning in world.summary()["warnings"])
+
+
+def test_published_artifact_without_a_creation_record_is_reused_with_a_warning(world: World) -> None:
+    adapters = [world.pose]
+    assert world.run("--sizes", "nano", "--skip-validation", adapters=adapters) == 0
+    for record in (world.build / "raw").glob("*.creation.json"):
+        record.unlink()
+    exports = len(world.settings.exports)
+    world.settings.export_version = "changed"
+    assert world.run("--sizes", "nano", "--skip-validation", adapters=adapters) == 0
+    assert len(world.settings.exports) == exports
+    assert any("no creation record" in warning for warning in world.summary()["warnings"])

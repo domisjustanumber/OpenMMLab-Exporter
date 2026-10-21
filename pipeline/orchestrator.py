@@ -48,7 +48,15 @@ from .accuracy import (
     subject,
     write_unavailable,
 )
-from .artifacts import ArtifactInfo, ArtifactSpec, CheckpointInfo, ensure_artifact, find_raw, validate_artifact_file
+from .artifacts import (
+    ArtifactInfo,
+    ArtifactSpec,
+    CheckpointInfo,
+    ensure_artifact,
+    find_raw,
+    raw_export_path,
+    validate_artifact_file,
+)
 from .benchmark import end_to_end_protocol, run_benchmark
 from .image import DockerImage, ImageService, ImageWeights
 from .reports import (
@@ -142,6 +150,11 @@ class RunPlan:
     export_keys: dict[tuple[str, str, int, str], dict[str, Any]] = field(default_factory=dict)
     sources: dict[tuple[str, str, int], SourcePlan] = field(default_factory=dict)
     container_reasons: list[str] = field(default_factory=list)
+    stale: set[tuple[str, str, int, str]] = field(default_factory=set)
+    """Published artifacts whose export inputs changed. The run makes them again."""
+    added: list[ArtifactSpec] = field(default_factory=list)
+    """fp16 artifacts on disk whose fp32 parent is stale. The run converts them again."""
+    warnings: list[str] = field(default_factory=list)
 
     @property
     def needs_container(self) -> bool:
@@ -185,6 +198,34 @@ def resolve_checkpoints(specs: Sequence[ArtifactSpec], index: Mapping[str, str] 
     return found
 
 
+def _published_is_stale(spec: ArtifactSpec, plan: RunPlan, *, exports_root: Path, build_root: Path,
+                        checkpoints: Mapping[tuple[str, str], CheckpointInfo]) -> str | None:
+    """Return why a published artifact must be made again, or ``None`` to reuse it (D10).
+
+    A published fp32 is a byte copy of a raw export. Its creation record (``build/raw``) holds the
+    export key of that raw export. A different key means that the export inputs changed. An fp16
+    artifact is stale when its fp32 parent is stale. Without a creation record, the run cannot check
+    the inputs: it reuses the artifact and warns.
+    """
+    if spec.precision != "fp32":
+        return "its fp32 parent is made again" if spec.sibling("fp32").key in plan.stale else None
+    if _identity_key(spec.adapter, spec.identity) not in checkpoints:
+        return None
+    record = reuse.read_raw_record(raw_export_path(build_root, spec.stem))
+    if record is None:
+        plan.warnings.append(
+            f"{spec.stem}: no creation record in the build root, so the run cannot check its export "
+            "inputs; it reuses the published file (use --force to make it again)"
+        )
+        return None
+    key = reuse.key_hash(dict(spec.adapter.export_key(spec.identity, spec.batch)))
+    if record.export_key != key:
+        return "its export inputs changed (export key)"
+    # A published file that is not its recorded raw export was changed by hand. Do not replace it
+    # without notice: the lineage checks stop the run, and --force replaces it.
+    return None
+
+
 def plan_run(
     specs: Sequence[ArtifactSpec],
     *,
@@ -200,13 +241,26 @@ def plan_run(
     *accuracy* is ``None`` when no accuracy pass runs.
     """
     plan = RunPlan(checkpoints=dict(checkpoints))
+    requested = {spec.key for spec in specs}
     for spec in specs:
         identity_key = _identity_key(spec.adapter, spec.identity)
         if not force and spec.path(exports_root).is_file():
-            plan.exports[spec.key] = "reuse artifact"
-            continue
+            reason = _published_is_stale(spec, plan, exports_root=exports_root, build_root=build_root,
+                                         checkpoints=checkpoints)
+            if reason is None:
+                plan.exports[spec.key] = "reuse artifact"
+                continue
+            plan.stale.add(spec.key)
+            plan.warnings.append(f"{spec.stem}: {reason}; the run makes it again")
+            if spec.precision == "fp32":
+                child = spec.sibling("fp16")
+                if child.key not in requested and child.path(exports_root).is_file():
+                    plan.added.append(child)
+                    plan.stale.add(child.key)
+                    plan.exports[child.key] = "convert again from the new fp32"
         if spec.precision == "fp16":
-            plan.exports[spec.key] = "convert from the published fp32"
+            again = spec.key in plan.stale
+            plan.exports[spec.key] = "convert again from the new fp32" if again else "convert from the published fp32"
             continue
         if identity_key not in checkpoints:
             plan.exports[spec.key] = "export (checkpoint not in the image label)"
@@ -217,7 +271,7 @@ def plan_run(
         if not force and find_raw(spec, build_root=build_root, export_key=reuse.key_hash(key_inputs)) is not None:
             plan.exports[spec.key] = "publish the reused raw export"
         else:
-            plan.exports[spec.key] = "export"
+            plan.exports[spec.key] = "export again (export inputs changed)" if spec.key in plan.stale else "export"
             plan.container_reasons.append(f"export {spec.stem}")
     if accuracy is None or accuracy.gpu_uuid is None:
         return plan
@@ -368,6 +422,12 @@ def _run(args: Any, specs: Sequence[ArtifactSpec], ctx: RunContext, image: Image
     # Steps 4 and 5: plan, then the image workflow when the container is needed (D31).
     plan = plan_run(specs, exports_root=exports_root, build_root=build_root, checkpoints=checkpoints,
                     accuracy=accuracy, force=force, limit=args.limit)
+    for warning in plan.warnings:
+        ctx.warn(warning)
+    if plan.added:
+        specs = expand_specs([*specs, *plan.added], exports_root=exports_root, force=force)
+        accuracy_specs = [spec for spec in specs if has(spec.adapter, "accuracy")]
+        performance_specs = [spec for spec in specs if has(spec.adapter, "performance")]
     if plan.needs_container and not ensured:
         index = _ensure_image(args, image, plan.container_reasons, _needed_weights(specs, needed))
         image_weights.set(index)
@@ -387,6 +447,7 @@ def _run(args: Any, specs: Sequence[ArtifactSpec], ctx: RunContext, image: Image
             checkpoint_sha256=checkpoint.sha256 if checkpoint is not None else "",
             export_key_inputs=plan.export_keys.get(spec.key),
             force=force,
+            replace=spec.key in plan.stale,
         )
         family_dir = spec.family_dir(exports_root)
         check_fp16_parent(family_dir, info)
@@ -620,8 +681,9 @@ def describe_plan(
     needed = _needed_identities(run_specs, exports_root=exports_root, force=force, accuracy=run_accuracy)
     plan = plan_run(run_specs, exports_root=exports_root, build_root=Path(args.build_root),
                     checkpoints=checkpoints, accuracy=accuracy, force=force, limit=args.limit)
-    for spec in run_specs:
+    for spec in [*run_specs, *plan.added]:
         lines.append(f"  {spec}: {plan.exports.get(spec.key, '?')}")
+    lines += [f"warning: {warning}" for warning in plan.warnings]
     for (family, size_key, batch), source in sorted(plan.sources.items()):
         what = f"reuse {source.reuse_path.name}" if source.reuse_path is not None else "run in the container"
         lines.append(f"  source pass {family} {size_key} b{batch}: {what}")
