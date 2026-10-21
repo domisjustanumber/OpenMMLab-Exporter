@@ -96,4 +96,43 @@ boundaries.
 
 ## Evidence
 
-Measured values: added by the supervisor after the A9 runs.
+**Device mode against host mode (parity).** Through the new runner and the real decoder, on 12 COCO
+images: `rtmdet-person-medium_b1_fp32` on CUDA, TensorRT RTX and CPU, and `rtmdet-person-nano_b2_fp16`
+on CUDA and TensorRT RTX. Every raw output and every decoded detection is equal (max abs diff 0.0).
+The explicit upload changes no result.
+
+**Full run, 2026-10-21** (commit `584f929`, rtmdet-person nano, batch 3, full COCO val2017, scratch
+exports root, `--benchmark-providers all`, run `20261021T224928Z-gerald`):
+
+| Subject | AP | Check |
+|---|---|---|
+| Source (`tools/test.py`) | 0.4033 | published 0.403 |
+| fp32, CUDA | 0.4036 | ΔAP +0.00039 against the source (limit 0.005) |
+| fp16, CUDA | 0.4036 | ΔAP −0.00007 against fp32 (limit 0.01) |
+
+The model reports have `dataset`: `coco-val2017`, split `val2017`, `instances_val2017.json`,
+`[1] person`, 4998 of 5000 images (batch 3 drops the last incomplete batch). The source record has
+all three stages `null`.
+
+Performance, fp32, 120 images, ms per image ("other" = ms/image minus the three stages):
+
+| Provider | Mode | images/s | ms/image | preprocess | inference | postprocess | other | letterbox (excluded) |
+|---|---|---|---|---|---|---|---|---|
+| CPU | device | 238.4 | 4.195 | 2.277 | 1.763 | 0.092 | 0.063 (1.5%) | 0.163 |
+| CPU | host | 245.9 | 4.067 | 2.196 | 1.734 | 0.075 | 0.061 (1.5%) | 0.163 |
+| CUDA | device | 260.0 | 3.846 | 1.912 | 1.623 | 0.260 | 0.051 (1.3%) | 0.163 |
+| CUDA | host | 259.0 | 3.861 | 1.808 | 1.784 | 0.226 | 0.043 (1.1%) | 0.163 |
+| OpenVINO iGPU | device | 196.2 | 5.096 | 1.830 | 3.118 | 0.093 | 0.055 (1.1%) | 0.163 |
+| OpenVINO iGPU | host | 196.6 | 5.088 | 1.830 | 3.122 | 0.084 | 0.052 (1.0%) | 0.163 |
+| TensorRT RTX | device | 324.8 | 3.079 | 1.833 | 0.918 | 0.284 | 0.044 (1.4%) | 0.163 |
+| TensorRT RTX | host | 328.9 | 3.040 | 1.770 | 0.987 | 0.244 | 0.039 (1.3%) | 0.163 |
+
+fp16 gives "other" from 0.7% to 1.7% on the same eight rows. The largest "other" of the 16 rows is
+1.7% (fp16, CPU, device), far below the 10% bound. fp16 on the OpenVINO iGPU is slower than fp32
+(127.7 against 196.2 images/s); the inference stage holds the difference (5.85 against 3.12 ms).
+
+The stage providers are as specified: TensorRT RTX decodes on `CUDAExecutionProvider`, OpenVINO on
+`CPUExecutionProvider`. The run log has no "No registered plugin EP device found" line (stage B2).
+
+Headless Edge screenshots of the benchmark page, the model page, the family overview and the run
+summary show the new columns, the dataset lines, the stage definitions and the readable decode block.
