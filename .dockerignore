@@ -6,7 +6,6 @@
 .venv/
 exports/
 build/
-eval_cache/
 mmdeploy-convert/__pycache__/
 **/__pycache__/
 .pytest_cache/

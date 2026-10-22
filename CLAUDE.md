@@ -48,13 +48,9 @@ Run tests with `uv run pytest`. In this checkout, `uv sync` needs the temporary 
 
 ## Migration status
 
-**To resume the migration, read [`plans/RESUME-schema3-PLAN.md`](plans/RESUME-schema3-PLAN.md) first.**
+P8 is done (decisions 0033 and 0035). The legacy `exporter/*` modules are removed (last state: tag
+`pre-schema3`, local only). The full `--force` re-export of 2026-10-21 made all 66 artifacts again,
+and the pre-schema-3 reports and `eval_cache/` are removed. The open stages (skellybench pin, PR,
+prompt back-port) are in [`plans/RESUME-schema3-PLAN.md`](plans/RESUME-schema3-PLAN.md).
 
-The legacy `exporter/*` modules are removed (last state: tag `pre-schema3`). The P8 remainder is open:
-
-- the full re-export with `--force` (person matrix: nano and medium, batch 1, 2, 3, fp32 and fp16;
-  RTMW and RTMO, export only);
-- the removal of the pre-schema-3 reports and overviews that `exports/` still holds.
-
-Do not edit or delete anything under `exports/`, `eval_cache/`, `coco_cache/`, `build/` or
-`mmdeploy-convert/pth/` for this migration step.
+Do not edit or delete files under `exports/` or `build/` by hand. Use `--force`.

@@ -463,14 +463,14 @@ A family shares one input contract. The channel order is a property of the famil
 ## Migration status
 
 The repository moved to the skellybench schema-3 architecture ([plan](plans/architecture-migration-PLAN.md)).
-The legacy code is removed. The cutover (plan P8) is partial:
+The legacy code is removed. The cutover (plan P8) is done
+([0033](notes/decisions/0033-partial-p8-cutover.md), [0035](notes/decisions/0035-published-artifact-reuse-and-p8-reexport.md)):
 
-- Done: removal of the legacy `exporter/` modules, and the new documentation.
-- Open: the full re-export with `--force` (the person matrix and the pose families), and the removal
-  of the legacy reports and overviews in `exports/`.
-- Until then, `exports/` holds pre-schema-3 `*.report.json`, `*.report.html` and
-  `report-overview-*` files. The new pipeline does not read them.
-- `eval_cache/`, `coco_cache/` and `mmdeploy-convert/pth/` are kept as they are.
+- The legacy `exporter/` modules are removed, and the documentation is new.
+- The full re-export with `--force` of 2026-10-21 made all 66 artifacts again: `rtmdet-person` nano
+  and medium, RTMW and RTMO, at batch 1, 2 and 3, in fp32 and fp16.
+- The pre-schema-3 reports and overviews are removed from `exports/`, and `eval_cache/` is removed.
+  A backup of the old `exports/` is outside the repository.
 - Evidence scripts that need the removed modules run at git tag `pre-schema3`
   (see [`notes/decisions/scripts/README.md`](notes/decisions/scripts/README.md)).
 
