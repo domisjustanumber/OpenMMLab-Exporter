@@ -38,19 +38,20 @@ superseded rather than rewriting history.
 | [0025](0025-pose-export-only-and-rtmo.md) | RTMW and RTMO are export only; RTMO joins the matrix with a dynamic-row contract | accepted; extends [0020](0020-rtmo-sidecar-contract.md) |
 | [0026](0026-cli-changes.md) | CLI: batch 3, fp16 default, size keys across families, Docker flags `--rebuild-docker` and `--no-docker-build`, `--force` meaning | accepted |
 | [0027](0027-one-decoder-no-torch-on-host.md) | One ONNX `NonMaxSuppression` decoder; no torch, torchvision or pycocotools on the host; `preload_dlls()` before every session | accepted; supersedes parts of [0014](0014-dependencies-onnxruntime-gpu-torch.md) |
-| [0028](0028-raw-export-and-source-pass-reuse.md) | Raw exports and source passes are reused by key (`build/raw/<stem>.creation.json`, `protocol.params.source_key`); the AP gate also checks a reused pass | accepted; amends [0002](0002-published-ap-gate.md) |
+| [0028](0028-raw-export-and-source-pass-reuse.md) | Raw exports and source passes are reused by key (`build/raw/<stem>.creation.json`, `protocol.params.source_key`); the AP gate also checks a reused pass | accepted; amends [0002](0002-published-ap-gate.md); published-artifact reuse rule superseded by [0035](0035-published-artifact-reuse-and-p8-reexport.md) |
 | [0029](0029-scorer-parity.md) | pycocotools and faster-coco-eval give the same AP to 6 decimals on the same detections | evidence |
 | [0030](0030-published-image-workflow.md) | Published image workflow: `df-<sha>` tags, weights label, manifest-only baking, recovery from the image, per-checkpoint layers | accepted; supersedes the reconciliation table of [0006](0006-docker-image-dockerfile-stamp.md) |
 | [0031](0031-per-checkpoint-layers-evidence.md) | First real build: per-checkpoint layers are byte-reproducible across contexts; two Docker bugs fixed | evidence |
 | [0032](0032-rtmw-l-config-pairing-and-backbones.md) | RTMW-L checkpoints need the `rtmw-l` configs (the legacy X pairing left weights random); the four `init_cfg` backbone checkpoints are never read | accepted; fixes a pre-migration bug |
 | [0033](0033-partial-p8-cutover.md) | Partial P8 cutover: legacy modules removed, docs rewritten in ASD-STE100; `exports/` keeps pre-schema-3 reports until the full re-export | accepted |
 | [0034](0034-stage-timings-and-dataset.md) | Stage timings (Ultralytics boundaries, explicit device upload in preprocess), stage providers, excluded letterbox time, null source stages, adapter `dataset()` and the dataset blocks (skellybench 0.4.0) | accepted; amends [0018](0018-end-to-end-fps-with-onnx-nms.md) |
+| [0035](0035-published-artifact-reuse-and-p8-reexport.md) | A published fp32 is reused only when its creation record has the current export key; the P8 `--force` re-export (66 artifacts, AP and throughput tables, a transient mmdeploy failure) | accepted; supersedes a rule of [0028](0028-raw-export-and-source-pass-reuse.md) |
 
 ## Open work
 
 The schema-3 migration ([`plans/architecture-migration-PLAN.md`](../../plans/architecture-migration-PLAN.md))
 resolves the ΔAP enforcement, the torch dependency and the cache hygiene items below. It also
-adds RTMO to the export matrix. Its decisions are recorded in 0021 to 0034. New entries start at 0035.
+adds RTMO to the export matrix. Its decisions are recorded in 0021 to 0035. New entries start at 0036.
 
 The bullets below were written before the migration. Several are resolved: the ΔAP limits are
 enforced (D5), torch left the host (D13), `exporter/sidecar.py` and `models.FAMILY_NMS` no longer

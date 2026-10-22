@@ -4,6 +4,8 @@
 `pipeline/artifacts.py`, `pipeline/accuracy.py` and `pipeline/orchestrator.py` (P4).
 Amends [0002](0002-published-ap-gate.md): the gate now also checks a reused source pass.
 Replaces `eval_cache/`.
+The rule "Do not reuse a published fp32 by its export key" is superseded by
+[0035](0035-published-artifact-reuse-and-p8-reexport.md).
 
 ## Decision
 
