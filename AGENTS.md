@@ -115,7 +115,7 @@ are independent copies of the letterbox. If you change one, change the other in 
   `quantize`, `report`, `sidecar`, `validation` and others). Commit `38ed76f` holds them (the last legacy state).
 - Do not add int8 export.
 - Do not add an import that breaks section 4.
-- Do not commit `exports/` or `build/`.
+- Do not commit `exports/`, `build/` or `plans/`. `plans/` is a local working folder.
 - Do not edit or delete files in `exports/` or `build/` by hand. Use `--force`.
 - Save Playwright screenshots to `temp/playwright/`. Do not save them in the repository root.
 - Commit source changes and test changes in one logical change.

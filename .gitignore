@@ -52,3 +52,6 @@ Thumbs.db
 
 # Claude Code sub-agent worktrees
 .claude/worktrees/
+
+# Local working folder for plans (never committed)
+plans/
