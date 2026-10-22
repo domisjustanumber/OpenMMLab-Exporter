@@ -33,6 +33,9 @@ pycoco/
 # Scratch files of agent sessions and manual checks
 temp/
 
+# Generated outputs
+output/
+
 # Playwright artifacts (screenshots, console logs, page snapshots)
 .playwright-mcp/
 
