@@ -1,0 +1,68 @@
+[project]
+name = "openmmlab-exporter"
+version = "0.1.0"
+description = "Export RTMDet/RTMW models to ONNX at multiple precisions and batch sizes, with COCO val2017 validation reports and skellytracker sidecars."
+readme = "Readme.md"
+requires-python = ">=3.14"
+dependencies = [
+    "numpy>=2.5.4",
+    "onnx>=1.23.2",
+    "onnxconverter-common>=1.16.0",
+    # GPU build (includes the CPU provider). ONNX validation runs host-side on CUDA;
+    # the [cuda,cudnn] extras ship the CUDA 13 runtime as pip wheels.
+    "onnxruntime-gpu[cuda,cudnn]>=1.31.0",
+    "opencv-python-headless>=4.12.0",
+    "pillow>=13.0.0",
+    "pyyaml>=6.0.3",
+    # Reports, scoring and probes (schema 3). The [scoring] extra supplies faster-coco-eval.
+    "skellybench[scoring]",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.1.1",
+]
+
+[dependency-groups]
+# Evidence scripts in notes/decisions/scripts/ only. The host pipeline needs no torch (D13).
+evidence = [
+    "pycocotools>=2.0.10",
+    "torch>=2.14.1",
+    "torchvision>=0.29.1",
+]
+# Optional ONNX Runtime EP plugins for benchmark passes. CUDA is built into onnxruntime-gpu.
+benchmark = [
+    "onnxruntime-ep-openvino==1.6.1",
+    "onnxruntime-ep-nv-tensorrt-rtx-cu13==0.4.0",
+]
+
+[tool.uv]
+# onnxruntime-gpu's CUDA wheels exist only for these platforms.
+environments = [
+    "sys_platform == 'win32'",
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+]
+
+[[tool.uv.index]]
+# CUDA 13.0 build, matching the CUDA runtime onnxruntime-gpu's extras install.
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.uv.sources]
+# skellybench 0.4.0, pinned to a commit (D2).
+skellybench = { git = "https://github.com/domisjustanumber/skellybench.git", rev = "ad43c971e473439ac3b6d810e9de69d9cdc46cfe" }
+torch = { index = "pytorch-cu130" }
+torchvision = { index = "pytorch-cu130" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+
+[build-system]
+requires = ["hatchling>=1.32.4"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["exporter", "report_core", "onnx_runtime", "onnx_convert", "pipeline", "rtmdet_person", "rtmw", "rtmo"]

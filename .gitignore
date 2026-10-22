@@ -5,9 +5,6 @@ __pycache__/
 # Model checkpoints
 *.pth
 
-# TensorRT engines
-*.engine
-
 # ONNX models
 *.onnx
 
@@ -16,25 +13,45 @@ __pycache__/
 *.tar.gz
 *.tgz
 
-# Calibration cache
-*.h5
+# Host-side exporter (uv)
+.venv/
+
+# ONNX export families + validation reports (publishable)
+exports/
+
+# Disposable intermediates: dynamic-graph cache + per-run eval metrics
+build/
+
+# Cached PyTorch fp32 baselines (AP/AR JSON, not weights)
+eval_cache/
+
+# Scratch/dataset dirs that are never part of the export pipeline
+# (the real COCO val2017 root lives outside the repo, at ../_datasets/coco_data/coco_val2017)
+coco_cache/
+pycoco/
+
+# Scratch files of agent sessions and manual checks
+temp/
 
 # Generated outputs
 output/
 
-# Playwright artifacts
+# Playwright artifacts (screenshots, console logs, page snapshots)
 .playwright-mcp/
-temp/
 
-# Logs
+# Log files
 *.log
 
-# Full COCO dataset (5000 images + annotations — ~1GB, not tracked)
-mmdeploy-convert/data/coco/
-
-# Calibration cache directory
-mmdeploy-convert/calib_cache/
+# Editor config — track extensions.json for team recommendations,
+# but ignore personal user settings
+.vscode/settings.json
 
 # OS files
 Thumbs.db
 .DS_Store
+
+# Claude Code sub-agent worktrees
+.claude/worktrees/
+
+# Local working folder for plans (never committed)
+plans/

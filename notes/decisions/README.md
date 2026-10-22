@@ -1,0 +1,88 @@
+# Decision log
+
+Technical decisions for OpenMMLab-Exporter, with the evidence behind them. Read the relevant
+entries before changing export, evaluation, sidecar or Docker code, so settled questions and
+completed measurements aren't repeated.
+
+Each entry gives the decision, its context, the measured evidence (with the script that
+produced it, in [`scripts/`](scripts/)), the alternatives rejected, and a "Not repeated"
+section for pitfalls already hit. When a decision changes, add a new entry and mark the old one
+superseded rather than rewriting history.
+
+| # | Decision | Status |
+|---|----------|--------|
+| [0001](0001-coco-scorer-category-mapping.md) | COCO scorer maps labels through sorted category ids; standard person AP | accepted |
+| [0002](0002-published-ap-gate.md) | PyTorch baselines must reproduce published AP within 0.01; all 7 detectors do | accepted |
+| [0003](0003-rtmw-height-width.md) | RTMW sizes: configs write (w, h); ONNX input `[N, 3, 256, 192]` | accepted; verified on a real RTMW export ([0019](0019-rtmw-real-export-sidecar-contract.md)) |
+| [0004](0004-channel-order-per-family.md) | Channel order is a family property (RTMDet BGR, RTMW RGB) | accepted |
+| [0005](0005-dropped-models-unobtainable-weights.md) | X-P6, ConvNeXt-B, Swin-B, Swin-B-P6 dropped: weights 404, `mim` fails silently | accepted |
+| [0006](0006-docker-image-dockerfile-stamp.md) | Exporter image stamped with its Dockerfile hash; stale images rebuilt | accepted; reconciliation table superseded by [0030](0030-published-image-workflow.md), flags by [0026](0026-cli-changes.md) |
+| [0007](0007-upstream-configs-only.md) | Export from upstream configs unchanged; `_no-nms` configs removed | accepted |
+| [0008](0008-cut-nms-tail.md) | Cut mmdeploy's NMS tail off detector graphs (AP parity, up to 5× faster) | accepted |
+| [0009](0009-detector-output-layout-and-decode.md) | RTMDet-person `boxes` + `scores`; sidecar `selection: nms` with upstream `test_cfg`; no `nms_pre` | accepted; matches skellytracker vNEXT spec |
+| [0010](0010-validation-split.md) | PyTorch eval in the container; all ONNX eval on the host GPU from the sidecar | accepted |
+| [0011](0011-ap-only-comparison.md) | Compare by whole-run AP only (fp32 ≤ 0.005, fp16 ≤ 0.01); no per-image matching | accepted; fp16 parent and enforcement superseded by [0024](0024-comparison-gate.md) |
+| [0012](0012-tf32-left-on.md) | TF32 left on; batch differences on CUDA are TF32 noise | accepted |
+| [0013](0013-fp16-and-batch-parity.md) | fp16 and batch 1/2/4 keep AP within 0.0004 of PyTorch | evidence |
+| [0014](0014-dependencies-onnxruntime-gpu-torch.md) | `onnxruntime-gpu` + cu130 torch/torchvision; lock limited to Windows/Linux | accepted; torch, torchvision and pycocotools parts superseded by [0027](0027-one-decoder-no-torch-on-host.md) |
+| [0015](0015-representative-reexport-2026-10-20.md) | Representative re-export through `export_all`: 10 artifacts, all within 0.0003 AP of PyTorch | evidence |
+| [0016](0016-ingraph-nms-at-runtime-thresholds.md) | In-graph NMS at runtime thresholds: +9–11 ms for 80 classes on CUDA, negligible for person or CPU | evidence |
+| [0017](0017-person-detectors-only.md) | Only the person-only RTMDet detectors are exported; COCO-80 `rtmdet` family removed | accepted |
+| [0018](0018-end-to-end-fps-with-onnx-nms.md) | FPS is end to end (preprocess + inference + ONNX NMS decode at the sidecar default), comparable with YOLO26 | accepted; report fields and device-mode stage boundaries superseded by [0034](0034-stage-timings-and-dataset.md) |
+| [0019](0019-rtmw-real-export-sidecar-contract.md) | Real RTMW M export confirms the ONNX input/output contract and generated sidecar | evidence |
+| [0020](0020-rtmo-sidecar-contract.md) | RTMO fits the vNEXT bottom-up contract; sidecar writer emits `fit` | accepted; sidecar-only |
+| [0021](0021-adopt-schema3-architecture.md) | Adopt the schema-3 architecture: adapters, `pipeline/`, generic packages, Docker bridge only | accepted |
+| [0022](0022-skellybench-exporter-split.md) | skellybench probes and scores the ONNX side; the exporter validates the source model and collects the container environment | accepted |
+| [0023](0023-source-pass-and-notes.md) | The source model is scored with the source library's own tool (`tools/test.py`); model reports carry `accuracy_notes` and `performance_notes` | accepted; extends [0010](0010-validation-split.md) |
+| [0024](0024-comparison-gate.md) | Comparison gate: fp32 against the source (0.005), fp16 against its fp32 parent (0.01), no warn band, failure blocks the sidecar | accepted; supersedes parts of [0011](0011-ap-only-comparison.md) |
+| [0025](0025-pose-export-only-and-rtmo.md) | RTMW and RTMO are export only; RTMO joins the matrix with a dynamic-row contract | accepted; extends [0020](0020-rtmo-sidecar-contract.md) |
+| [0026](0026-cli-changes.md) | CLI: batch 3, fp16 default, size keys across families, Docker flags `--rebuild-docker` and `--no-docker-build`, `--force` meaning | accepted |
+| [0027](0027-one-decoder-no-torch-on-host.md) | One ONNX `NonMaxSuppression` decoder; no torch, torchvision or pycocotools on the host; `preload_dlls()` before every session | accepted; supersedes parts of [0014](0014-dependencies-onnxruntime-gpu-torch.md) |
+| [0028](0028-raw-export-and-source-pass-reuse.md) | Raw exports and source passes are reused by key (`build/raw/<stem>.creation.json`, `protocol.params.source_key`); the AP gate also checks a reused pass | accepted; amends [0002](0002-published-ap-gate.md); published-artifact reuse rule superseded by [0035](0035-published-artifact-reuse-and-p8-reexport.md) |
+| [0029](0029-scorer-parity.md) | pycocotools and faster-coco-eval give the same AP to 6 decimals on the same detections | evidence |
+| [0030](0030-published-image-workflow.md) | Published image workflow: `df-<sha>` tags, weights label, manifest-only baking, recovery from the image, per-checkpoint layers | accepted; supersedes the reconciliation table of [0006](0006-docker-image-dockerfile-stamp.md) |
+| [0031](0031-per-checkpoint-layers-evidence.md) | First real build: per-checkpoint layers are byte-reproducible across contexts; two Docker bugs fixed | evidence |
+| [0032](0032-rtmw-l-config-pairing-and-backbones.md) | RTMW-L checkpoints need the `rtmw-l` configs (the legacy X pairing left weights random); the four `init_cfg` backbone checkpoints are never read | accepted; fixes a pre-migration bug |
+| [0033](0033-partial-p8-cutover.md) | Partial P8 cutover: legacy modules removed, docs rewritten in ASD-STE100; `exports/` keeps pre-schema-3 reports until the full re-export | accepted |
+| [0034](0034-stage-timings-and-dataset.md) | Stage timings (Ultralytics boundaries, explicit device upload in preprocess), stage providers, excluded letterbox time, null source stages, adapter `dataset()` and the dataset blocks (skellybench 0.4.0) | accepted; amends [0018](0018-end-to-end-fps-with-onnx-nms.md) |
+| [0035](0035-published-artifact-reuse-and-p8-reexport.md) | A published fp32 is reused only when its creation record has the current export key; the P8 `--force` re-export (66 artifacts, AP and throughput tables, a transient mmdeploy failure) | accepted; supersedes a rule of [0028](0028-raw-export-and-source-pass-reuse.md) |
+| [0036](0036-retire-legacy-evidence-scripts.md) | Delete the tag `pre-schema3`; retire `make_variants.py`, `run_baselines.py` and `bench_ingraph_nms.py`; commit `38ed76f` keeps the last legacy state | accepted |
+| [0037](0037-openvino-gpu-device-only.md) | Pass only the OpenVINO GPU device to the session (removes two ORT warnings and a silent CPU risk); the iGPU speed has two states, so fp16 is not slower than fp32 | accepted; corrects the fp16 reading of [0034](0034-stage-timings-and-dataset.md) and [0035](0035-published-artifact-reuse-and-p8-reexport.md) |
+| [0038](0038-plans-local-only.md) | `plans/` is a local working folder; the migration decisions D1 to D32 move to [migration-decisions.md](migration-decisions.md); `AGENTS.md` is the single agent instructions file | accepted |
+
+## Open work
+
+The schema-3 migration (decisions D1 to D32 in [migration-decisions.md](migration-decisions.md))
+resolves the ΔAP enforcement, the torch dependency and the cache hygiene items below. It also
+adds RTMO to the export matrix. Its decisions are recorded in 0021 to 0037. New entries start at 0039.
+
+Still open after the migration:
+
+- **Pose accuracy:** skellybench needs a keypoint predictions format and OKS AP. Then RTMW
+  (COCO-WholeBody vs COCO-17, person-box source) and RTMO (NMS caps, dynamic rows, fp16 with
+  in-graph NMS, the spec's `fit` text) ([0025](0025-pose-export-only-and-rtmo.md)).
+
+The bullets below were written before the migration. Several are resolved: the ΔAP limits are
+enforced (D5), torch left the host (D13), `exporter/sidecar.py` and `models.FAMILY_NMS` no longer
+exist (the adapters hold those values), and RTMO is in the export matrix.
+
+- **ΔAP limits are reported, not enforced.** `validate_onnx_artifact` should fail a variant
+  beyond fp32 0.005 / fp16 0.01 ([0011](0011-ap-only-comparison.md)).
+- **RTMW host-side ONNX eval** (top-down: person boxes, affine crop, SimCC decode) is not
+  implemented. RTMW ONNX AP is reported as not evaluated ([0010](0010-validation-split.md)).
+- **RTMO is a sidecar-only family.** The exporter writes `rtmo-body7.yaml` with `fit`, but
+  RTMO is not in the export matrix and has no host-side AP path. The spec's detailed
+  `input.resize` section still needs `fit` ([0020](0020-rtmo-sidecar-contract.md)).
+- **Preprocessing and NMS settings from the config:** `sidecar.DETECTOR_RESIZE` and
+  `models.FAMILY_NMS` are hand-checked constants. The export worker should resolve the upstream
+  config and write `<stem>.preprocess.json` ([0009](0009-detector-output-layout-and-decode.md)).
+- **Sidecar `schema_version: vNEXT`** awaits a released skellytracker version string; the
+  updated spec now documents the person-only `boxes` + `scores` layout, host `selection: nms`,
+  and per-size row counts ([0009](0009-detector-output-layout-and-decode.md),
+  [0017](0017-person-detectors-only.md)). The spec's RTMW example also has the correct sizes.
+- **Pose FPS** times only preprocess and inference; the SimCC decode is not timed yet
+  ([0018](0018-end-to-end-fps-with-onnx-nms.md)).
+- **Torch may no longer be needed.** With only person detectors, a torch-free host NMS would
+  do ([0017](0017-person-detectors-only.md)); dropping torch saves about 3 GB.
+- **Cache hygiene:** `build/upstream_probe/` and the pre-cut dynamic graphs in `build/dynamic/`
+  are disposable.

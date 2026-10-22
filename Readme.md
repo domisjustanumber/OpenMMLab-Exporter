@@ -1,5 +1,495 @@
-Downloaded from:
+# OpenMMLab-Exporter
 
-coco person is the type specifically tuned for person detection
+This document uses ASD-STE100 Simplified Technical English.
 
-https://platform.openmmlab.com/deploee/onnx-detail?search=rtmdet%20person%20static&tag=&page=19
+OpenMMLab-Exporter converts OpenMMLab models to ONNX.
+It writes fp32 and fp16 artifacts with a static batch size.
+It writes one skellytracker sidecar for each model family beside the artifacts.
+
+| Family | Models | What the exporter does |
+|---|---|---|
+| `rtmdet-person` | nano (320x320), medium (640x640) | Export, accuracy on COCO val2017, performance, model reports |
+| `rtmw-wholebody` | m, l-256, x-256 (256x192), l-384, x-384 (384x288) | Export only |
+| `rtmo-body7` | t (416x416), s, m, l (640x640) | Export only |
+
+Pose families are export only until skellybench supports pose scoring (decision D6).
+They get artifacts and a sidecar. They get no accuracy report, no performance report and no model
+report. The run summary tells why.
+
+> **Legacy reports.** `exports/` still holds reports and artifacts from before schema 3.
+> They stay until the full re-export with `--force`. skellybench does not read them.
+> Do not treat them as schema-3 reports. See [Migration status](#migration-status).
+
+## Measured results
+
+The values below come from the decision log.
+
+| Model | Source AP | Published AP | fp32 AP | fp16 AP |
+|---|---|---|---|---|
+| `rtmdet-person-nano`, batch 3 | 0.4033 | 0.403 | 0.4036 | 0.4036 |
+| `rtmdet-person-medium`, batch 1 (before schema 3) | 0.6255 | 0.625 | 0.6255 | 0.6254 |
+
+Sources: [0029](notes/decisions/0029-scorer-parity.md) and
+[0034](notes/decisions/0034-stage-timings-and-dataset.md) for nano and
+[0017](notes/decisions/0017-person-detectors-only.md) for medium. The limits are 0.005 for fp32 and
+0.01 for fp16 (see [Accuracy comparison](#accuracy-comparison)).
+Performance on `rtmdet-person-nano`, batch 3, fp32, 120 images, in the full run of
+[0034](notes/decisions/0034-stage-timings-and-dataset.md): 325 images/s with TensorRT RTX, 260 with
+CUDA, 238 with CPU and 196 with the OpenVINO iGPU (`device` mode). The `host` mode gives 329, 259, 246
+and 197. The time is end to end (see [Performance](#performance)).
+
+## Modules
+
+- `export_all.py` is the thin CLI.
+- `pipeline/` runs the export, accuracy, benchmark, report and sidecar flow. It has no family rules.
+- `rtmdet_person/`, `rtmw/` and `rtmo/` are the family adapters: identity, export, artifact contract,
+  preprocessing, sidecar and report data.
+- `onnx_runtime/` has ONNX Runtime sessions, providers, preprocessing, inference, decode and throughput.
+- `onnx_convert/` has the NMS cut, batch specialization and fp16 conversion.
+- `report_core/` has atomic I/O, hashing, timestamps and formatting.
+- `exporter/` is the Docker bridge: `docker_runner.py`, `models.py` (shared constants) and `worker/`
+  (scripts that run inside the container).
+- `mmdeploy-convert/` has the upstream configs, `download_files.py` and `Dockerfile.exporter`.
+- `skellybench` is an external dependency. It scores runs, writes and renders reports, and probes the
+  host.
+
+## Setup
+
+Requirements:
+
+- Python 3.14 or later and the `uv` package manager.
+- Windows or Linux x86_64.
+- Docker, for the export and the source pass.
+- An NVIDIA GPU and a compatible driver, for accuracy.
+- COCO val2017, for accuracy and benchmark runs (see [Dataset](#dataset)).
+
+Install the project and run the tests:
+
+```bash
+uv sync --extra dev
+uv run pytest
+```
+
+Use `uv run` for project commands. The tests need no network, no weights, no COCO data and no Docker.
+
+The host has no torch, no torchvision and no pycocotools (D13). Every ONNX Runtime session calls
+`ort.preload_dlls()` first. `onnxruntime-gpu[cuda,cudnn]` supplies the CUDA runtime.
+
+Dependency groups:
+
+```bash
+uv sync --group benchmark   # OpenVINO and TensorRT RTX execution providers, for --benchmark-providers
+uv sync --group evidence    # torch, torchvision, pycocotools, for notes/decisions/scripts/ only
+```
+
+Run a command with a group through `uv run --group benchmark python export_all.py ...`.
+Never add the `evidence` group to an export run.
+
+`skellybench` 0.4.0 comes from GitHub, pinned to one commit in `pyproject.toml`
+(`domisjustanumber/skellybench`). `uv sync` installs it. You do not need a local clone.
+
+## Docker image
+
+The export and the source pass run in a Docker image. The published image is the only source of
+weights at run time.
+
+- Image: `domscott/openmmlab-exporter:df-<sha>`. `<sha>` is the first 12 characters of the SHA-256 of
+  `mmdeploy-convert/Dockerfile.exporter`. Every publish also sets the tag `latest`.
+- The image holds one layer for each checkpoint in `/data/pth`. The labels
+  `openmmlab-exporter.dockerfile-sha256` and `openmmlab-exporter.weights-sha256` (a JSON index of
+  `{filename: sha256}`) tell what the image holds.
+- `mmdeploy-convert/pth/` is only a build input. Only files from the `download_files.py` manifest
+  whose SHA-256 starts with the hash in the filename are baked. Other files are ignored with a warning.
+- The checkpoints that the configs name in `init_cfg` (the backbone files `cspnext-m_…` and
+  `rtmpose-{m,x}_simcc-ucoco_…`) are not needed (decision 0032). They are not in the manifest. The
+  current `df-dcab32049439` image does not hold them (see the last row of the table below).
+
+A machine that only runs exports needs no setup. The run pulls the tag of its own `Dockerfile.exporter`.
+
+### When the image workflow runs
+
+The workflow runs only when the container is needed (D31): for an export, for a source pass that the
+run cannot reuse, or with `--rebuild-docker`. `--dry-run` and `--render-reports` never change Docker
+state. `--benchmark-only` leaves Docker alone unless you also pass `--rebuild-docker`.
+
+1. Look for the tag locally. If it is absent, pull it.
+2. Compare the manifest files in `pth/` with the weights label of the image, by name and SHA-256.
+   A file with the same name and other bytes stops the run.
+3. If `pth/` has a manifest weight that the image lacks, pull the tag again (another machine may have
+   published it). Then rebuild if the weight is still missing.
+4. **A run needs a checkpoint that the image lacks.** If a model that the run exports has a manifest
+   checkpoint that the image label does not list, the run rebuilds the image. This happens even when
+   `pth/` does not have the file. The rebuild first copies each missing weight out of the existing
+   image (the local tag, else `latest`), then downloads what is still missing. A weight that is found
+   nowhere stops the run before the build.
+5. Build the base image and one reproducible `COPY --link` layer for each checkpoint, then publish
+   `df-<sha>` and `latest`. A failed push gives a warning. A later run retries it.
+
+The image is rebuilt and published only in these cases: the tag does not exist in the registry, `pth/`
+has a manifest weight that the image lacks, the run needs a checkpoint that the image lacks, or you
+pass `--rebuild-docker`. If the local image is not in the registry, the run only retries the push.
+A publish needs the approval of the repository owner.
+
+Flags:
+
+- `--rebuild-docker` always rebuilds and publishes. It cannot combine with `--no-docker-build`,
+  `--dry-run` or `--render-reports` (exit code 2).
+- `--no-docker-build` allows a pull, but stops where the workflow would build.
+
+A machine that builds and publishes the image must use the containerd image store of Docker (Docker
+Desktop: Settings, General, "Use containerd for pulling and storing images"; Docker Engine:
+`{"features": {"containerd-snapshotter": true}}` in `/etc/docker/daemon.json`). With the classic
+store, a build stops with these instructions. A machine that only pulls needs no change.
+
+Fetch or check checkpoints by hand:
+
+```bash
+python mmdeploy-convert/download_files.py            # fetch what is missing
+python mmdeploy-convert/download_files.py --verify   # report only; downloads nothing
+```
+
+Check a published tag without a pull:
+
+```bash
+docker buildx imagetools inspect domscott/openmmlab-exporter:latest --format '{{json .Image.Config.Labels}}'
+```
+
+Published images:
+
+| Date | Tag | Manifest digest | Weights |
+|---|---|---|---|
+| 2026-10-21 | `df-dcab32049439` | `sha256:fbe2844725c7d8767180323df2559cfa371c3c0f4caaf72d619c2c031d49e03f` | 11 checkpoints (with the 4 backbones, without RTMO), one layer each |
+| 2026-10-21 | `df-dcab32049439` | `sha256:dd6caa8d1b471043ce7e8cced38d161e74d79c073c3c99cf9cd4d8fa87a674c1` | 15 checkpoints (the 4 RTMO checkpoints added) |
+| 2026-10-21 | `df-dcab32049439` (also `latest`) | `sha256:fe297e9fa18dd31738994209217f124f9f27357e89414aa432c607e3f08807bc` | 11 checkpoints (the 4 backbones dropped, 0032). No layer uploaded: every layer already existed. |
+
+The layers are reproducible: a rebuild from the same Dockerfile and weights on any machine gives the
+same digest ([0031](notes/decisions/0031-per-checkpoint-layers-evidence.md)).
+The workflow is in [0030](notes/decisions/0030-published-image-workflow.md).
+
+## Dataset
+
+Accuracy and benchmark runs need COCO val2017. The program finds the dataset in this order:
+
+1. The `--coco-root` option.
+2. The `OPENMMLAB_EXPORTER_DATA_ROOT` environment variable.
+3. The `../_datasets/coco_data/coco_val2017` directory beside the checkout.
+
+The dataset root must contain:
+
+```text
+coco/images/val2017/*.jpg
+coco/annotations/instances_val2017.json
+```
+
+Do not commit dataset files.
+
+## Usage
+
+Use `uv run python export_all.py --help` to list all options.
+
+```powershell
+# Preview the matrix and what the image workflow would do. Nothing changes.
+uv run python export_all.py --detectors --sizes nano --dry-run
+
+# Export only, no accuracy
+uv run python export_all.py --detectors --sizes nano --batch 1 --fp32 --skip-validation
+
+# Export, accuracy and model reports for the person detectors (default: batch 3, fp16 and fp32)
+uv run python export_all.py --detectors
+
+# Export the pose families (export only)
+uv run python export_all.py --pose
+
+# The full person matrix
+uv run python export_all.py --detectors --batch 1,2,3 --fp32 --fp16
+
+# Add benchmark reports
+uv run --group benchmark python export_all.py --detectors --benchmark-providers all
+```
+
+### Flags
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--detectors`, `--pose` | both | Select the roles. `--detectors` is `rtmdet-person`. `--pose` is `rtmw-wholebody` and `rtmo-body7`. |
+| `--sizes` | all | Comma-separated size keys. A key selects that size in every selected family. |
+| `--batch`, `--batches` | `3` | Comma-separated static batch sizes (at least 1) |
+| `--fp32`, `--fp16` | `--fp16` | Precisions to create. `--fp16` also creates fp32, its parent. |
+| `--coco-root` | see [Dataset](#dataset) | COCO val2017 root |
+| `--exports-root` | `exports/` | Published artifacts and reports |
+| `--build-root` | `build/` | Raw exports, container work files and image build files. It must be inside the repository. |
+| `--cache-root` | `build/cache/` | Execution provider caches |
+| `--skip-validation` | off | Export without accuracy. Writes no model report for new artifacts. |
+| `--limit N` | none | Debug option: a stride sample of N images. No source-pass reuse, no model report. |
+| `--force` | off | Make a fresh raw export and a fresh source pass, publish again and supersede the old reports |
+| `--rebuild-docker` | off | Always rebuild and publish the image |
+| `--no-docker-build` | off | Allow a pull, but stop where a build would start |
+| `--benchmark-providers` | none | Comma-separated `cpu`, `openvino_gpu`, `cuda`, `tensorrt_rtx`, or `all` |
+| `--benchmark-modes` | `both` | `device`, `host` or `both` |
+| `--benchmark-images` | `120` | Size of the stride-sampled subset |
+| `--benchmark-warmup-passes` | `1` | Untimed passes |
+| `--benchmark-passes` | `5` | Timed passes |
+| `--benchmark-min-pass-seconds` | `1.0` | Minimum time of a timed pass |
+| `--benchmark-max-pass-seconds` | `30.0` | Maximum time of a timed pass |
+| `--benchmark-cpu-threads` | `0` | ORT threads. `0` keeps the ORT default. |
+| `--benchmark-ep-plugin NAME=PATH` | none | Plugin library for `openvino_gpu` or `tensorrt_rtx`. You can repeat it. |
+| `--benchmark-only` | off | Benchmark published artifacts after a contract check. No export, no accuracy. It needs `--benchmark-providers`. |
+| `--render-reports` | off | Render every HTML page again from the JSON reports, then exit. Writes no JSON. |
+| `--dry-run` | off | Print the plan. Change nothing. |
+
+Rules:
+
+- The default precision is fp16. fp16 is made from the published fp32, so `--fp16` also exports fp32.
+  `--benchmark-only` is the exception: it benchmarks only the precisions that you request.
+- The default batch is 3.
+- A size key selects that size in every selected family. `--pose --sizes m` selects RTMW-M and
+  RTMO-M. The sizes are: `rtmdet-person` `nano`, `medium`; `rtmw-wholebody` `m`, `l-256`, `x-256`,
+  `l-384`, `x-384`; `rtmo-body7` `t`, `s`, `m`, `l`. A key that no selected family has exits with 2.
+- An invalid argument exits with code 2 before any work. These combinations are invalid:
+  `--benchmark-only` without `--benchmark-providers`, `--benchmark-only` with `--render-reports`,
+  `--render-reports` with `--benchmark-providers`, and `--rebuild-docker` with `--no-docker-build`,
+  `--dry-run` or `--render-reports`.
+- Exit code 1 means a failed accuracy comparison, a lineage error, a claimed run ID or another stop
+  condition.
+
+### Re-export
+
+`--force` makes a fresh raw export and a fresh source pass, publishes the fp32 file again and converts
+fp16 again. It moves the old model reports to `superseded/<created_run_id>/`. It never overwrites a
+report. `--force` on fp32 also makes again the fp16 child that is on disk.
+
+## Output layout
+
+```text
+exports/
+├── detectors/object_detectors/rtmdet-person/
+│   ├── rtmdet-person.yaml                          sidecar
+│   ├── rtmdet-person.overview.html                 family overview
+│   ├── rtmdet-person-nano_b3_fp32.onnx
+│   ├── rtmdet-person-nano_b3_fp32.model.json/.html
+│   ├── rtmdet-person-nano_source.model.json/.html  source checkpoint report
+│   ├── benchmarks/<subject>/
+│   │   ├── <subject>.accuracy.cuda.<run_id>.json/.html
+│   │   ├── <subject>.accuracy.cuda.<run_id>.predictions.json
+│   │   └── <subject>.performance.<slug>.<run_id>.json/.html
+│   └── superseded/<created_run_id>/                (only after --force)
+├── detectors/keypoint_detectors/rtmw/wholebody/    ONNX files + rtmw-wholebody.yaml
+├── detectors/keypoint_detectors/rtmo/body7/        ONNX files + rtmo-body7.yaml
+└── runs/<run_id>.html                              run summary
+
+build/                                              disposable
+├── raw/<stem>.onnx and <stem>.creation.json        raw exports and their creation records
+├── raw/work/<stem>/                                container work files of an export
+├── source/<model_id>_b<batch>/                     container work files of a source pass
+├── docker/                                         image build files (layers.json)
+└── cache/                                          execution provider caches
+```
+
+- Artifacts are named `<model_id>_b<batch>_<precision>.onnx`, for example
+  `rtmdet-person-medium_b3_fp16.onnx`.
+- The `<slug>` in a report name is the provider slug: `cpu`, `cuda`, `openvino-gpu` or `tensorrt-rtx`
+  (a hyphen, where the CLI key has an underscore).
+- The source checkpoint subject is `<model_id>_source`. Its accuracy reports use the slug `torch-cuda`
+  and a `.b<batch>` part, for example `rtmdet-person-nano_source.accuracy.torch-cuda.b3.<run_id>.json`.
+- `skellybench` writes and renders all reports. The JSON reports are write-once. HTML pages are
+  rendered from the JSON. The run summary and the family overview are HTML only.
+- Every path in a JSON report is relative to the family directory.
+- Pose families get no benchmark reports, no model reports and no overview.
+- `rm -rf build/` is always safe. It costs one new export for each model.
+
+The report data format is in the skellybench report contract. The pipeline rules are in
+[`pipeline/REPORT_CONTRACT.md`](pipeline/REPORT_CONTRACT.md) and
+[`pipeline/ARTIFACT_CONTRACT.md`](pipeline/ARTIFACT_CONTRACT.md).
+
+### Stage timings and datasets (skellybench 0.4.0, decision 0034)
+
+Each performance record gives images/s, the end-to-end ms per image, and the ms per image of three
+stages. The protocol records the text of each stage (`protocol.stage_definitions`).
+
+| Mode | preprocess | inference | postprocess |
+|---|---|---|---|
+| `device` | Normalize, stack, IO binding set-up, input copy to the device | `run_with_iobinding` only | Output copy to the host, then the sidecar decode |
+| `host` | Normalize, stack | `session.run` only (with its internal copies) | The sidecar decode |
+
+- The boundaries follow the Ultralytics validator, so the figures stay comparable with YOLO26 (0018).
+- `timing.stage_providers` names the provider of each stage. A TensorRT RTX pass decodes on CUDA. An
+  OpenVINO pass decodes on CPU.
+- The letterbox is not in the time. `timing.excluded_ms_per_image.letterbox` gives its time.
+- The pages show the rest of the time as "other". It must stay below about 10% of the ms per image.
+- The source pass (`tools/test.py`) gives one wall time. Its stages are `null`.
+- An accuracy report names the dataset, the split, the annotation file and the categories, for example
+  `coco-val2017`, `val2017`, `instances_val2017.json`, `[1] person`. A model report has the same
+  `dataset` block, taken from its own accuracy pass.
+- A performance report reads no annotations. Its dataset block gives the images only. The annotation
+  file, the categories and the annotation hash are `null`.
+
+### Run IDs
+
+One invocation has one run ID: `<UTC YYYYMMDDTHHMMSSZ>-<hostname>`. The run claims it at the start by
+creating `exports/runs/<run_id>.html`. A claimed ID stops the run. A failed run writes a
+"run failed" summary. `--dry-run` and `--render-reports` claim no ID.
+
+## Export
+
+The raw export is made in the container with mmdeploy from the upstream OpenMMLab configs, unchanged
+(decision 0007). The host then does these steps:
+
+1. For `rtmdet-person`: cut the NMS tail of the mmdeploy graph (decision 0008). The graph outputs
+   `boxes` and `scores`. RTMO keeps its in-graph NMS (decision 0020). RTMW has no NMS.
+2. Fix the batch dimension (`specialize_batch`).
+3. Write the result to `build/raw/<stem>.onnx` with a creation record.
+4. Publish fp32 as a byte-identical copy of the raw file.
+5. Convert fp16 from the published fp32 file, with float32 inputs and outputs.
+
+Each family checks every new and reused artifact against its artifact contract. See the module
+docstrings of `rtmdet_person/contract.py`, `rtmw/contract.py` and `rtmo/contract.py`, and
+[`onnx_convert/FP16_CONTRACT.md`](onnx_convert/FP16_CONTRACT.md).
+
+### Reuse (D10, D11)
+
+- A run reuses a **raw export** when its export key is equal: the checkpoint, the configs, the
+  Dockerfile, the export worker, the graph version, the host `onnx` version, the size and the batch.
+- A run reuses a **source pass** when its source key is equal: the checkpoint, the Dockerfile, the
+  worker files, the model config, the dataset, the batch, the evaluation settings and the physical GPU.
+  The gate for the published AP also checks a reused source pass.
+- A changed key or `--force` makes the work again. `--limit` never reuses a source pass.
+- There is no `eval_cache/`. The lookup reads the stored schema-3 reports.
+- Any edit to `Dockerfile.exporter` changes both keys.
+
+## Accuracy
+
+Only `rtmdet-person` has accuracy passes. The rules are in
+[`rtmdet_person/ACCURACY_CONTRACT.md`](rtmdet_person/ACCURACY_CONTRACT.md) and
+[`rtmdet_person/DECODE_RULES.md`](rtmdet_person/DECODE_RULES.md).
+
+For each size and batch, the passes run in this order over the same images:
+
+1. The source checkpoint, in the container with mmdet `tools/test.py` on `cuda:0`, scored with
+   pycocotools (D4). The source pass uses the mmdet decode.
+2. The fp32 artifact, host-side in ONNX Runtime with `CUDAExecutionProvider`.
+3. The fp16 artifact, the same way.
+
+The ONNX passes use the decode that the sidecar declares. skellybench scores the stored predictions
+with faster-coco-eval. The metric is the AP of the person category. A fixed batch drops the incomplete
+last batch (4,998 of 5,000 images at batch 3).
+
+If the host has no CUDA device, accuracy reports have the status `unavailable`, and the run writes no
+model report.
+
+### Accuracy comparison
+
+Each artifact is compared with its parent. The lineage is checkpoint, then fp32, then fp16 (D5).
+
+| Pair | Fails when |
+|---|---|
+| fp32 against the source checkpoint | `abs(ΔAP) > 0.005` |
+| fp16 against its fp32 parent | `abs(ΔAP) > 0.01` |
+
+There is no warn band. A failed comparison leaves the artifact and every artifact made from it out of
+the sidecar. The run exits with code 1 after it writes all reports.
+
+The source pass must also reproduce the published model-zoo AP within 0.01 (decision 0002). A source
+AP that is farther away stops the run.
+
+### Notes (D23)
+
+A model report holds two notes. `accuracy_notes` tells why the AP can differ from the parent, for
+example the two decoders and the two scorers. `performance_notes` tells what the time includes. The
+notes use ASD-STE100 and give measured values from the decision log.
+
+### Model reports
+
+A model report covers one artifact or one source checkpoint. It records how the model was made: the
+source URL and SHA-256, the parent, and every creation step. It holds copies of the accuracy reports
+of the model and its parent. A run writes a model report only for an artifact that it published, and
+only with measured accuracy. It writes none for `--limit` or `--skip-validation`.
+
+## Performance
+
+`--benchmark-providers` adds performance reports for `rtmdet-person`. A provider that is not
+available, or that fails, writes a report with the status `unavailable` or `error`.
+
+- The timing scope is `end_to_end`: preprocessing, inference and the sidecar NMS decode at the
+  run-time threshold (decision 0018). The letterbox is not in the time. The protocol records this as
+  `excluded_stages: ["letterbox"]`.
+- The default protocol uses 120 stride-sampled images, one warmup pass and five timed passes.
+- Throughput depends on the batch size. Compare runs at the same batch size only.
+- `device` mode uses `io_binding`. `host` mode uses `session.run`.
+
+| Key | Provider | Package |
+|---|---|---|
+| `cpu` | `CPUExecutionProvider` | built in |
+| `cuda` | `CUDAExecutionProvider` | `onnxruntime-gpu` |
+| `openvino_gpu` | `OpenVINOExecutionProvider` (plugin EP) | `--group benchmark` |
+| `tensorrt_rtx` | `nv_tensorrt_rtx` (plugin EP, TensorRT for RTX) | `--group benchmark` (`onnxruntime-ep-nv-tensorrt-rtx-cu13` 0.4.0) |
+
+The OpenVINO plugin (`onnxruntime-ep-openvino`) is pinned to 1.6.1 in `pyproject.toml`. A requested provider that does not load
+fails the pass. The program does not time a CPU fallback.
+
+## Skellytracker sidecars
+
+Each run writes one YAML sidecar for each family beside the artifacts, after the model reports. The
+sidecars follow the
+[skellytracker sidecar spec](https://github.com/freemocap/skellytracker/blob/philip/sidecar_implementation/specs/sidecar-spec.md).
+`schema_version` is the placeholder `vNEXT` until skellytracker publishes a version.
+
+The run scans the family directory. It checks each artifact against the artifact contract. The sidecar
+lists only the valid artifacts. It leaves out an artifact whose accuracy comparison failed, and every
+artifact made from it. Do not edit a sidecar by hand.
+
+A family shares one input contract. The channel order is a property of the family (decision 0004):
+`rtmdet-person` BGR, `rtmw-wholebody` RGB, `rtmo-body7` BGR.
+
+- **`rtmdet-person.yaml`** (`role: [object_detector]`) declares the NMS-free outputs `boxes`
+  (`[-1, -1, 4]`, xyxy in model-input pixels) and `scores` (`[-1, -1]`, sigmoid). `decode` declares
+  `selection: nms` with the upstream values (score 0.05, IoU 0.6, top 100) and
+  `confidence_threshold_default: 0.7`. The input declares the mmdet letterbox (`top_left`, `half_up`,
+  pad 114). See [0009](notes/decisions/0009-detector-output-layout-and-decode.md).
+- **`rtmw-wholebody.yaml`** (`role: [pose_estimator]`) declares `simcc_x` and `simcc_y`. Under `pose`
+  it declares `top_down_single_person`, `requires_object_detector: true`, `affine_person_crop`, the
+  SimCC decode, 133 tracked points and a `wholebody` skeleton, plus an `overlay` block. See
+  [0019](notes/decisions/0019-rtmw-real-export-sidecar-contract.md).
+- **`rtmo-body7.yaml`** (`role: [object_detector, pose_estimator]`) declares `dets`
+  (`[-1, -1, 5]`) and `keypoints` (`[-1, -1, 17, 3]`). The NMS is in the graph (`selection: none`).
+  The input uses `fit`, `normalization: none` and BGR. The row axis is dynamic. See
+  [0020](notes/decisions/0020-rtmo-sidecar-contract.md).
+- `input` carries a map of the dtype for each precision and a named `normalization`. The shape and
+  `resize.target_size` of each size are under `sizes.<size>.input`.
+  `sizes.<size>.onnx.batch_artifacts.<batch>.precision_artifacts.<precision>.filename` names each
+  artifact. Each batch entry adds `output_shapes` when a size has more than one batch.
+- `batching` is only `{batch_axis: 0}`. The sidecar does not describe a batch conversion.
+
+## Migration status
+
+The repository moved to the skellybench schema-3 architecture ([0021](notes/decisions/0021-adopt-schema3-architecture.md), decisions D1 to D32 in [migration-decisions.md](notes/decisions/migration-decisions.md)).
+The legacy code is removed. The cutover (plan P8) is done
+([0033](notes/decisions/0033-partial-p8-cutover.md), [0035](notes/decisions/0035-published-artifact-reuse-and-p8-reexport.md)):
+
+- The legacy `exporter/` modules are removed, and the documentation is new.
+- The full re-export with `--force` of 2026-10-21 made all 66 artifacts again: `rtmdet-person` nano
+  and medium, RTMW and RTMO, at batch 1, 2 and 3, in fp32 and fp16.
+- The pre-schema-3 reports and overviews are removed from `exports/`, and `eval_cache/` is removed.
+  A backup of the old `exports/` is outside the repository.
+- The three evidence scripts that needed the removed modules are retired
+  ([0036](notes/decisions/0036-retire-legacy-evidence-scripts.md)). Commit `38ed76f` holds the last
+  legacy state.
+
+## Decision log and contracts
+
+- [`notes/decisions/README.md`](notes/decisions/README.md) records each decision with its evidence.
+  Read it before you change export, accuracy, sidecar or Docker code.
+- [`AGENTS.md`](AGENTS.md) is the entry point for coding agents.
+- Contracts: [`pipeline/ARTIFACT_CONTRACT.md`](pipeline/ARTIFACT_CONTRACT.md),
+  [`pipeline/REPORT_CONTRACT.md`](pipeline/REPORT_CONTRACT.md),
+  [`onnx_convert/FP16_CONTRACT.md`](onnx_convert/FP16_CONTRACT.md),
+  [`rtmdet_person/ACCURACY_CONTRACT.md`](rtmdet_person/ACCURACY_CONTRACT.md),
+  [`rtmdet_person/DECODE_RULES.md`](rtmdet_person/DECODE_RULES.md).
+- Family notes: [`rtmw/README.md`](rtmw/README.md), [`rtmo/README.md`](rtmo/README.md).
+- [`notes/rtm-export-overview.md`](notes/rtm-export-overview.md) describes the code before schema 3.
+
+## Source checkpoints
+
+The person detectors are the person-only RTMDet nano and medium. The COCO 80-class RTMDet models are not
+exported ([0017](notes/decisions/0017-person-detectors-only.md)). Checkpoints come from the OpenMMLab
+model zoo at the URLs in `mmdeploy-convert/download_files.py`. The configs and their sources are in
+`mmdeploy-convert/CONFIG_SOURCES.md`.

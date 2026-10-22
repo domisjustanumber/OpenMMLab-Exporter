@@ -1,0 +1,14 @@
+# Keep the openmmlab-exporter build context small. Only the weights stage reads the
+# context: it COPYs the manifest checkpoints from mmdeploy-convert/pth (keep that folder
+# in the context). The generated weights Dockerfile lives in build/docker/ and is passed
+# with -f. The exporter code and the mmdeploy configs are mounted at runtime from /repo.
+.git/
+.venv/
+exports/
+build/
+mmdeploy-convert/__pycache__/
+**/__pycache__/
+.pytest_cache/
+temp/
+.playwright-mcp/
+*.log
