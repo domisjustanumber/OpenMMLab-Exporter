@@ -9,7 +9,7 @@ Read it first, then `CLAUDE.md`, `AGENTS.md`, and the full decision record in
 
 | Item | State |
 |---|---|
-| Branch | `schema3-migration`. Local only, not pushed. Branched from `onnx-only`. Tag `pre-schema3` marks the last legacy state. |
+| Branch | `schema3-migration`, pushed; PR #1 into `main`. Branched from `onnx-only`. Commit `38ed76f` is the last legacy state (the tag `pre-schema3` is deleted, 0036). |
 | Tests | `uv run pytest` passes (411 tests, no GPU, Docker, weights or dataset needed). |
 | skellybench | 0.4.0, merged (fast-forward) into `main` at `ad43c97` and pushed. This repo pins that commit (stage D). |
 | Docker image | `domscott/openmmlab-exporter:df-dcab32049439` and `:latest`. Republished 2026-10-21 without the four backbone checkpoints: 11 weights, digest `sha256:fe297e9fa18dd31738994209217f124f9f27357e89414aa432c607e3f08807bc` (registry checked). |
@@ -213,7 +213,7 @@ Do stages A and B first.
 ### E. Publish the migration (needs the user's OK)
 
 1. Push `schema3-migration` and open a PR into `onnx-only` (or `main`).
-2. Decide whether the tag `pre-schema3` is pushed. Three evidence scripts run only at that tag (`notes/decisions/scripts/README.md`).
+2. Decide whether the tag `pre-schema3` is pushed. **Decided 2026-10-21:** not pushed. After the full re-export the tag is deleted and the three tag-only evidence scripts are retired (0036).
 
 ### F. Decision log gaps
 

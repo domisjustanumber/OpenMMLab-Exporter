@@ -30,7 +30,7 @@ uv run python export_all.py --detectors --dry-run
 
 Layout: `export_all.py` (CLI), `pipeline/`, the adapters `rtmdet_person/`, `rtmw/` and `rtmo/`,
 `onnx_runtime/`, `onnx_convert/`, `report_core/`, and `exporter/` (Docker bridge only).
-The removed legacy `python -m exporter.export_all` exists only at git tag `pre-schema3`.
+The removed legacy `python -m exporter.export_all` exists only in commit `38ed76f` (the last legacy state).
 
 ## Migration status
 

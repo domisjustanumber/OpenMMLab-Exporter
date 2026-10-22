@@ -89,7 +89,7 @@ are independent copies of the letterbox. If you change one, change the other in 
   build input only. Do not read weights from it for an export.
 - Publish a Docker image only with the approval of the user. Do not push to a git remote without it.
 - Do not restore the removed `exporter/*` modules (`export_all`, `export_onnx`, `nms_cut`, `onnx_eval`,
-  `quantize`, `report`, `sidecar`, `validation` and others). Tag `pre-schema3` holds them.
+  `quantize`, `report`, `sidecar`, `validation` and others). Commit `38ed76f` holds them (the last legacy state).
 - Do not add int8 export.
 - Do not add an import that breaks section 4.
 - Do not commit `exports/` or `build/`.

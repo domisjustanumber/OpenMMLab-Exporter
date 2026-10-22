@@ -1,6 +1,6 @@
 > **Historical (pre-schema-3).** This note describes the code before the schema-3 migration
 > (the `exporter/` package, `python -m exporter.export_all`, `eval_cache/`). Those modules are
-> removed. Tag `pre-schema3` holds them. For the current layout read `Readme.md` and `AGENTS.md`.
+> removed. Commit `38ed76f` holds them. For the current layout read `Readme.md` and `AGENTS.md`.
 > The text below is not updated.
 
 # Repository Architecture: `OpenMMLab-Exporter` (branch `onnx-only`)

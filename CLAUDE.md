@@ -47,8 +47,8 @@ Run tests with `uv run pytest`. skellybench 0.4.0 is pinned to a git commit in `
 
 ## Migration status
 
-P8 is done (decisions 0033 and 0035). The legacy `exporter/*` modules are removed (last state: tag
-`pre-schema3`, local only). The full `--force` re-export of 2026-10-21 made all 66 artifacts again,
+P8 is done (decisions 0033 and 0035). The legacy `exporter/*` modules are removed (last state: commit
+`38ed76f`). The full `--force` re-export of 2026-10-21 made all 66 artifacts again,
 and the pre-schema-3 reports and `eval_cache/` are removed. The open stages (skellybench pin, PR,
 prompt back-port) are in [`plans/RESUME-schema3-PLAN.md`](plans/RESUME-schema3-PLAN.md).
 

@@ -470,8 +470,9 @@ The legacy code is removed. The cutover (plan P8) is done
   and medium, RTMW and RTMO, at batch 1, 2 and 3, in fp32 and fp16.
 - The pre-schema-3 reports and overviews are removed from `exports/`, and `eval_cache/` is removed.
   A backup of the old `exports/` is outside the repository.
-- Evidence scripts that need the removed modules run at git tag `pre-schema3`
-  (see [`notes/decisions/scripts/README.md`](notes/decisions/scripts/README.md)).
+- The three evidence scripts that needed the removed modules are retired
+  ([0036](notes/decisions/0036-retire-legacy-evidence-scripts.md)). Commit `38ed76f` holds the last
+  legacy state.
 
 ## Decision log and contracts
 

@@ -46,12 +46,13 @@ superseded rather than rewriting history.
 | [0033](0033-partial-p8-cutover.md) | Partial P8 cutover: legacy modules removed, docs rewritten in ASD-STE100; `exports/` keeps pre-schema-3 reports until the full re-export | accepted |
 | [0034](0034-stage-timings-and-dataset.md) | Stage timings (Ultralytics boundaries, explicit device upload in preprocess), stage providers, excluded letterbox time, null source stages, adapter `dataset()` and the dataset blocks (skellybench 0.4.0) | accepted; amends [0018](0018-end-to-end-fps-with-onnx-nms.md) |
 | [0035](0035-published-artifact-reuse-and-p8-reexport.md) | A published fp32 is reused only when its creation record has the current export key; the P8 `--force` re-export (66 artifacts, AP and throughput tables, a transient mmdeploy failure) | accepted; supersedes a rule of [0028](0028-raw-export-and-source-pass-reuse.md) |
+| [0036](0036-retire-legacy-evidence-scripts.md) | Delete the tag `pre-schema3`; retire `make_variants.py`, `run_baselines.py` and `bench_ingraph_nms.py`; commit `38ed76f` keeps the last legacy state | accepted |
 
 ## Open work
 
 The schema-3 migration ([`plans/architecture-migration-PLAN.md`](../../plans/architecture-migration-PLAN.md))
 resolves the ΔAP enforcement, the torch dependency and the cache hygiene items below. It also
-adds RTMO to the export matrix. Its decisions are recorded in 0021 to 0035. New entries start at 0036.
+adds RTMO to the export matrix. Its decisions are recorded in 0021 to 0036. New entries start at 0037.
 
 The bullets below were written before the migration. Several are resolved: the ΔAP limits are
 enforced (D5), torch left the host (D13), `exporter/sidecar.py` and `models.FAMILY_NMS` no longer
