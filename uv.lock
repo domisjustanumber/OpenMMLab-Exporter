@@ -643,7 +643,7 @@ requires-dist = [
     { name = "pillow", specifier = ">=13.0.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.1.1" },
     { name = "pyyaml", specifier = ">=6.0.3" },
-    { name = "skellybench", extras = ["scoring"], editable = "../freemocap/skellybench" },
+    { name = "skellybench", extras = ["scoring"], git = "https://github.com/domisjustanumber/skellybench.git?rev=ad43c971e473439ac3b6d810e9de69d9cdc46cfe" },
 ]
 provides-extras = ["dev"]
 
@@ -794,21 +794,11 @@ wheels = [
 [[package]]
 name = "skellybench"
 version = "0.4.0"
-source = { editable = "../freemocap/skellybench" }
+source = { git = "https://github.com/domisjustanumber/skellybench.git?rev=ad43c971e473439ac3b6d810e9de69d9cdc46cfe#ad43c971e473439ac3b6d810e9de69d9cdc46cfe" }
 
 [package.optional-dependencies]
 scoring = [
     { name = "faster-coco-eval", marker = "(platform_machine == 'x86_64' and sys_platform == 'linux') or sys_platform == 'win32'" },
-]
-
-[package.metadata]
-requires-dist = [{ name = "faster-coco-eval", marker = "extra == 'scoring'", specifier = "==1.8.0" }]
-provides-extras = ["scoring"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "faster-coco-eval", specifier = "==1.8.0" },
-    { name = "pytest", specifier = "==9.1.1" },
 ]
 
 [[package]]

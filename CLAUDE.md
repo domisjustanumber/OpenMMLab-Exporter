@@ -43,8 +43,7 @@ measurements behind them, so they are not investigated again. Add a new entry fo
 or measurement. The plan is [`plans/architecture-migration-PLAN.md`](plans/architecture-migration-PLAN.md);
 its decisions D1 to D32 apply.
 
-Run tests with `uv run pytest`. In this checkout, `uv sync` needs the temporary path source
-`../freemocap/skellybench` (see `pyproject.toml`).
+Run tests with `uv run pytest`. skellybench 0.4.0 is pinned to a git commit in `pyproject.toml`.
 
 ## Migration status
 

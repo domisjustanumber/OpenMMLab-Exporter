@@ -85,9 +85,8 @@ uv sync --group evidence    # torch, torchvision, pycocotools, for notes/decisio
 Run a command with a group through `uv run --group benchmark python export_all.py ...`.
 Never add the `evidence` group to an export run.
 
-`skellybench` is a temporary local path source (`../freemocap/skellybench`, branch
-`exporter-plain-data-api`) until the branch is merged and pinned. Clone it beside this repository
-before you run `uv sync`. `pyproject.toml` marks the source as temporary.
+`skellybench` 0.4.0 comes from GitHub, pinned to one commit in `pyproject.toml`
+(`domisjustanumber/skellybench`). `uv sync` installs it. You do not need a local clone.
 
 ## Docker image
 

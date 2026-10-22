@@ -50,9 +50,8 @@ url = "https://download.pytorch.org/whl/cu130"
 explicit = true
 
 [tool.uv.sources]
-# TEMPORARY: a local editable path source while the skellybench branch exporter-plain-data-api
-# (0.4.0) is not merged. Replace it with a git pin of the merged commit before P8 (plan P1).
-skellybench = { path = "../freemocap/skellybench", editable = true }
+# skellybench 0.4.0, pinned to a commit (D2).
+skellybench = { git = "https://github.com/domisjustanumber/skellybench.git", rev = "ad43c971e473439ac3b6d810e9de69d9cdc46cfe" }
 torch = { index = "pytorch-cu130" }
 torchvision = { index = "pytorch-cu130" }
 

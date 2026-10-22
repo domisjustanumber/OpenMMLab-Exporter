@@ -383,7 +383,7 @@ Each phase ends with `uv run pytest` green.
 **P1 — skellybench** (§4, changes 1–8; feature branch, merge, pin) — **done 2026-10-21:** branch `exporter-plain-data-api` (7 commits, 0.3.0, not pushed), 93 tests pass; the CUDA probe matches `nvidia-smi`.
 - Local clone: `../freemocap/skellybench` (clean `main` at `a1658a0`, 2026-10-21). Work on a new branch from `main`. Leave the old `report-redesign` branch alone.
 - During development, this repo uses a temporary path source: `skellybench = { path = "../freemocap/skellybench", editable = true }`. Mark it temporary in `pyproject.toml` (prompt §3).
-- Before P8, merge the branch, push it (with the user's OK), and replace the path source with the git pin of the merged commit.
+- Before P8, merge the branch, push it (with the user's OK), and replace the path source with the git pin of the merged commit. **Done 2026-10-21:** 0.4.0 (with the stage A changes) fast-forwarded to `main` at `ad43c97`, pushed, and pinned.
 
 **P2 — generic packages** — **done 2026-10-21:** merged (`60e7dbb`). Parity with the legacy code: letterbox and normalization identical on 30 COCO images; NMS decode identical on CPU and CUDA without torch.
 - Port `report_core/`, `onnx_runtime/`, `onnx_convert/` from the reference. Remove RF-DETR names.
