@@ -274,7 +274,7 @@ migration plan.
 
 - **Pose accuracy:** skellybench needs a keypoint predictions format and OKS AP. Then RTMW (COCO-WholeBody vs COCO-17, person-box source) and RTMO (plan §8 flagged items: NMS caps, dynamic rows, fp16 with in-graph NMS, the spec's `fit` text).
 - **Sidecar `schema_version: vNEXT`:** waits for a released skellytracker version string.
-- `.opencode/plans/nms-tool-PLAN.md` (in-graph NMS variants) is out of scope. It conflicts with 0008/0016 unless it uses separate identities.
+- `plans/nms-tool-PLAN.md` (in-graph NMS variants) is out of scope. It conflicts with 0008/0016 unless it uses separate identities.
 
 ## 3. Working practice that held up
 

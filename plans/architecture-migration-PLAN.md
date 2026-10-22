@@ -513,7 +513,7 @@ Mark 0015, 0017 and 0018 evidence as legacy-report-format: the numbers stay vali
 - **Source `--limit`:** this needs `tools/test.py` to honour an image subset through the derived config (`--image-ids`). Verify on the first smoke run.
 - **Multi-GPU:** the container's CUDA device 0 must be the same physical GPU as the host ORT `cuda` device. The UUID check stops the run if not.
 - **Sidecar `schema_version: vNEXT`** still waits for a released skellytracker version string.
-- `.opencode/plans/nms-tool-PLAN.md` (in-graph NMS variants) is out of scope. It conflicts with 0008/0016 unless it uses separate identities (prompt §12.3).
+- `plans/nms-tool-PLAN.md` (in-graph NMS variants) is out of scope. It conflicts with 0008/0016 unless it uses separate identities (prompt §12.3).
 
 ## 12. Review log
 

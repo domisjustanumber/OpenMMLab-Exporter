@@ -1,5 +1,0 @@
----
-description: Always save Playwright screenshots to temp/playwright/
-globs: 
----
-Always save Playwright screenshots to `temp/playwright/<descriptive-name>.png`. Never save them to the repo root.

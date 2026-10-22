@@ -12,9 +12,18 @@ The models are the person-only RTMDet detectors (`rtmdet-person`), RTMW whole-bo
 Only `rtmdet-person` has accuracy and performance passes. The pose families export only (D6).
 The program writes skellybench schema-3 reports, run summaries, a family overview and one skellytracker
 sidecar for each family.
-The only entry point is `export_all.py`.
+The only entry point is `export_all.py`. Run `uv run python export_all.py --help`.
 
-Read `Readme.md` first. Read `plans/architecture-migration-PLAN.md` for the decisions D1 to D32.
+| Path | Role |
+|---|---|
+| `export_all.py` | Thin CLI |
+| `pipeline/` | Orchestration |
+| `rtmdet_person/`, `rtmw/`, `rtmo/` | Family adapters |
+| `onnx_runtime/`, `onnx_convert/`, `report_core/` | Generic packages |
+| `exporter/` | Docker bridge only: `docker_runner.py`, `models.py`, `worker/` |
+| `mmdeploy-convert/` | Configs, `download_files.py`, `Dockerfile.exporter` |
+
+Read `Readme.md` first. It has the CLI, the output layout and the Docker image workflow. Read `plans/architecture-migration-PLAN.md` for the decisions D1 to D32.
 
 ## 2. Skills
 
@@ -83,16 +92,32 @@ are independent copies of the letterbox. If you change one, change the other in 
 - Do not add a report that exists only as JSON in the `exports/` root. Run summaries and the family
   overview are HTML only.
 - Export from the upstream OpenMMLab configs unchanged (decision 0007).
+- Cut the NMS tail of detector graphs on the host (`onnx_convert/nms_cut.py`). RTMO keeps its in-graph
+  NMS (0020).
+- The default batch is 3. The default precision is fp16. fp16 also exports fp32 (D15).
+- Score the source model with `tools/test.py` in the container (D4).
+- The source AP must match the published model-zoo AP within 0.01.
+- Run every ONNX evaluation on the host GPU. Decode as the sidecar declares. Never use the CPU for a
+  full evaluation.
+- Compare ONNX with the source by whole-run COCO AP. Keep TF32 on.
+- Compare fp16 with its fp32 parent. fp32 against the source fails above 0.005. fp16 against fp32 fails
+  above 0.01. There is no warn band (D5).
+- The program reuses source passes and raw exports when their keys match (D10, D11). There is no
+  `eval_cache/`.
 - Never set `CUDA_DEVICE_ORDER`.
 - Do not put torch, torchvision, or pycocotools on the host.
-- The published Docker image is the only source of weights at run time. `mmdeploy-convert/pth/` is a
-  build input only. Do not read weights from it for an export.
+- The published Docker image `domscott/openmmlab-exporter:df-<sha>` is the only source of weights at run
+  time. `mmdeploy-convert/pth/` is a build input only. The `download_files.py` manifest limits it. Do not
+  read weights from it for an export. The flags are `--rebuild-docker` and `--no-docker-build`
+  (D7, D24, D29 to D32).
 - Publish a Docker image only with the approval of the user. Do not push to a git remote without it.
 - Do not restore the removed `exporter/*` modules (`export_all`, `export_onnx`, `nms_cut`, `onnx_eval`,
   `quantize`, `report`, `sidecar`, `validation` and others). Commit `38ed76f` holds them (the last legacy state).
 - Do not add int8 export.
 - Do not add an import that breaks section 4.
 - Do not commit `exports/` or `build/`.
+- Do not edit or delete files in `exports/` or `build/` by hand. Use `--force`.
+- Save Playwright screenshots to `temp/playwright/`. Do not save them in the repository root.
 - Commit source changes and test changes in one logical change.
 
 ## 7. Decision Log
@@ -108,3 +133,8 @@ Do not rewrite an old entry. Mark it superseded and add a new one.
 Before a tool call that needs user permission, write a one-line summary of the call.
 The summary must tell what the call does and what it changes.
 Write the summary in the message text, not only in the tool description.
+
+## 9. Status
+
+P8 is done (decisions 0033 and 0035). The full `--force` re-export of 2026-10-21 made all 66 artifacts
+again. The last open migration step is in `plans/RESUME-schema3-PLAN.md`.
