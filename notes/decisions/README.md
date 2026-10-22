@@ -48,12 +48,19 @@ superseded rather than rewriting history.
 | [0035](0035-published-artifact-reuse-and-p8-reexport.md) | A published fp32 is reused only when its creation record has the current export key; the P8 `--force` re-export (66 artifacts, AP and throughput tables, a transient mmdeploy failure) | accepted; supersedes a rule of [0028](0028-raw-export-and-source-pass-reuse.md) |
 | [0036](0036-retire-legacy-evidence-scripts.md) | Delete the tag `pre-schema3`; retire `make_variants.py`, `run_baselines.py` and `bench_ingraph_nms.py`; commit `38ed76f` keeps the last legacy state | accepted |
 | [0037](0037-openvino-gpu-device-only.md) | Pass only the OpenVINO GPU device to the session (removes two ORT warnings and a silent CPU risk); the iGPU speed has two states, so fp16 is not slower than fp32 | accepted; corrects the fp16 reading of [0034](0034-stage-timings-and-dataset.md) and [0035](0035-published-artifact-reuse-and-p8-reexport.md) |
+| [0038](0038-plans-local-only.md) | `plans/` is a local working folder; the migration decisions D1 to D32 move to [migration-decisions.md](migration-decisions.md); `AGENTS.md` is the single agent instructions file | accepted |
 
 ## Open work
 
-The schema-3 migration ([`plans/architecture-migration-PLAN.md`](../../plans/architecture-migration-PLAN.md))
+The schema-3 migration (decisions D1 to D32 in [migration-decisions.md](migration-decisions.md))
 resolves the ΔAP enforcement, the torch dependency and the cache hygiene items below. It also
-adds RTMO to the export matrix. Its decisions are recorded in 0021 to 0037. New entries start at 0038.
+adds RTMO to the export matrix. Its decisions are recorded in 0021 to 0037. New entries start at 0039.
+
+Still open after the migration:
+
+- **Pose accuracy:** skellybench needs a keypoint predictions format and OKS AP. Then RTMW
+  (COCO-WholeBody vs COCO-17, person-box source) and RTMO (NMS caps, dynamic rows, fp16 with
+  in-graph NMS, the spec's `fit` text) ([0025](0025-pose-export-only-and-rtmo.md)).
 
 The bullets below were written before the migration. Several are resolved: the ΔAP limits are
 enforced (D5), torch left the host (D13), `exporter/sidecar.py` and `models.FAMILY_NMS` no longer

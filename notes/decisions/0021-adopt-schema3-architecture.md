@@ -2,7 +2,7 @@
 
 **Status:** accepted, 2026-10-21 (plan D1–D3, D9, D18; phases P0 to P8). Code: `export_all.py`,
 `pipeline/`, `onnx_runtime/`, `onnx_convert/`, `report_core/`, `rtmdet_person/`, `rtmw/`, `rtmo/`,
-`exporter/docker_runner.py`, `exporter/worker/`. Plan: [`plans/architecture-migration-PLAN.md`](../../plans/architecture-migration-PLAN.md).
+`exporter/docker_runner.py`, `exporter/worker/`. Plan: `plans/architecture-migration-PLAN.md` (local only since [0038](0038-plans-local-only.md); its decisions are in [migration-decisions.md](migration-decisions.md)).
 The other entries of the migration are [0022](0022-skellybench-exporter-split.md) to
 [0033](0033-partial-p8-cutover.md).
 

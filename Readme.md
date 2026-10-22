@@ -461,7 +461,7 @@ A family shares one input contract. The channel order is a property of the famil
 
 ## Migration status
 
-The repository moved to the skellybench schema-3 architecture ([plan](plans/architecture-migration-PLAN.md)).
+The repository moved to the skellybench schema-3 architecture ([0021](notes/decisions/0021-adopt-schema3-architecture.md), decisions D1 to D32 in [migration-decisions.md](notes/decisions/migration-decisions.md)).
 The legacy code is removed. The cutover (plan P8) is done
 ([0033](notes/decisions/0033-partial-p8-cutover.md), [0035](notes/decisions/0035-published-artifact-reuse-and-p8-reexport.md)):
 

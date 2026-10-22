@@ -23,7 +23,7 @@ The only entry point is `export_all.py`. Run `uv run python export_all.py --help
 | `exporter/` | Docker bridge only: `docker_runner.py`, `models.py`, `worker/` |
 | `mmdeploy-convert/` | Configs, `download_files.py`, `Dockerfile.exporter` |
 
-Read `Readme.md` first. It has the CLI, the output layout and the Docker image workflow. Read `plans/architecture-migration-PLAN.md` for the decisions D1 to D32.
+Read `Readme.md` first. It has the CLI, the output layout and the Docker image workflow. Read `notes/decisions/migration-decisions.md` for the decisions D1 to D32.
 
 ## 2. Skills
 
@@ -137,4 +137,4 @@ Write the summary in the message text, not only in the tool description.
 ## 9. Status
 
 P8 is done (decisions 0033 and 0035). The full `--force` re-export of 2026-10-21 made all 66 artifacts
-again. The last open migration step is in `plans/RESUME-schema3-PLAN.md`.
+again. The last open migration step is PR #1 (`schema3-migration` into `main`).
