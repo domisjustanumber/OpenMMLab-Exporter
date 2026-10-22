@@ -1,6 +1,7 @@
 # Resume plan: finish the schema-3 migration
 
-Status: paused 2026-10-21. This file is the entry point for the next session.
+Status: 2026-10-21, stages A, B, C, D, F and G are done. Stage E (the PR into `main`) is the last step. Stage H is later work.
+This file is the entry point for the next session.
 Read it first, then `CLAUDE.md`, `AGENTS.md`, and the full decision record in
 [`architecture-migration-PLAN.md`](architecture-migration-PLAN.md) (decisions D1–D32, §12 review log).
 
@@ -9,12 +10,12 @@ Read it first, then `CLAUDE.md`, `AGENTS.md`, and the full decision record in
 | Item | State |
 |---|---|
 | Branch | `schema3-migration`. Local only, not pushed. Branched from `onnx-only`. Tag `pre-schema3` marks the last legacy state. |
-| Tests | `uv run pytest` passes (about 395 tests, no GPU, Docker, weights or dataset needed). |
-| skellybench | Local branch `exporter-plain-data-api` in `../freemocap/skellybench` (version 0.3.0, 7 commits on `a1658a0`). Not merged, not pushed. This repo uses it through a **temporary** editable path source in `pyproject.toml`. |
+| Tests | `uv run pytest` passes (411 tests, no GPU, Docker, weights or dataset needed). |
+| skellybench | 0.4.0, merged (fast-forward) into `main` at `ad43c97` and pushed. This repo pins that commit (stage D). |
 | Docker image | `domscott/openmmlab-exporter:df-dcab32049439` and `:latest`. Republished 2026-10-21 without the four backbone checkpoints: 11 weights, digest `sha256:fe297e9fa18dd31738994209217f124f9f27357e89414aa432c607e3f08807bc` (registry checked). |
 | `mmdeploy-convert/pth/` | The 11 manifest checkpoints. The four backbone files were deleted (0032). |
-| `exports/` | Still the **pre-schema-3 legacy** reports and artifacts. Backup: `C:\Users\Dom\GitHub\_backups\OpenMMLab-Exporter\exports-pre-schema3-20261021`. |
-| Architecture prompt | `../RoboFlow-Exporter/plans/exporter-architecture-reimplementation-prompt.md`, revised three times on 2026-10-21. It is gitignored, so only the local copy exists. |
+| `exports/` | Schema-3 only: 66 artifacts from the `--force` re-export of 2026-10-21 (0035). The legacy reports and `eval_cache/` are deleted. Backup of the old state: `C:\Users\Dom\GitHub\_backups\OpenMMLab-Exporter\exports-pre-schema3-20261021`. |
+| Architecture prompt | `../RoboFlow-Exporter/plans/exporter-architecture-reimplementation-prompt.md`, revised four times on 2026-10-21 (stage G). It is gitignored, so only the local copy exists. Backup before stage G: `C:\Users\Dom\GitHub\_backups\RoboFlow-Exporter\exporter-architecture-reimplementation-prompt.20261021T185834.md`. |
 
 Phase status (details in the migration plan, §9):
 
@@ -22,7 +23,7 @@ Phase status (details in the migration plan, §9):
 |---|---|
 | P0–P6 | Done. P1 is still on its unmerged skellybench branch. |
 | P7 | Done: smoke runs, scorer parity (0029), image determinism (0031), RTMO and RTMW export, backbone check (0032), prompt back-ports. |
-| P8 | Partial (0033). Legacy code removed, docs rewritten in ASD-STE100. **Re-export and report cleanup still open.** |
+| P8 | Done (0033, 0035): legacy code removed, docs rewritten, full `--force` re-export, legacy reports and `eval_cache/` removed. |
 
 Measured on 2026-10-21 (nano, batch 3, full COCO val2017, scratch exports root):
 
@@ -35,6 +36,8 @@ Measured on 2026-10-21 (nano, batch 3, full COCO val2017, scratch exports root):
 Throughput (end to end, images/s): TensorRT RTX ~280, CUDA ~255, CPU ~235, OpenVINO iGPU ~125.
 
 ## 2. Remaining work, in order
+
+Stage results (2026-10-21): A in 0034, B1 in 0032 ("Follow-up"), B2 in `2a8c954`, C in 0035, D in `f93f56d`, F in 0021 to 0027, G in the prompt (fourth revision). Stage E: the user chose a PR into `main`, and keeps the tag `pre-schema3` local until a later full sweep. Follow-ups found on the way are in 0035 ("Observations for later work").
 
 ### A. Report updates: stage timings and the dataset (do this before the re-export in C)
 
