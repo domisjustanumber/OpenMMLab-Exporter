@@ -152,7 +152,8 @@ def _ep_devices(ort: Any, ep_names: Iterable[str]) -> list[Any]:
     return [device for device in _all_devices(ort) if str(getattr(device, "ep_name", None)) in names]
 
 
-def _is_openvino_gpu(device: Any) -> bool:
+def is_openvino_gpu(device: Any) -> bool:
+    """Return True when an OpenVINO EP device is a GPU (``ov_device`` ``GPU`` or ``GPU.<n>``)."""
     ov_device = str(getattr(device, "ep_metadata", {}).get("ov_device", ""))
     return ov_device == "GPU" or ov_device.startswith("GPU.")
 
@@ -204,7 +205,7 @@ def resolve_provider(
     )
 
     if spec.key == "openvino_gpu":
-        gpu_devices = [device for device in devices if _is_openvino_gpu(device)]
+        gpu_devices = [device for device in devices if is_openvino_gpu(device)]
         if not gpu_devices:
             registered = bool(devices) or ep_name in available
             reason = (

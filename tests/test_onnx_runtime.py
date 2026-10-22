@@ -287,6 +287,60 @@ def test_create_session_rejects_a_silent_cpu_fallback(tmp_path: Path) -> None:
         )
 
 
+class _FakeEpDevice:
+    def __init__(self, ov_device: str) -> None:
+        self.ep_name = "OpenVINOExecutionProvider"
+        self.ep_metadata = {"ov_device": ov_device}
+
+
+class _FakeOpenVinoOrt(_FakeOrt):
+    """The OpenVINO plugin lists the CPU first here, so taking the first device would pick the CPU."""
+
+    def __init__(self, ov_devices: list[str]) -> None:
+        super().__init__(providers=["OpenVINOExecutionProvider", "CPUExecutionProvider"])
+        self._devices = [_FakeEpDevice(name) for name in ov_devices]
+        self.passed_devices: list[str] = []
+        fake = self
+
+        class SessionOptions:
+            def add_provider_for_devices(self, devices: list[_FakeEpDevice], _options: object) -> None:
+                fake.passed_devices = [device.ep_metadata["ov_device"] for device in devices]
+
+        self.SessionOptions = SessionOptions
+
+    def get_ep_devices(self) -> list[object]:
+        return list(self._devices)
+
+
+_OPENVINO = ProviderResolution(True, "available", None, None, "OpenVINOExecutionProvider")
+
+
+def test_create_openvino_session_passes_only_the_gpu_device(tmp_path: Path) -> None:
+    fake = _FakeOpenVinoOrt(["CPU", "GPU.0"])
+    bundle = create_session(
+        _write(tmp_path), provider="openvino_gpu", resolution=_OPENVINO, ort_module=fake,
+        run_first_inference=False,
+    )
+    assert fake.passed_devices == ["GPU.0"]
+    assert bundle.providers[0] == "OpenVINOExecutionProvider"
+
+
+def test_create_openvino_session_passes_one_gpu_when_several_are_listed(tmp_path: Path) -> None:
+    fake = _FakeOpenVinoOrt(["CPU", "GPU.0", "GPU.1"])
+    create_session(
+        _write(tmp_path), provider="openvino_gpu", resolution=_OPENVINO, ort_module=fake,
+        run_first_inference=False,
+    )
+    assert fake.passed_devices == ["GPU.0"]
+
+
+def test_create_openvino_session_fails_without_a_gpu_device(tmp_path: Path) -> None:
+    fake = _FakeOpenVinoOrt(["CPU"])
+    with pytest.raises(RuntimeError, match="no OpenVINOExecutionProvider GPU device available"):
+        create_session(_write(tmp_path), provider="openvino_gpu", resolution=_OPENVINO, ort_module=fake)
+    assert "InferenceSession" not in fake.events
+
+
 def test_create_session_fails_when_the_provider_is_unavailable(tmp_path: Path) -> None:
     class _CpuOnly(_FakeOrt):
         def get_available_providers(self) -> list[str]:

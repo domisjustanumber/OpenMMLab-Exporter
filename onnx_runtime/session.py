@@ -18,6 +18,7 @@ import numpy as np
 
 from .providers import (
     ProviderResolution,
+    is_openvino_gpu,
     provider_options,
     provider_spec,
     resolve_provider,
@@ -133,9 +134,15 @@ def create_session(
             for device in getattr(ort, "get_ep_devices", lambda: [])()
             if str(getattr(device, "ep_name", None)) == ep_name
         ]
+        if provider == "openvino_gpu":
+            # The OpenVINO plugin also lists the CPU as a device. With more than one device it uses
+            # the first one, so a CPU listed first would run the iGPU pass on the CPU. Pass the GPU
+            # only. Passing both devices also makes ORT warn about a duplicate "load_config".
+            devices = [device for device in devices if is_openvino_gpu(device)][:1]
         if not devices:
             unregister_provider(provider, info)
-            raise RuntimeError(f"no {ep_name} device available")
+            kind = "GPU device" if provider == "openvino_gpu" else "device"
+            raise RuntimeError(f"no {ep_name} {kind} available")
         session_options.add_provider_for_devices(devices, options)
         session = ort.InferenceSession(model, sess_options=session_options)
     elif provider == "cpu":
