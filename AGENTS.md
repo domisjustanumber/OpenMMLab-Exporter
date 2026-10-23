@@ -8,7 +8,7 @@ Use short sentences. Use active voice. Use one instruction per sentence.
 
 This repository exports OpenMMLab models to ONNX in fp32 and fp16 with a static batch size.
 The models are the person-only RTMDet detectors (`rtmdet-person`), RTMW whole-body pose models
-(`rtmw-wholebody`) and RTMO pose models (`rtmo-body7`).
+(`rtmw-wholebody133`) and RTMO pose models (`rtmo-coco17-body7`).
 Only `rtmdet-person` has accuracy and performance passes. The pose families export only (D6).
 The program writes skellybench schema-3 reports, run summaries, a family overview and one skellytracker
 sidecar for each family.

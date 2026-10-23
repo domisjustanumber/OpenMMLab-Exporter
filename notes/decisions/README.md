@@ -14,7 +14,7 @@ superseded rather than rewriting history.
 | [0001](0001-coco-scorer-category-mapping.md) | COCO scorer maps labels through sorted category ids; standard person AP | accepted |
 | [0002](0002-published-ap-gate.md) | PyTorch baselines must reproduce published AP within 0.01; all 7 detectors do | accepted |
 | [0003](0003-rtmw-height-width.md) | RTMW sizes: configs write (w, h); ONNX input `[N, 3, 256, 192]` | accepted; verified on a real RTMW export ([0019](0019-rtmw-real-export-sidecar-contract.md)) |
-| [0004](0004-channel-order-per-family.md) | Channel order is a family property (RTMDet BGR, RTMW RGB) | accepted |
+| [0004](0004-channel-order-per-family.md) | Channel order is a family property (RTMDet BGR, RTMW RGB) | accepted; RTMW family name superseded by [0039](0039-keypoint-model-id-format.md) |
 | [0005](0005-dropped-models-unobtainable-weights.md) | X-P6, ConvNeXt-B, Swin-B, Swin-B-P6 dropped: weights 404, `mim` fails silently | accepted |
 | [0006](0006-docker-image-dockerfile-stamp.md) | Exporter image stamped with its Dockerfile hash; stale images rebuilt | accepted; reconciliation table superseded by [0030](0030-published-image-workflow.md), flags by [0026](0026-cli-changes.md) |
 | [0007](0007-upstream-configs-only.md) | Export from upstream configs unchanged; `_no-nms` configs removed | accepted |
@@ -29,13 +29,13 @@ superseded rather than rewriting history.
 | [0016](0016-ingraph-nms-at-runtime-thresholds.md) | In-graph NMS at runtime thresholds: +9–11 ms for 80 classes on CUDA, negligible for person or CPU | evidence |
 | [0017](0017-person-detectors-only.md) | Only the person-only RTMDet detectors are exported; COCO-80 `rtmdet` family removed | accepted |
 | [0018](0018-end-to-end-fps-with-onnx-nms.md) | FPS is end to end (preprocess + inference + ONNX NMS decode at the sidecar default), comparable with YOLO26 | accepted; report fields and device-mode stage boundaries superseded by [0034](0034-stage-timings-and-dataset.md) |
-| [0019](0019-rtmw-real-export-sidecar-contract.md) | Real RTMW M export confirms the ONNX input/output contract and generated sidecar | evidence |
-| [0020](0020-rtmo-sidecar-contract.md) | RTMO fits the vNEXT bottom-up contract; sidecar writer emits `fit` | accepted; sidecar-only |
+| [0019](0019-rtmw-real-export-sidecar-contract.md) | Real RTMW M export confirms the ONNX input/output contract and generated sidecar | evidence; RTMW sidecar name and stem superseded by [0039](0039-keypoint-model-id-format.md) |
+| [0020](0020-rtmo-sidecar-contract.md) | RTMO fits the vNEXT bottom-up contract; sidecar writer emits `fit` | accepted; sidecar-only; family id, sidecar name and folder superseded by [0039](0039-keypoint-model-id-format.md) |
 | [0021](0021-adopt-schema3-architecture.md) | Adopt the schema-3 architecture: adapters, `pipeline/`, generic packages, Docker bridge only | accepted |
 | [0022](0022-skellybench-exporter-split.md) | skellybench probes and scores the ONNX side; the exporter validates the source model and collects the container environment | accepted |
 | [0023](0023-source-pass-and-notes.md) | The source model is scored with the source library's own tool (`tools/test.py`); model reports carry `accuracy_notes` and `performance_notes` | accepted; extends [0010](0010-validation-split.md) |
 | [0024](0024-comparison-gate.md) | Comparison gate: fp32 against the source (0.005), fp16 against its fp32 parent (0.01), no warn band, failure blocks the sidecar | accepted; supersedes parts of [0011](0011-ap-only-comparison.md) |
-| [0025](0025-pose-export-only-and-rtmo.md) | RTMW and RTMO are export only; RTMO joins the matrix with a dynamic-row contract | accepted; extends [0020](0020-rtmo-sidecar-contract.md) |
+| [0025](0025-pose-export-only-and-rtmo.md) | RTMW and RTMO are export only; RTMO joins the matrix with a dynamic-row contract | accepted; extends [0020](0020-rtmo-sidecar-contract.md); RTMW and RTMO family ids superseded by [0039](0039-keypoint-model-id-format.md) |
 | [0026](0026-cli-changes.md) | CLI: batch 3, fp16 default, size keys across families, Docker flags `--rebuild-docker` and `--no-docker-build`, `--force` meaning | accepted |
 | [0027](0027-one-decoder-no-torch-on-host.md) | One ONNX `NonMaxSuppression` decoder; no torch, torchvision or pycocotools on the host; `preload_dlls()` before every session | accepted; supersedes parts of [0014](0014-dependencies-onnxruntime-gpu-torch.md) |
 | [0028](0028-raw-export-and-source-pass-reuse.md) | Raw exports and source passes are reused by key (`build/raw/<stem>.creation.json`, `protocol.params.source_key`); the AP gate also checks a reused pass | accepted; amends [0002](0002-published-ap-gate.md); published-artifact reuse rule superseded by [0035](0035-published-artifact-reuse-and-p8-reexport.md) |
@@ -49,12 +49,13 @@ superseded rather than rewriting history.
 | [0036](0036-retire-legacy-evidence-scripts.md) | Delete the tag `pre-schema3`; retire `make_variants.py`, `run_baselines.py` and `bench_ingraph_nms.py`; commit `38ed76f` keeps the last legacy state | accepted |
 | [0037](0037-openvino-gpu-device-only.md) | Pass only the OpenVINO GPU device to the session (removes two ORT warnings and a silent CPU risk); the iGPU speed has two states, so fp16 is not slower than fp32 | accepted; corrects the fp16 reading of [0034](0034-stage-timings-and-dataset.md) and [0035](0035-published-artifact-reuse-and-p8-reexport.md) |
 | [0038](0038-plans-local-only.md) | `plans/` is a local working folder; the migration decisions D1 to D32 move to [migration-decisions.md](migration-decisions.md); `AGENTS.md` is the single agent instructions file | accepted |
+| [0039](0039-keypoint-model-id-format.md) | Keypoint model ids are `{family}-{keypoints}[-{training}]` in `{family}/{keypoints}/`: RTMW is `rtmw-wholebody133`, RTMO body7 is `rtmo-coco17-body7`; skellytracker has not accepted the format | accepted; supersedes the RTMW and RTMO ids and folders of [0004](0004-channel-order-per-family.md), [0019](0019-rtmw-real-export-sidecar-contract.md), [0020](0020-rtmo-sidecar-contract.md) and [0025](0025-pose-export-only-and-rtmo.md) and the family names of D6 and D26 |
 
 ## Open work
 
 The schema-3 migration (decisions D1 to D32 in [migration-decisions.md](migration-decisions.md))
 resolves the ΔAP enforcement, the torch dependency and the cache hygiene items below. It also
-adds RTMO to the export matrix. Its decisions are recorded in 0021 to 0037. New entries start at 0039.
+adds RTMO to the export matrix. Its decisions are recorded in 0021 to 0037. New entries start at 0040.
 
 Still open after the migration:
 

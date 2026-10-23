@@ -38,11 +38,11 @@ from .identity import (
 )
 from .sidecar import build_sidecar
 
-_NOT_IMPLEMENTED = "{what} is not implemented for rtmo-body7: pose families are export only (D6)"
+_NOT_IMPLEMENTED = "{what} is not implemented for rtmo-coco17-body7: pose families are export only (D6)"
 
 
 class RtmoAdapter:
-    """The adapter of the ``rtmo-body7`` family (t 416, s, m and l 640)."""
+    """The adapter of the ``rtmo-coco17-body7`` family (t 416, s, m and l 640)."""
 
     family = FAMILY
     capabilities = {"accuracy": False, "performance": False}
@@ -75,11 +75,11 @@ class RtmoAdapter:
         return identity.size_rank
 
     def family_dir(self, exports_root: Path) -> Path:
-        """Return ``<exports_root>/detectors/keypoint_detectors/rtmo/body7``."""
+        """Return ``<exports_root>/detectors/keypoint_detectors/rtmo/coco17``."""
         return Path(exports_root) / FAMILY_BRANCH
 
     def artifact_stem(self, identity: RtmoIdentity, batch: int, precision: str) -> str:
-        """Return ``rtmo-body7-<size>_b<batch>_<precision>``."""
+        """Return ``rtmo-coco17-body7-<size>_b<batch>_<precision>``."""
         return artifact_stem(identity, batch, precision)
 
     # --- source and export ---------------------------------------------------------------------
@@ -171,7 +171,7 @@ class RtmoAdapter:
 
     # --- sidecar -------------------------------------------------------------------------------
     def sidecar_filename(self) -> str:
-        """Return ``rtmo-body7.yaml``."""
+        """Return ``rtmo-coco17-body7.yaml``."""
         return SIDECAR_FILENAME
 
     def sidecar(self, artifacts: Sequence[Mapping[str, Any]]) -> dict[str, Any]:

@@ -9,8 +9,8 @@ It writes one skellytracker sidecar for each model family beside the artifacts.
 | Family | Models | What the exporter does |
 |---|---|---|
 | `rtmdet-person` | nano (320x320), medium (640x640) | Export, accuracy on COCO val2017, performance, model reports |
-| `rtmw-wholebody` | m, l-256, x-256 (256x192), l-384, x-384 (384x288) | Export only |
-| `rtmo-body7` | t (416x416), s, m, l (640x640) | Export only |
+| `rtmw-wholebody133` | m, l-256, x-256 (256x192), l-384, x-384 (384x288) | Export only |
+| `rtmo-coco17-body7` | t (416x416), s, m, l (640x640) | Export only |
 
 Pose families are export only until skellybench supports pose scoring (decision D6).
 They get artifacts and a sidecar. They get no accuracy report, no performance report and no model
@@ -211,7 +211,7 @@ uv run --group benchmark python export_all.py --detectors --benchmark-providers 
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--detectors`, `--pose` | both | Select the roles. `--detectors` is `rtmdet-person`. `--pose` is `rtmw-wholebody` and `rtmo-body7`. |
+| `--detectors`, `--pose` | both | Select the roles. `--detectors` is `rtmdet-person`. `--pose` is `rtmw-wholebody133` and `rtmo-coco17-body7`. |
 | `--sizes` | all | Comma-separated size keys. A key selects that size in every selected family. |
 | `--batch`, `--batches` | `3` | Comma-separated static batch sizes (at least 1) |
 | `--fp32`, `--fp16` | `--fp16` | Precisions to create. `--fp16` also creates fp32, its parent. |
@@ -243,8 +243,8 @@ Rules:
   `--benchmark-only` is the exception: it benchmarks only the precisions that you request.
 - The default batch is 3.
 - A size key selects that size in every selected family. `--pose --sizes m` selects RTMW-M and
-  RTMO-M. The sizes are: `rtmdet-person` `nano`, `medium`; `rtmw-wholebody` `m`, `l-256`, `x-256`,
-  `l-384`, `x-384`; `rtmo-body7` `t`, `s`, `m`, `l`. A key that no selected family has exits with 2.
+  RTMO-M. The sizes are: `rtmdet-person` `nano`, `medium`; `rtmw-wholebody133` `m`, `l-256`, `x-256`,
+  `l-384`, `x-384`; `rtmo-coco17-body7` `t`, `s`, `m`, `l`. A key that no selected family has exits with 2.
 - An invalid argument exits with code 2 before any work. These combinations are invalid:
   `--benchmark-only` without `--benchmark-providers`, `--benchmark-only` with `--render-reports`,
   `--render-reports` with `--benchmark-providers`, and `--rebuild-docker` with `--no-docker-build`,
@@ -273,8 +273,8 @@ exports/
 │   │   ├── <subject>.accuracy.cuda.<run_id>.predictions.json
 │   │   └── <subject>.performance.<slug>.<run_id>.json/.html
 │   └── superseded/<created_run_id>/                (only after --force)
-├── detectors/keypoint_detectors/rtmw/wholebody/    ONNX files + rtmw-wholebody.yaml
-├── detectors/keypoint_detectors/rtmo/body7/        ONNX files + rtmo-body7.yaml
+├── detectors/keypoint_detectors/rtmw/wholebody133/ ONNX files + rtmw-wholebody133.yaml
+├── detectors/keypoint_detectors/rtmo/coco17/       ONNX files + rtmo-coco17-body7.yaml
 └── runs/<run_id>.html                              run summary
 
 build/                                              disposable
@@ -437,19 +437,29 @@ The run scans the family directory. It checks each artifact against the artifact
 lists only the valid artifacts. It leaves out an artifact whose accuracy comparison failed, and every
 artifact made from it. Do not edit a sidecar by hand.
 
+The `model_id` of a pose family is `{family}-{keypoints}` or `{family}-{keypoints}-{training}`
+(decision [0039](notes/decisions/0039-keypoint-model-id-format.md)). `{keypoints}` is the keypoint
+output with its point count, for example `coco17` or `wholebody133`. `{training}` is the training
+dataset. It is present only when the family has more than one model with the same keypoint output. In
+that case, the model trained only on the reference dataset gets the bare id, and every other model gets
+`{training}`. The sidecar folder is `{family}/{keypoints}/`. RTMW has one model with the `wholebody133`
+output, so it is `rtmw-wholebody133` in `rtmw/wholebody133/`. RTMO body7 is `rtmo-coco17-body7` in
+`rtmo/coco17/`, because the COCO-only RTMO model gets the bare id `rtmo-coco17`. skellytracker has not
+accepted this format.
+
 A family shares one input contract. The channel order is a property of the family (decision 0004):
-`rtmdet-person` BGR, `rtmw-wholebody` RGB, `rtmo-body7` BGR.
+`rtmdet-person` BGR, `rtmw-wholebody133` RGB, `rtmo-coco17-body7` BGR.
 
 - **`rtmdet-person.yaml`** (`role: [object_detector]`) declares the NMS-free outputs `boxes`
   (`[-1, -1, 4]`, xyxy in model-input pixels) and `scores` (`[-1, -1]`, sigmoid). `decode` declares
   `selection: nms` with the upstream values (score 0.05, IoU 0.6, top 100) and
   `confidence_threshold_default: 0.7`. The input declares the mmdet letterbox (`top_left`, `half_up`,
   pad 114). See [0009](notes/decisions/0009-detector-output-layout-and-decode.md).
-- **`rtmw-wholebody.yaml`** (`role: [pose_estimator]`) declares `simcc_x` and `simcc_y`. Under `pose`
+- **`rtmw-wholebody133.yaml`** (`role: [pose_estimator]`) declares `simcc_x` and `simcc_y`. Under `pose`
   it declares `top_down_single_person`, `requires_object_detector: true`, `affine_person_crop`, the
   SimCC decode, 133 tracked points and a `wholebody` skeleton, plus an `overlay` block. See
   [0019](notes/decisions/0019-rtmw-real-export-sidecar-contract.md).
-- **`rtmo-body7.yaml`** (`role: [object_detector, pose_estimator]`) declares `dets`
+- **`rtmo-coco17-body7.yaml`** (`role: [object_detector, pose_estimator]`) declares `dets`
   (`[-1, -1, 5]`) and `keypoints` (`[-1, -1, 17, 3]`). The NMS is in the graph (`selection: none`).
   The input uses `fit`, `normalization: none` and BGR. The row axis is dynamic. See
   [0020](notes/decisions/0020-rtmo-sidecar-contract.md).

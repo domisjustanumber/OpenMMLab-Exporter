@@ -34,7 +34,7 @@ from .sidecar import build_sidecar
 
 
 class RtmwAdapter:
-    """The adapter of the ``rtmw-wholebody`` family (M, L and X at 256x192; L and X at 384x288)."""
+    """The adapter of the ``rtmw-wholebody133`` family (M, L and X at 256x192; L and X at 384x288)."""
 
     family = FAMILY
     capabilities = {"accuracy": False, "performance": False}
@@ -67,11 +67,11 @@ class RtmwAdapter:
         return identity.size_rank
 
     def family_dir(self, exports_root: Path) -> Path:
-        """Return ``<exports_root>/detectors/keypoint_detectors/rtmw/wholebody``."""
+        """Return ``<exports_root>/detectors/keypoint_detectors/rtmw/wholebody133``."""
         return Path(exports_root) / FAMILY_BRANCH
 
     def artifact_stem(self, identity: RtmwIdentity, batch: int, precision: str) -> str:
-        """Return ``rtmw-wholebody-<size>_b<batch>_<precision>``."""
+        """Return ``rtmw-wholebody133-<size>_b<batch>_<precision>``."""
         return artifact_stem(identity, batch, precision)
 
     # --- source and export ---------------------------------------------------------------------
@@ -163,7 +163,7 @@ class RtmwAdapter:
 
     # --- sidecar -------------------------------------------------------------------------------
     def sidecar_filename(self) -> str:
-        """Return ``rtmw-wholebody.yaml``."""
+        """Return ``rtmw-wholebody133.yaml``."""
         return SIDECAR_FILENAME
 
     def sidecar(self, artifacts: Sequence[Mapping[str, Any]]) -> dict[str, Any]:

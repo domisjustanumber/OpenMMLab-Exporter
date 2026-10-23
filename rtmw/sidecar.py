@@ -1,4 +1,4 @@
-"""The ``rtmw-wholebody.yaml`` sidecar content (skellytracker vNEXT spec).
+"""The ``rtmw-wholebody133.yaml`` sidecar content (skellytracker vNEXT spec).
 
 This module uses ASD-STE100 Simplified Technical English.
 

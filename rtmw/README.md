@@ -2,13 +2,17 @@
 
 This package uses ASD-STE100 Simplified Technical English.
 
-The package is the adapter of the family `rtmw-wholebody`. It has five sizes: `m`, `l-256`, `x-256`
+The package is the adapter of the family `rtmw-wholebody133`. It has five sizes: `m`, `l-256`, `x-256`
 (input 256x192) and `l-384`, `x-384` (input 384x288). A size name `HxW` is height then width. The
 configs write the pair as (w, h) (decision 0003).
 
 It is export only (D6). It exports fp32 and fp16 artifacts and writes the sidecar
-`rtmw-wholebody.yaml`. It has no accuracy pass, no performance pass and no model report.
+`rtmw-wholebody133.yaml`. It has no accuracy pass, no performance pass and no model report.
 `capabilities` is `{"accuracy": False, "performance": False}`.
+
+The id has the form `{family}-{keypoints}` (decision 0039): family `rtmw`, keypoint output
+`wholebody133`. RTMW has one model line upstream, so the id has no training token. The sidecar folder
+is `exports/detectors/keypoint_detectors/rtmw/wholebody133/`.
 
 ## Modules
 

@@ -1,4 +1,4 @@
-"""The ``rtmo-body7.yaml`` sidecar content (skellytracker vNEXT spec, decision 0020).
+"""The ``rtmo-coco17-body7.yaml`` sidecar content (skellytracker vNEXT spec, decision 0020).
 
 This module uses ASD-STE100 Simplified Technical English.
 

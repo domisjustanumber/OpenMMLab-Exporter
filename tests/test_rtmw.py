@@ -44,7 +44,7 @@ def _wh_pair(text: str, key: str) -> tuple[int, int]:
 
 def test_adapter_satisfies_the_family_interface() -> None:
     assert check_adapter(ADAPTER) == []
-    assert ADAPTER.family == "rtmw-wholebody"
+    assert ADAPTER.family == "rtmw-wholebody133"
     assert ADAPTER.capabilities == {"accuracy": False, "performance": False}
     assert ADAPTER.precisions == ("fp32", "fp16")
 
@@ -55,7 +55,7 @@ def test_identities() -> None:
         assert identity.keypoint_count == 133
         assert identity.channel_order == "rgb"
         assert identity.model_cfg_path.is_file() and identity.deploy_cfg_path.is_file()
-        assert identity.model_id == f"rtmw-wholebody-{identity.size_key}"
+        assert identity.model_id == f"rtmw-wholebody133-{identity.size_key}"
         assert identity.all_weights == (identity.weights,)  # no backbone checkpoints (0032)
     assert [ADAPTER.size_rank(i) for i in IDENTITIES] == [0, 1, 2, 3, 4]
 
@@ -71,10 +71,23 @@ def test_input_size_matches_configs_width_height_order(identity) -> None:
 
 
 def test_layout_and_stems(tmp_path: Path) -> None:
-    assert ADAPTER.family_dir(tmp_path) == tmp_path / "detectors" / "keypoint_detectors" / "rtmw" / "wholebody"
-    assert ADAPTER.artifact_stem(M, 3, "fp32") == "rtmw-wholebody-m_b3_fp32"
-    assert ADAPTER.artifact_stem(X384, 1, "fp16") == "rtmw-wholebody-x-384_b1_fp16"
-    assert ADAPTER.sidecar_filename() == "rtmw-wholebody.yaml"
+    assert ADAPTER.family_dir(tmp_path) == tmp_path / "detectors" / "keypoint_detectors" / "rtmw" / "wholebody133"
+    assert ADAPTER.artifact_stem(M, 3, "fp32") == "rtmw-wholebody133-m_b3_fp32"
+    assert ADAPTER.artifact_stem(X384, 1, "fp16") == "rtmw-wholebody133-x-384_b1_fp16"
+    assert ADAPTER.sidecar_filename() == "rtmw-wholebody133.yaml"
+
+
+def test_model_id_is_family_keypoints(tmp_path: Path) -> None:
+    """Decision 0039: ``{family}-{keypoints}``, with family and keypoints from the two folders.
+
+    RTMW has one model line upstream, so the id has no training token.
+    """
+    family, keypoints = ADAPTER.family_dir(tmp_path).parts[-2:]
+    assert (family, keypoints) == ("rtmw", "wholebody133")
+    assert re.fullmatch(r"[a-z]+[0-9]+", keypoints)  # a set name, then its point count
+    assert int(re.search(r"[0-9]+$", keypoints).group()) == 133
+    assert ADAPTER.family == f"{family}-{keypoints}"
+    assert ADAPTER.sidecar_filename() == f"{ADAPTER.family}.yaml"
 
 
 def test_config_urls_are_listed_in_config_sources() -> None:
@@ -305,9 +318,9 @@ def test_report_blocks(adapter) -> None:
     assert subject["format"] == "onnx" and subject["batch_agnostic"] is False
     assert subject["input"] == {"width": 192, "height": 256}
     source = adapter.subject_block(M, None, None)
-    assert source["subject_id"] == "rtmw-wholebody-m_source" and source["batch_agnostic"] is True
+    assert source["subject_id"] == "rtmw-wholebody133-m_source" and source["batch_agnostic"] is True
     block = adapter.model_block(X384, 3, "fp32")
-    assert block["variant"] == {"family": "rtmw-wholebody", "size": "x-384", "size_rank": 4, "precision": "fp32", "batch_size": 3}
+    assert block["variant"] == {"family": "rtmw-wholebody133", "size": "x-384", "size_rank": 4, "precision": "fp32", "batch_size": 3}
     assert [o["shape"] for o in block["outputs"]] == [[3, 133, 576], [3, 133, 768]]
     assert adapter.model_block(M, None, None)["outputs"] == []
     assert adapter.notes(M, "fp32") == {"accuracy_notes": None, "performance_notes": None}
@@ -337,7 +350,7 @@ def test_sidecar_schema(adapter, tmp_path: Path) -> None:
     payload = adapter.sidecar(_artifacts(tmp_path))
     assert list(payload) == ["schema_version", "model_id", "display_name", "role", "input", "batching",
                              "outputs", "pose", "overlay", "sizes"]  # no top-level decode for pose
-    assert payload["model_id"] == "rtmw-wholebody" and payload["role"] == ["pose_estimator"]
+    assert payload["model_id"] == "rtmw-wholebody133" and payload["role"] == ["pose_estimator"]
     assert _dump(payload).startswith("---")
     assert sorted(payload["sizes"]) == ["l-256", "m", "x-384"]
 
