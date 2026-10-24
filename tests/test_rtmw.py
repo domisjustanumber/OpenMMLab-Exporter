@@ -338,7 +338,7 @@ def _artifacts(root: Path) -> list[dict]:
         path = ADAPTER.family_dir(root) / f"{ADAPTER.artifact_stem(identity, batch, precision)}.onnx"
         path.parent.mkdir(parents=True, exist_ok=True)
         onnx.save(_pose_graph(identity, batch), str(path))
-        entries.append({"identity": identity, "batch": batch, "precision": precision, "path": path, "sha256": "0" * 64})
+        entries.append({"identity": identity, "batch": batch, "precision": precision, "path": path, "sha256": sha256_file(path)})
     return entries
 
 
@@ -353,6 +353,9 @@ def test_sidecar_schema(adapter, tmp_path: Path) -> None:
     assert payload["model_id"] == "rtmw-wholebody133" and payload["role"] == ["pose_estimator"]
     assert _dump(payload).startswith("---")
     assert sorted(payload["sizes"]) == ["l-256", "m", "x-384"]
+    artifact = payload["sizes"]["m"]["onnx"]["batch_artifacts"]["3"]["precision_artifacts"]["fp16"]
+    assert artifact == {"filename": "rtmw-wholebody133-m_b3_fp16.onnx",
+                        "sha256": sha256_file(ADAPTER.family_dir(tmp_path) / artifact["filename"])}
 
     # SimCC outputs use the spec semantics and omit the (size-dependent) shape.
     assert [o["semantic"] for o in payload["outputs"]] == ["simcc_x", "simcc_y"]
@@ -401,7 +404,7 @@ def test_sidecar_rejects_empty_and_wrong_outputs(adapter, tmp_path: Path) -> Non
     path = tmp_path / "bad.onnx"
     onnx.save(_pose_graph(M, 1, outputs=["simcc_x", "boxes"]), str(path))
     with pytest.raises(SidecarError, match="SimCC layout"):
-        adapter.sidecar([{"identity": M, "batch": 1, "precision": "fp32", "path": path, "sha256": "0" * 64}])
+        adapter.sidecar([{"identity": M, "batch": 1, "precision": "fp32", "path": path, "sha256": sha256_file(path)}])
 
 
 # (config, checkpoint) pairs from mmpose v1.3.2 configs/wholebody_2d_keypoint/rtmpose/cocktail14/

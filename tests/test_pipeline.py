@@ -154,6 +154,7 @@ def test_full_run_writes_valid_reports_without_local_paths(world: World) -> None
     assert (family / "fake-det-nano_source.model.json").is_file()
     sidecar = yaml.safe_load((family / "fake-det.yaml").read_text(encoding="utf-8"))
     assert sidecar["artifacts"] == ["fake-det-nano_b3_fp16.onnx", "fake-det-nano_b3_fp32.onnx"]
+    assert sidecar["source"]["name"] == "openmmlab-exporter"
     _no_absolute_paths_and_valid(world)
     assert world.summary()["status"] == "finished"
 

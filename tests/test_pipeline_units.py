@@ -18,7 +18,7 @@ from pipeline.artifacts import ArtifactSpec, link_steps, publish_fp32, validate_
 from pipeline.decoders import UnknownDecoderError, build_decoder, decoder_provider
 from pipeline.errors import ArtifactContractError, LineageError
 from pipeline.family import check_adapter
-from pipeline.sidecar import discover_artifacts
+from pipeline.sidecar import check_artifact_hashes, discover_artifacts, sidecar_source, with_source
 from tests._pipeline_fakes import GPU_UUID, OTHER_UUID, FakeAdapter, Settings, make_dataset, write_graph
 
 REPO = Path(__file__).resolve().parent.parent
@@ -186,6 +186,40 @@ def test_sidecar_discovery_uses_the_adapter_stems_and_skips_blocked_and_invalid(
     found = discover_artifacts(adapter, family, blocked={"fake-det-nano_b3_fp32.onnx": "failed"})
     assert sorted((entry["identity"].size_key, entry["batch"], entry["precision"]) for entry in found) == [
         ("nano", 1, "fp32"), ("nano", 12, "fp16")]
+
+
+def test_sidecar_source_is_the_package_name_and_version() -> None:
+    import importlib.metadata
+    import re
+
+    source = sidecar_source()
+    assert source == {"name": "openmmlab-exporter", "version": importlib.metadata.version("openmmlab-exporter")}
+    assert re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", source["name"])  # V-common.identity-6
+
+
+def test_with_source_puts_source_after_the_schema_version() -> None:
+    document = with_source({"schema_version": "vNEXT", "model_id": "m", "sizes": {}})
+    assert list(document) == ["schema_version", "source", "model_id", "sizes"]
+    assert document["source"] == sidecar_source()
+    assert list(with_source({"model_id": "m"})) == ["source", "model_id"]
+    with pytest.raises(ValueError, match="must not write source"):
+        with_source({"schema_version": "vNEXT", "source": {"name": "x", "version": "1"}})
+
+
+def _hash_document(**artifact) -> dict:
+    group = {"precision_artifacts": {"fp32": artifact}}
+    return {"sizes": {"nano": {"onnx": {"batch_artifacts": {"1": group}}}}}
+
+
+def test_check_artifact_hashes_accepts_only_the_hash_of_the_found_file() -> None:
+    artifacts = [{"path": Path("family") / "a.onnx", "sha256": "1" * 64}]
+    check_artifact_hashes(_hash_document(filename="a.onnx", sha256="1" * 64), artifacts)
+    check_artifact_hashes({"model_id": "m"}, artifacts)  # a document with no sizes lists no artifact
+    for document in (_hash_document(filename="a.onnx"),  # no sha256
+                     _hash_document(filename="a.onnx", sha256="0" * 64),  # the placeholder
+                     _hash_document(filename="b.onnx", sha256="1" * 64)):  # a file that was not found
+        with pytest.raises(ValueError, match="does not have the sha256 of its file"):
+            check_artifact_hashes(document, artifacts)
 
 
 # --------------------------------------------------------------------------- decoders, image, interface

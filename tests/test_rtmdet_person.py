@@ -21,6 +21,7 @@ from exporter import docker_runner
 from onnx_convert import nms_cut
 from onnx_runtime import preprocess as runtime_preprocess
 from pipeline.family import check_adapter
+from report_core.hashing import sha256_file
 from rtmdet_person import ADAPTER, benchmark_contract, contract, export, model_report, source_validation
 from rtmdet_person import preprocess as adapter_preprocess
 from rtmdet_person.identity import BY_SIZE, IDENTITIES, MMDET_TEST_CFG, NMS
@@ -487,7 +488,7 @@ def _artifacts(root: Path, plan=None) -> list[dict]:
         path = ADAPTER.family_dir(root) / f"{ADAPTER.artifact_stem(identity, batch, precision)}.onnx"
         path.parent.mkdir(parents=True, exist_ok=True)
         _det_graph(path, batch=batch, h=identity.input_height, w=identity.input_width, classes=1)
-        entries.append({"identity": identity, "batch": batch, "precision": precision, "path": path, "sha256": "0" * 64})
+        entries.append({"identity": identity, "batch": batch, "precision": precision, "path": path, "sha256": sha256_file(path)})
     return entries
 
 
@@ -533,7 +534,9 @@ def test_sidecar_schema(adapter, tmp_path: Path) -> None:
     batches = sizes["nano"]["onnx"]["batch_artifacts"]
     assert set(batches) == {"1", "3"}  # string batch keys
     assert batches["3"]["output_shapes"] == [[3, 2100, 4], [3, 2100]]
-    assert batches["1"]["precision_artifacts"]["fp32"]["filename"] == "rtmdet-person-nano_b1_fp32.onnx"
+    artifact = batches["1"]["precision_artifacts"]["fp32"]
+    assert artifact == {"filename": "rtmdet-person-nano_b1_fp32.onnx",
+                        "sha256": sha256_file(ADAPTER.family_dir(tmp_path) / artifact["filename"])}
     dump = yaml.safe_dump(payload, explicit_start=True, sort_keys=False, width=120)
     assert dump.startswith("---")
 
@@ -552,7 +555,7 @@ def test_sidecar_rejects_empty_and_wrong_outputs(adapter, tmp_path: Path) -> Non
     path = tmp_path / "bad.onnx"
     _det_graph(path, batch=1, h=320, w=320, classes=80)  # boxes + class_logits
     with pytest.raises(SidecarError, match="NMS-free layout"):
-        adapter.sidecar([{"identity": NANO, "batch": 1, "precision": "fp32", "path": path, "sha256": "0" * 64}])
+        adapter.sidecar([{"identity": NANO, "batch": 1, "precision": "fp32", "path": path, "sha256": sha256_file(path)}])
 
 
 @pytest.mark.parametrize(
@@ -569,4 +572,4 @@ def test_sidecar_rejects_inaccurate_output_contracts(adapter, tmp_path: Path, gr
     path = tmp_path / "bad.onnx"
     _det_graph(path, batch=1, h=NANO.input_height, w=NANO.input_width, **graph_options)
     with pytest.raises(SidecarError, match=error):
-        adapter.sidecar([{"identity": NANO, "batch": 1, "precision": "fp32", "path": path, "sha256": "0" * 64}])
+        adapter.sidecar([{"identity": NANO, "batch": 1, "precision": "fp32", "path": path, "sha256": sha256_file(path)}])

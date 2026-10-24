@@ -81,5 +81,10 @@ does not contain family rules.
 - It leaves out an artifact whose accuracy comparison failed, and every artifact made from it.
 - `adapter.sidecar(entries)` builds the content. The pipeline writes it as YAML to
   `<family dir>/<adapter.sidecar_filename()>`.
+- The adapter writes `filename` and `sha256` for each precision artifact. The hash is the `sha256` of
+  the entry. The adapter does not write `source`.
+- The pipeline adds the top-level `source` (`name` and `version` of this package) after
+  `schema_version`. Before it writes the file, it checks that each artifact has the `sha256` of a file
+  that it found. A failed check stops the run (decision 0042).
 - Do not edit the sidecar by hand.
 - A pre-schema-3 artifact that breaks the contract is not in the sidecar. Make it again with `--force`.
