@@ -37,7 +37,7 @@ class RtmdetPersonAdapter:
     """The adapter of the ``rtmdet-person`` family (nano 320, medium 640)."""
 
     family = FAMILY
-    capabilities = {"accuracy": True, "performance": True}
+    capabilities = {"accuracy": True, "performance": True, "sidecar": True}
     precisions = ("fp32", "fp16")
 
     def __init__(self, image_weights: Callable[[], Mapping[str, str]] | None = None) -> None:

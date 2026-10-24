@@ -137,7 +137,8 @@ version 0.4.0). Decision 0034 records the stage timings and the dataset blocks.
 ## Export-only families (D6)
 
 - A family with `capabilities` `{"accuracy": False, "performance": False}` gets exports and a sidecar
-  only. The run writes no accuracy, performance or model report for it. The run summary tells why.
+  only. A family that also sets `"sidecar": False` gets exports only (decision 0040). The run writes
+  no accuracy, performance or model report for it. The run summary tells why.
 
 ## Docker (D31)
 

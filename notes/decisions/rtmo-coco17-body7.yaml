@@ -7,6 +7,9 @@
 # mmpose's BottomupResize is a centered, aspect-preserving cv2.warpAffine to a
 # fractional size. The spec's `fit` method describes it exactly; a letterbox with
 # integer rounding does not.
+#
+# Decision 0040: the pipeline does not write this sidecar for now (capabilities["sidecar"] is
+# False). rtmo/sidecar.py still builds this content, and tests/test_rtmo.py compares it with this file.
 ---
 schema_version: vNEXT
 model_id: rtmo-coco17-body7

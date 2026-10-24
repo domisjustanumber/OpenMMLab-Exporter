@@ -45,7 +45,7 @@ def _wh_pair(text: str, key: str) -> tuple[int, int]:
 def test_adapter_satisfies_the_family_interface() -> None:
     assert check_adapter(ADAPTER) == []
     assert ADAPTER.family == "rtmw-wholebody133"
-    assert ADAPTER.capabilities == {"accuracy": False, "performance": False}
+    assert ADAPTER.capabilities == {"accuracy": False, "performance": False, "sidecar": True}
     assert ADAPTER.precisions == ("fp32", "fp16")
 
 

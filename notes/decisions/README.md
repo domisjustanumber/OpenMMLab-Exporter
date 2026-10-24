@@ -35,7 +35,7 @@ superseded rather than rewriting history.
 | [0022](0022-skellybench-exporter-split.md) | skellybench probes and scores the ONNX side; the exporter validates the source model and collects the container environment | accepted |
 | [0023](0023-source-pass-and-notes.md) | The source model is scored with the source library's own tool (`tools/test.py`); model reports carry `accuracy_notes` and `performance_notes` | accepted; extends [0010](0010-validation-split.md) |
 | [0024](0024-comparison-gate.md) | Comparison gate: fp32 against the source (0.005), fp16 against its fp32 parent (0.01), no warn band, failure blocks the sidecar | accepted; supersedes parts of [0011](0011-ap-only-comparison.md) |
-| [0025](0025-pose-export-only-and-rtmo.md) | RTMW and RTMO are export only; RTMO joins the matrix with a dynamic-row contract | accepted; extends [0020](0020-rtmo-sidecar-contract.md); RTMW and RTMO family ids superseded by [0039](0039-keypoint-model-id-format.md) |
+| [0025](0025-pose-export-only-and-rtmo.md) | RTMW and RTMO are export only; RTMO joins the matrix with a dynamic-row contract | accepted; extends [0020](0020-rtmo-sidecar-contract.md); RTMW and RTMO family ids superseded by [0039](0039-keypoint-model-id-format.md); the RTMO sidecar superseded by [0040](0040-rtmo-model-only-sidecar-switch.md) |
 | [0026](0026-cli-changes.md) | CLI: batch 3, fp16 default, size keys across families, Docker flags `--rebuild-docker` and `--no-docker-build`, `--force` meaning | accepted |
 | [0027](0027-one-decoder-no-torch-on-host.md) | One ONNX `NonMaxSuppression` decoder; no torch, torchvision or pycocotools on the host; `preload_dlls()` before every session | accepted; supersedes parts of [0014](0014-dependencies-onnxruntime-gpu-torch.md) |
 | [0028](0028-raw-export-and-source-pass-reuse.md) | Raw exports and source passes are reused by key (`build/raw/<stem>.creation.json`, `protocol.params.source_key`); the AP gate also checks a reused pass | accepted; amends [0002](0002-published-ap-gate.md); published-artifact reuse rule superseded by [0035](0035-published-artifact-reuse-and-p8-reexport.md) |
@@ -50,12 +50,13 @@ superseded rather than rewriting history.
 | [0037](0037-openvino-gpu-device-only.md) | Pass only the OpenVINO GPU device to the session (removes two ORT warnings and a silent CPU risk); the iGPU speed has two states, so fp16 is not slower than fp32 | accepted; corrects the fp16 reading of [0034](0034-stage-timings-and-dataset.md) and [0035](0035-published-artifact-reuse-and-p8-reexport.md) |
 | [0038](0038-plans-local-only.md) | `plans/` is a local working folder; the migration decisions D1 to D32 move to [migration-decisions.md](migration-decisions.md); `AGENTS.md` is the single agent instructions file | accepted |
 | [0039](0039-keypoint-model-id-format.md) | Keypoint model ids are `{family}-{keypoints}[-{training}]` in `{family}/{keypoints}/`: RTMW is `rtmw-wholebody133`, RTMO body7 is `rtmo-coco17-body7`; skellytracker has not accepted the format | accepted; supersedes the RTMW and RTMO ids and folders of [0004](0004-channel-order-per-family.md), [0019](0019-rtmw-real-export-sidecar-contract.md), [0020](0020-rtmo-sidecar-contract.md) and [0025](0025-pose-export-only-and-rtmo.md) and the family names of D6 and D26 |
+| [0040](0040-rtmo-model-only-sidecar-switch.md) | RTMO exports the model only: the adapter capability `sidecar` (optional, default True) is False for RTMO, so the run writes no RTMO sidecar while its spec is pending; the run never removes an earlier sidecar | accepted; supersedes in part [0025](0025-pose-export-only-and-rtmo.md) and D6; amends the "Sidecar" section of `pipeline/ARTIFACT_CONTRACT.md` |
 
 ## Open work
 
 The schema-3 migration (decisions D1 to D32 in [migration-decisions.md](migration-decisions.md))
 resolves the ΔAP enforcement, the torch dependency and the cache hygiene items below. It also
-adds RTMO to the export matrix. Its decisions are recorded in 0021 to 0037. New entries start at 0040.
+adds RTMO to the export matrix. Its decisions are recorded in 0021 to 0037. New entries start at 0041.
 
 Still open after the migration:
 

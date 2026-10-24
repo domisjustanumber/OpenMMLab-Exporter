@@ -238,6 +238,28 @@ def test_lookup_weights_index_is_read_only(monkeypatch) -> None:
 
 def test_fake_adapter_satisfies_the_interface() -> None:
     assert check_adapter(FakeAdapter(Settings())) == []
+    assert check_adapter(FakeAdapter(Settings(), sidecar=False)) == []
+
+
+def test_has_takes_the_default_of_a_capability_that_the_adapter_does_not_declare() -> None:
+    from pipeline.orchestrator import has
+
+    assert has(SimpleNamespace(capabilities={"accuracy": True, "performance": True}), "sidecar") is True
+    assert has(SimpleNamespace(capabilities={"accuracy": True, "performance": True, "sidecar": False}),
+               "sidecar") is False
+    assert has(SimpleNamespace(), "accuracy") is False
+    assert has(SimpleNamespace(), "sidecar") is True
+    with pytest.raises(KeyError):
+        has(SimpleNamespace(capabilities={}), "unknown")
+
+
+def test_check_adapter_reports_an_unknown_capability_and_a_value_that_is_not_a_bool() -> None:
+    misspelled = FakeAdapter(Settings())
+    misspelled.capabilities["sidcar"] = False
+    assert check_adapter(misspelled) == ["capabilities['sidcar']: unknown capability"]
+    not_bool = FakeAdapter(Settings())
+    not_bool.capabilities["sidecar"] = "no"
+    assert check_adapter(not_bool) == ["capabilities['sidecar']: the value is not a bool"]
 
 
 # --------------------------------------------------------------------------- the real rtmdet_person adapter

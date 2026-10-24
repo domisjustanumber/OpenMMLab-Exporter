@@ -19,16 +19,26 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any, Literal, Protocol, TypedDict, runtime_checkable
+from typing import Any, Literal, NotRequired, Protocol, TypedDict, runtime_checkable
 
 Precision = Literal["fp32", "fp16"]
 
 
 class Capabilities(TypedDict):
-    """What the pipeline can measure for a family. An export-only family has both set to False."""
+    """What the pipeline can measure and write for a family.
+
+    An export-only family has ``accuracy`` and ``performance`` set to False. ``sidecar`` is optional.
+    Its default is True (:data:`CAPABILITY_DEFAULTS`). An adapter sets ``sidecar`` to False while the
+    sidecar spec of its family is pending (decision 0040). The run then writes no sidecar for the family.
+    """
 
     accuracy: bool
     performance: bool
+    sidecar: NotRequired[bool]
+
+
+CAPABILITY_DEFAULTS: dict[str, bool] = {"accuracy": False, "performance": False, "sidecar": True}
+"""The value of each capability that an adapter does not declare. The keys are all known capabilities."""
 
 
 class ConfigSidecar(TypedDict):
@@ -268,13 +278,26 @@ _REQUIRED_METHODS = tuple(
 
 
 def check_adapter(adapter: object) -> list[str]:
-    """Return the names that *adapter* does not supply. An empty list means it conforms."""
+    """Return the problems of *adapter*. An empty list means it conforms.
+
+    A problem is a name that the adapter does not supply, a ``capabilities`` key that is not in
+    :data:`CAPABILITY_DEFAULTS` (for example a misspelled ``sidecar``), or a capability value that is
+    not a ``bool``.
+    """
     missing = [name for name in _REQUIRED_ATTRIBUTES if not hasattr(adapter, name)]
     missing += [name for name in _REQUIRED_METHODS if not callable(getattr(adapter, name, None))]
+    capabilities = getattr(adapter, "capabilities", None)
+    if isinstance(capabilities, Mapping):
+        for key, value in capabilities.items():
+            if key not in CAPABILITY_DEFAULTS:
+                missing.append(f"capabilities[{key!r}]: unknown capability")
+            elif not isinstance(value, bool):
+                missing.append(f"capabilities[{key!r}]: the value is not a bool")
     return missing
 
 
 __all__ = [
+    "CAPABILITY_DEFAULTS",
     "Capabilities",
     "Category",
     "Checkpoint",

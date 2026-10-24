@@ -4,17 +4,18 @@ This document uses ASD-STE100 Simplified Technical English.
 
 OpenMMLab-Exporter converts OpenMMLab models to ONNX.
 It writes fp32 and fp16 artifacts with a static batch size.
-It writes one skellytracker sidecar for each model family beside the artifacts.
+It writes one skellytracker sidecar beside the artifacts for each model family that declares one.
+RTMO writes no sidecar for now (decision 0040).
 
 | Family | Models | What the exporter does |
 |---|---|---|
 | `rtmdet-person` | nano (320x320), medium (640x640) | Export, accuracy on COCO val2017, performance, model reports |
 | `rtmw-wholebody133` | m, l-256, x-256 (256x192), l-384, x-384 (384x288) | Export only |
-| `rtmo-coco17-body7` | t (416x416), s, m, l (640x640) | Export only |
+| `rtmo-coco17-body7` | t (416x416), s, m, l (640x640) | Export only, no sidecar |
 
 Pose families are export only until skellybench supports pose scoring (decision D6).
-They get artifacts and a sidecar. They get no accuracy report, no performance report and no model
-report. The run summary tells why.
+`rtmw-wholebody133` gets artifacts and a sidecar. `rtmo-coco17-body7` gets artifacts only (decision 0040).
+They get no accuracy report, no performance report and no model report. The run summary tells why.
 
 > **Legacy reports.** `exports/` still holds reports and artifacts from before schema 3.
 > They stay until the full re-export with `--force`. skellybench does not read them.
@@ -274,7 +275,7 @@ exports/
 │   │   └── <subject>.performance.<slug>.<run_id>.json/.html
 │   └── superseded/<created_run_id>/                (only after --force)
 ├── detectors/keypoint_detectors/rtmw/wholebody133/ ONNX files + rtmw-wholebody133.yaml
-├── detectors/keypoint_detectors/rtmo/coco17/       ONNX files + rtmo-coco17-body7.yaml
+├── detectors/keypoint_detectors/rtmo/coco17/       ONNX files only (no sidecar, decision 0040)
 └── runs/<run_id>.html                              run summary
 
 build/                                              disposable
@@ -428,14 +429,19 @@ fails the pass. The program does not time a CPU fallback.
 
 ## Skellytracker sidecars
 
-Each run writes one YAML sidecar for each family beside the artifacts, after the model reports. The
-sidecars follow the
+Each run writes one YAML sidecar beside the artifacts for each family that declares one, after the model
+reports. The sidecars follow the
 [skellytracker sidecar spec](https://github.com/freemocap/skellytracker/blob/philip/sidecar_implementation/specs/sidecar-spec.md).
 `schema_version` is the placeholder `vNEXT` until skellytracker publishes a version.
 
 The run scans the family directory. It checks each artifact against the artifact contract. The sidecar
 lists only the valid artifacts. It leaves out an artifact whose accuracy comparison failed, and every
 artifact made from it. Do not edit a sidecar by hand.
+
+A family can set `capabilities["sidecar"]` to False while its sidecar spec is pending. Then the run
+writes no sidecar for it, and the run summary tells why. RTMO does this for now (decision
+[0040](notes/decisions/0040-rtmo-model-only-sidecar-switch.md)). The RTMO item below describes the
+content that `rtmo/sidecar.py` builds for a later round.
 
 The `model_id` of a pose family is `{family}-{keypoints}` or `{family}-{keypoints}-{training}`
 (decision [0039](notes/decisions/0039-keypoint-model-id-format.md)). `{keypoints}` is the keypoint

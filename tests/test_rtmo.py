@@ -56,8 +56,17 @@ def _config_value(identity, name: str):
 def test_adapter_satisfies_the_family_interface() -> None:
     assert check_adapter(ADAPTER) == []
     assert ADAPTER.family == "rtmo-coco17-body7"
-    assert ADAPTER.capabilities == {"accuracy": False, "performance": False}
+    assert ADAPTER.capabilities == {"accuracy": False, "performance": False, "sidecar": False}
     assert ADAPTER.precisions == ("fp32", "fp16")
+
+
+def test_rtmo_writes_no_sidecar_for_now() -> None:
+    """Decision 0040: the pipeline writes no RTMO sidecar. The sidecar methods stay for a later round."""
+    from pipeline.orchestrator import has
+
+    assert ADAPTER.capabilities["sidecar"] is False
+    assert has(ADAPTER, "sidecar") is False
+    assert ADAPTER.sidecar_filename() == "rtmo-coco17-body7.yaml"
 
 
 def test_identities_and_sizes() -> None:

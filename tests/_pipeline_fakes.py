@@ -82,10 +82,12 @@ class FakeAdapter:
     precisions = ("fp32", "fp16")
 
     def __init__(self, settings: Settings, *, family: str = "fake-det", accuracy: bool = True,
-                 performance: bool = True, image_weights=None) -> None:
+                 performance: bool = True, sidecar: bool | None = None, image_weights=None) -> None:
         self.settings = settings
         self.family = family
         self.capabilities = {"accuracy": accuracy, "performance": performance}
+        if sidecar is not None:
+            self.capabilities["sidecar"] = sidecar
         self._image_weights = image_weights
         self._identities = (
             FakeIdentity(family, "nano", f"{family}-nano", "Fake Nano", f"{family}-nano-0123abcd.pth", 0),
