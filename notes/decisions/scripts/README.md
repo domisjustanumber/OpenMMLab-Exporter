@@ -48,6 +48,11 @@ host pipeline itself has no torch (D13): never add the `evidence` group to a pip
 | `bench_capped_vs_dense.py` | Inference and decode timing, capped vs dense ([0008](../0008-cut-nms-tail.md)) | host GPU |
 | `ort_placement.py` | onnxruntime CUDA profile: per-op time and provider placement ([0008](../0008-cut-nms-tail.md)) | host GPU |
 | `compare_variants.py`, `batch_tf32_check.py` | Output agreement across batch and precision; TF32 isolation ([0012](../0012-tf32-left-on.md)) | host GPU / CPU |
+| `rtmw_wrist_gate_data.py` | COCO-WholeBody val checks and the person subset ([0041](../0041-rtmw-wrist-gate.md)) | host, `uv run python -I` |
+| `rtmw_wrist_gate_measure.py` | RTMW score and visibility at every point; the TensorRT RTX placement probe ([0041](../0041-rtmw-wrist-gate.md)) | host GPU, `uv run --group benchmark` |
+| `rtmw_wrist_gate_blazepose.py` | BlazePose wrist visibility of MediaPipe Holistic for each person ([0041](../0041-rtmw-wrist-gate.md)) | host CPU, an isolated environment with `mediapipe` 1.1.1 |
+| `rtmw_wrist_gate_handedness.py` | H3: the hand landmark label `Right` against COCO-WholeBody ([0041](../0041-rtmw-wrist-gate.md)) | part `pose` in the `mediapipe` environment; part `hands` on the host GPU with `uv run` |
+| `rtmw_wrist_gate_analyse.py` | AUC, thresholds, fp16 checks and the verdicts ([0041](../0041-rtmw-wrist-gate.md)) | host, `uv run`, numpy only |
 | `rtmo_sidecar_probe.py` | RTMO graph shapes, candidate-sidecar checks and `BottomupResize` vs spec letterbox/`fit` ([0020](../0020-rtmo-sidecar-contract.md)) | in the container, repo at `/repo`, COCO images mounted |
 
 Command-line arguments are documented in each script's docstring. Paths passed at the time
