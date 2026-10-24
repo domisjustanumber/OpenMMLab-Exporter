@@ -8,7 +8,7 @@
 # fractional size. The spec's `fit` method describes it exactly; a letterbox with
 # integer rounding does not.
 #
-# Decision 0040: the pipeline does not write this sidecar for now (capabilities["sidecar"] is
+# Decision 0050: the pipeline does not write this sidecar for now (capabilities["sidecar"] is
 # False). rtmo/sidecar.py still builds this content, and tests/test_rtmo.py compares it with this file.
 ---
 schema_version: vNEXT

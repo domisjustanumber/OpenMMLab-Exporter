@@ -12,7 +12,7 @@ methods raise ``NotImplementedError``, because no pass can use a value from them
 plain data: ``onnx_input``, ``category_map``, ``thresholds``, ``reference_ap`` (``None``),
 ``notes`` (both ``None``), ``subject_block`` and ``model_block``.
 
-``sidecar`` is False (decision 0040). The pipeline writes no sidecar for this family for now.
+``sidecar`` is False (decision 0050). The pipeline writes no sidecar for this family for now.
 ``sidecar_filename`` and ``sidecar`` stay, because the interface requires them and the later sidecar
 round uses them.
 
@@ -181,7 +181,7 @@ class RtmoAdapter:
     def sidecar(self, artifacts: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         """Build the sidecar content from the valid artifacts. No directory scan.
 
-        The pipeline does not call this method while ``capabilities["sidecar"]`` is False (decision 0040).
+        The pipeline does not call this method while ``capabilities["sidecar"]`` is False (decision 0050).
         """
         return build_sidecar(artifacts)
 

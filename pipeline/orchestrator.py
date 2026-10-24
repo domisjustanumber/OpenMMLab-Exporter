@@ -82,7 +82,7 @@ EXPORT_ONLY_REASON = (
 )
 NO_SIDECAR_REASON = (
     "{family}: no sidecar. The adapter sets capabilities['sidecar'] to False while the sidecar spec of "
-    "this family is pending (decision 0040), so the run writes no {filename}."
+    "this family is pending (decision 0050), so the run writes no {filename}."
 )
 EARLIER_SIDECAR_REASON = (
     "{family}: {filename} from an earlier run is on disk. The run does not write it and does not remove "

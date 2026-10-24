@@ -6,8 +6,9 @@ This module uses ASD-STE100 Simplified Technical English.
 package does not import ``pipeline``, ``onnx_runtime``, ``onnxruntime`` or ``skellybench``. Every
 value that crosses the boundary is plain data.
 
-The family is export only (D6): ``capabilities`` has both flags False. The accuracy methods exist
-because the interface requires them. These raise ``NotImplementedError`` because nothing meaningful
+The family is export only (D6): ``accuracy`` and ``performance`` are False. ``sidecar`` is False too:
+the sidecar spec of the family is pending (decision 0050), so the pipeline writes no sidecar for it
+for now. The accuracy methods exist because the interface requires them. These raise ``NotImplementedError`` because nothing meaningful
 exists for them: ``source_key``, ``run_source_validation``, ``evaluation``, ``dataset`` and
 ``category_map``.
 These return data: ``onnx_input``, ``onnx_decode`` (the sidecar declaration), ``thresholds`` and
@@ -37,7 +38,7 @@ class RtmwAdapter:
     """The adapter of the ``rtmw-wholebody133`` family (M, L and X at 256x192; L and X at 384x288)."""
 
     family = FAMILY
-    capabilities = {"accuracy": False, "performance": False, "sidecar": True}
+    capabilities = {"accuracy": False, "performance": False, "sidecar": False}
     precisions = ("fp32", "fp16")
 
     def __init__(self, image_weights: Callable[[], Mapping[str, str]] | None = None) -> None:

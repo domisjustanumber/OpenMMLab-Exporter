@@ -29,7 +29,7 @@ class Capabilities(TypedDict):
 
     An export-only family has ``accuracy`` and ``performance`` set to False. ``sidecar`` is optional.
     Its default is True (:data:`CAPABILITY_DEFAULTS`). An adapter sets ``sidecar`` to False while the
-    sidecar spec of its family is pending (decision 0040). The run then writes no sidecar for the family.
+    sidecar spec of its family is pending (decision 0050). The run then writes no sidecar for the family.
     """
 
     accuracy: bool

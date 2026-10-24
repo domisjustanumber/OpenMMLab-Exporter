@@ -50,15 +50,17 @@ superseded rather than rewriting history.
 | [0037](0037-openvino-gpu-device-only.md) | Pass only the OpenVINO GPU device to the session (removes two ORT warnings and a silent CPU risk); the iGPU speed has two states, so fp16 is not slower than fp32 | accepted; corrects the fp16 reading of [0034](0034-stage-timings-and-dataset.md) and [0035](0035-published-artifact-reuse-and-p8-reexport.md) |
 | [0038](0038-plans-local-only.md) | `plans/` is a local working folder; the migration decisions D1 to D32 move to [migration-decisions.md](migration-decisions.md); `AGENTS.md` is the single agent instructions file | accepted |
 | [0039](0039-keypoint-model-id-format.md) | Keypoint model ids are `{family}-{keypoints}[-{training}]` in `{family}/{keypoints}/`: RTMW is `rtmw-wholebody133`, RTMO body7 is `rtmo-coco17-body7`; skellytracker has not accepted the format | accepted; supersedes the RTMW and RTMO ids and folders of [0004](0004-channel-order-per-family.md), [0019](0019-rtmw-real-export-sidecar-contract.md), [0020](0020-rtmo-sidecar-contract.md) and [0025](0025-pose-export-only-and-rtmo.md) and the family names of D6 and D26 |
-| [0040](0040-rtmo-model-only-sidecar-switch.md) | RTMO exports the model only: the adapter capability `sidecar` (optional, default True) is False for RTMO, so the run writes no RTMO sidecar while its spec is pending; the run never removes an earlier sidecar | accepted; supersedes in part [0025](0025-pose-export-only-and-rtmo.md) and D6; amends the "Sidecar" section of `pipeline/ARTIFACT_CONTRACT.md` |
+| [0040](0040-rtmo-model-only-sidecar-switch.md) | RTMO exports the model only: the adapter capability `sidecar` (optional, default True) is False for RTMO, so the run writes no RTMO sidecar while its spec is pending; the run never removes an earlier sidecar | superseded by [0050](0050-no-sidecar-while-spec-pending.md) |
 | [0041](0041-rtmw-wrist-gate.md) | The RTMW raw wrist score is a suitable `score_gate` value for the hand ROI refiner at every size, fp32 and fp16, with one threshold for each size; the decoded RTMW visibility is dropped for all sizes; H3 confirmed on COCO-WholeBody | evidence; only for persons that Holistic can track (36.6 % of the hands) |
 | [0042](0042-sidecar-source-and-artifact-hashes.md) | The sidecar has a top-level `source` (written by the pipeline) and the `sha256` of each artifact; the pipeline checks each hash before it writes the file | accepted; amends the "Sidecar" section of `pipeline/ARTIFACT_CONTRACT.md` |
+| [0050](0050-no-sidecar-while-spec-pending.md) | No family writes a sidecar while its sidecar intake is not `describes`: `rtmdet-person`, RTMW and RTMO set `capabilities["sidecar"]` to False | accepted; supersedes [0040](0040-rtmo-model-only-sidecar-switch.md) in full; amends the "Sidecar" section of `pipeline/ARTIFACT_CONTRACT.md` |
 
 ## Open work
 
 The schema-3 migration (decisions D1 to D32 in [migration-decisions.md](migration-decisions.md))
 resolves the ΔAP enforcement, the torch dependency and the cache hygiene items below. It also
-adds RTMO to the export matrix. Its decisions are recorded in 0021 to 0037. New entries start at 0043.
+adds RTMO to the export matrix. Its decisions are recorded in 0021 to 0037. New entries start at 0052. Parallel branches hold 0040 to 0051: check every
+branch before you take a number.
 
 Still open after the migration:
 

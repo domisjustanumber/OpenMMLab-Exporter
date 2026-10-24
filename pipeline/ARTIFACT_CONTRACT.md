@@ -71,8 +71,8 @@ does not contain family rules.
 - Each run writes the sidecar of each family after the model reports, also for an export-only
   family, unless the adapter sets `capabilities["sidecar"]` to False.
 - `capabilities["sidecar"]` is optional. The default is True. An adapter sets it to False while the
-  sidecar spec of its family is pending (decision 0040). Then the run writes no sidecar for that
-  family and gives a warning in the run summary. The run does not remove a sidecar of an earlier run.
+  sidecar spec of its family is pending (decision 0050). Then the run writes no sidecar for that
+  family and gives a warning in the run summary. Today all three families set it to False. The run does not remove a sidecar of an earlier run.
 - An adapter with `sidecar` False keeps `sidecar_filename()` and `sidecar()`. The pipeline does not
   call them to write a file.
 - The pipeline finds the artifacts by the adapter stems, for each identity, precision and batch.

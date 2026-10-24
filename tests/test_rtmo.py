@@ -61,7 +61,7 @@ def test_adapter_satisfies_the_family_interface() -> None:
 
 
 def test_rtmo_writes_no_sidecar_for_now() -> None:
-    """Decision 0040: the pipeline writes no RTMO sidecar. The sidecar methods stay for a later round."""
+    """Decision 0050: the pipeline writes no RTMO sidecar. The sidecar methods stay for a later round."""
     from pipeline.orchestrator import has
 
     assert ADAPTER.capabilities["sidecar"] is False

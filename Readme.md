@@ -5,16 +5,16 @@ This document uses ASD-STE100 Simplified Technical English.
 OpenMMLab-Exporter converts OpenMMLab models to ONNX.
 It writes fp32 and fp16 artifacts with a static batch size.
 It writes one skellytracker sidecar beside the artifacts for each model family that declares one.
-RTMO writes no sidecar for now (decision 0040).
+No family writes a sidecar for now, because each sidecar spec is pending (decision 0050).
 
 | Family | Models | What the exporter does |
 |---|---|---|
 | `rtmdet-person` | nano (320x320), medium (640x640) | Export, accuracy on COCO val2017, performance, model reports |
 | `rtmw-wholebody133` | m, l-256, x-256 (256x192), l-384, x-384 (384x288) | Export only |
-| `rtmo-coco17-body7` | t (416x416), s, m, l (640x640) | Export only, no sidecar |
+| `rtmo-coco17-body7` | t (416x416), s, m, l (640x640) | Export only |
 
 Pose families are export only until skellybench supports pose scoring (decision D6).
-`rtmw-wholebody133` gets artifacts and a sidecar. `rtmo-coco17-body7` gets artifacts only (decision 0040).
+They get artifacts only (decision 0050).
 They get no accuracy report, no performance report and no model report. The run summary tells why.
 
 > **Legacy reports.** `exports/` still holds reports and artifacts from before schema 3.
@@ -264,7 +264,7 @@ report. `--force` on fp32 also makes again the fp16 child that is on disk.
 ```text
 exports/
 ├── detectors/object_detectors/rtmdet-person/
-│   ├── rtmdet-person.yaml                          sidecar
+│   ├── rtmdet-person.yaml                          sidecar (none for now, decision 0050)
 │   ├── rtmdet-person.overview.html                 family overview
 │   ├── rtmdet-person-nano_b3_fp32.onnx
 │   ├── rtmdet-person-nano_b3_fp32.model.json/.html
@@ -274,8 +274,8 @@ exports/
 │   │   ├── <subject>.accuracy.cuda.<run_id>.predictions.json
 │   │   └── <subject>.performance.<slug>.<run_id>.json/.html
 │   └── superseded/<created_run_id>/                (only after --force)
-├── detectors/keypoint_detectors/rtmw/wholebody133/ ONNX files + rtmw-wholebody133.yaml
-├── detectors/keypoint_detectors/rtmo/coco17/       ONNX files only (no sidecar, decision 0040)
+├── detectors/keypoint_detectors/rtmw/wholebody133/ ONNX files only (no sidecar for now, decision 0050)
+├── detectors/keypoint_detectors/rtmo/coco17/       ONNX files only (no sidecar for now, decision 0050)
 └── runs/<run_id>.html                              run summary
 
 build/                                              disposable
@@ -439,9 +439,10 @@ lists only the valid artifacts. It leaves out an artifact whose accuracy compari
 artifact made from it. Do not edit a sidecar by hand.
 
 A family can set `capabilities["sidecar"]` to False while its sidecar spec is pending. Then the run
-writes no sidecar for it, and the run summary tells why. RTMO does this for now (decision
-[0040](notes/decisions/0040-rtmo-model-only-sidecar-switch.md)). The RTMO item below describes the
-content that `rtmo/sidecar.py` builds for a later round.
+writes no sidecar for it, and the run summary tells why. All three families do this for now (decision
+[0050](notes/decisions/0050-no-sidecar-while-spec-pending.md)). A family writes its sidecar again when
+its sidecar intake has the verdict `describes`. The items below describe the content that each
+`sidecar.py` builds for that later round.
 
 The `model_id` of a pose family is `{family}-{keypoints}` or `{family}-{keypoints}-{training}`
 (decision [0039](notes/decisions/0039-keypoint-model-id-format.md)). `{keypoints}` is the keypoint

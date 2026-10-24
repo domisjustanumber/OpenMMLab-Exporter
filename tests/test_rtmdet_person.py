@@ -50,7 +50,7 @@ def adapter():
 def test_adapter_satisfies_the_family_interface() -> None:
     assert check_adapter(ADAPTER) == []
     assert ADAPTER.family == "rtmdet-person"
-    assert ADAPTER.capabilities == {"accuracy": True, "performance": True, "sidecar": True}
+    assert ADAPTER.capabilities == {"accuracy": True, "performance": True, "sidecar": False}  # decision 0050
     assert ADAPTER.precisions == ("fp32", "fp16")
 
 

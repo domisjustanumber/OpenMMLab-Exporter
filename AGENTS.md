@@ -11,7 +11,8 @@ The models are the person-only RTMDet detectors (`rtmdet-person`), RTMW whole-bo
 (`rtmw-wholebody133`) and RTMO pose models (`rtmo-coco17-body7`).
 Only `rtmdet-person` has accuracy and performance passes. The pose families export only (D6).
 The program writes skellybench schema-3 reports, run summaries, a family overview and one skellytracker
-sidecar for each family that declares one. RTMO writes no sidecar for now (decision 0040).
+sidecar for each family that declares one. No family writes a sidecar for now: each sidecar spec is
+pending (decision 0050).
 The only entry point is `export_all.py`. Run `uv run python export_all.py --help`.
 
 | Path | Role |
@@ -119,7 +120,7 @@ are independent copies of the letterbox. If you change one, change the other in 
 - Do not edit or delete files in `exports/` or `build/` by hand. Use `--force`.
 - Save Playwright screenshots to `temp/playwright/`. Do not save them in the repository root.
 - Commit source changes and test changes in one logical change.
-- A family whose sidecar spec is pending sets `capabilities["sidecar"]` to False (decision 0040). Do not
+- A family whose sidecar spec is pending sets `capabilities["sidecar"]` to False (decision 0050). Do not
   write its sidecar on another path.
 
 ## 7. Decision Log
