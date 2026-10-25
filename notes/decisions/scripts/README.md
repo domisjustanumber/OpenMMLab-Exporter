@@ -53,6 +53,7 @@ host pipeline itself has no torch (D13): never add the `evidence` group to a pip
 | `rtmw_wrist_gate_blazepose.py` | BlazePose wrist visibility of MediaPipe Holistic for each person ([0041](../0041-rtmw-wrist-gate.md)) | host CPU, an isolated environment with `mediapipe` 1.1.1 |
 | `rtmw_wrist_gate_handedness.py` | H3: the hand landmark label `Right` against COCO-WholeBody ([0041](../0041-rtmw-wrist-gate.md)) | part `pose` in the `mediapipe` environment; part `hands` on the host GPU with `uv run` |
 | `rtmw_wrist_gate_analyse.py` | AUC, thresholds, fp16 checks and the verdicts ([0041](../0041-rtmw-wrist-gate.md)) | host, `uv run`, numpy only |
+| `hand_handedness_upstream.py` | H3 with the upstream MediaPipe `HandLandmarker`; the two hand model files compared ([0052](../0052-hand-handedness-upstream.md)) | `uv run --script` (inline `mediapipe` 1.1.1 and `tflite`), host CPU |
 | `rtmo_sidecar_probe.py` | RTMO graph shapes, candidate-sidecar checks and `BottomupResize` vs spec letterbox/`fit` ([0020](../0020-rtmo-sidecar-contract.md)) | in the container, repo at `/repo`, COCO images mounted |
 
 Command-line arguments are documented in each script's docstring. Paths passed at the time

@@ -54,6 +54,7 @@ superseded rather than rewriting history.
 | [0041](0041-rtmw-wrist-gate.md) | The RTMW raw wrist score is a suitable `score_gate` value for the hand ROI refiner at every size, fp32 and fp16, with one threshold for each size; the decoded RTMW visibility is dropped for all sizes; H3 confirmed on COCO-WholeBody | evidence; only for persons that Holistic can track (36.6 % of the hands) |
 | [0042](0042-sidecar-source-and-artifact-hashes.md) | The sidecar has a top-level `source` (written by the pipeline) and the `sha256` of each artifact; the pipeline checks each hash before it writes the file | accepted; amends the "Sidecar" section of `pipeline/ARTIFACT_CONTRACT.md` |
 | [0050](0050-no-sidecar-while-spec-pending.md) | No family writes a sidecar while its sidecar intake is not `describes`: `rtmdet-person`, RTMW and RTMO set `capabilities["sidecar"]` to False | accepted; supersedes [0040](0040-rtmo-model-only-sidecar-switch.md) in full; amends the "Sidecar" section of `pipeline/ARTIFACT_CONTRACT.md` |
+| [0052](0052-hand-handedness-upstream.md) | The MediaPipe hand label `Right` names the right hand of the person in an image that is not mirrored: upstream `HandLandmarker` +0.861 / −0.862; the legacy and Tasks label maps are opposite, so the legacy "mirrored" sentence agrees | evidence; extends [0041](0041-rtmw-wrist-gate.md) (H3) |
 
 ## Open work
 
