@@ -56,6 +56,8 @@ host pipeline itself has no torch (D13): never add the `evidence` group to a pip
 | `hand_handedness_upstream.py` | H3 with the upstream MediaPipe `HandLandmarker`; the two hand model files compared ([0052](../0052-hand-handedness-upstream.md)) | `uv run --script` (inline `mediapipe` 1.1.1 and `tflite`), host CPU |
 | `rtmdet_nms_clamp_parity.py` | Parity of the nms-clamp-order sidecar proposal on rtmdet-person (gates a to e, the host-decoder control, the export error and the preprocessed input; plan T28 N5) | host GPU, `uv run python` from the repo root; starts the worker |
 | `rtmdet_nms_clamp_parity_worker.py` | The mmdet 3.3.0 test pipeline, the preprocessed tensor and the PyTorch pre-NMS rows for each image | in the container, repo read-only at `/repo`, COCO and the output folder mounted |
+| `interim_vitpose_export.py` | Interim fp32 ONNX exports of `vitpose-coco25` and `vitposepp-wholebody133` (s, b, l), only for sidecar parity: strict key load, two exports with equal graph SHA-256, batch fix on the host | host, `uv run python`; starts the worker |
+| `interim_vitpose_export_worker.py` | ViTAE model build, strict `.pth` load and `torch.onnx.export` (opset 11) | in the scratch ViTAE image (Python 3.8, torch 1.9 CPU), repo read-only at `/repo`, weights mounted |
 | `rtmo_sidecar_probe.py` | RTMO graph shapes, candidate-sidecar checks and `BottomupResize` vs spec letterbox/`fit` ([0020](../0020-rtmo-sidecar-contract.md)) | in the container, repo at `/repo`, COCO images mounted |
 
 Command-line arguments are documented in each script's docstring. Paths passed at the time
