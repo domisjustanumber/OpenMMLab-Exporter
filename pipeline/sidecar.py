@@ -10,10 +10,15 @@ failed. ``adapter.sidecar`` builds the content. This module writes it as YAML.
 
 The run writes the sidecar after the model reports. A partial run keeps the sizes and batches that
 are already on disk.
+
+The pipeline adds the top-level ``source``: the package name and the version of this exporter. Before
+it writes the file, it checks that each artifact of the sidecar has the ``sha256`` of the file that
+it found (decision 0042).
 """
 
 from __future__ import annotations
 
+import importlib.metadata
 import logging
 import re
 from collections.abc import Mapping
@@ -28,6 +33,8 @@ from report_core import atomic_write_text, sha256_file
 LOGGER = logging.getLogger("openmmlab_exporter")
 
 _BATCH_PROBE = 987654321
+
+SOURCE_NAME = "openmmlab-exporter"
 
 
 def _stem_pattern(adapter: Any, identity: Any, precision: str) -> re.Pattern[str]:
@@ -77,6 +84,35 @@ def discover_artifacts(
     return found
 
 
+def sidecar_source() -> dict[str, str]:
+    """Return the top-level ``source`` of each sidecar of this exporter."""
+    return {"name": SOURCE_NAME, "version": importlib.metadata.version(SOURCE_NAME)}
+
+
+def with_source(document: Mapping[str, Any]) -> dict[str, Any]:
+    """Return *document* with ``source`` after ``schema_version``, or first if it has no version."""
+    if "source" in document:
+        raise ValueError("the adapter must not write source: the pipeline writes it")
+    result: dict[str, Any] = {} if "schema_version" in document else {"source": sidecar_source()}
+    for key, value in document.items():
+        result[key] = value
+        if key == "schema_version":
+            result["source"] = sidecar_source()
+    return result
+
+
+def check_artifact_hashes(document: Mapping[str, Any], artifacts: list[Mapping[str, Any]]) -> None:
+    """Raise ``ValueError`` when an artifact of *document* does not have the hash of its file."""
+    expected = {Path(entry["path"]).name: entry["sha256"] for entry in artifacts}
+    for size_key, size in (document.get("sizes") or {}).items():
+        for batch_key, group in size["onnx"]["batch_artifacts"].items():
+            for precision, artifact in group["precision_artifacts"].items():
+                name = artifact.get("filename")
+                if name not in expected or artifact.get("sha256") != expected[name]:
+                    raise ValueError(f"sidecar artifact {size_key}/{batch_key}/{precision} ({name}) "
+                                     f"does not have the sha256 of its file")
+
+
 def render_sidecar(document: Mapping[str, Any]) -> str:
     """Return the sidecar YAML text."""
     return yaml.safe_dump(dict(document), explicit_start=True, sort_keys=False, width=120)
@@ -94,8 +130,10 @@ def write_family_sidecar(
     if not artifacts:
         LOGGER.warning("sidecar of %s not written: no valid artifacts", adapter.family)
         return None
-    document = adapter.sidecar(artifacts)
+    document = with_source(adapter.sidecar(artifacts))
+    check_artifact_hashes(document, artifacts)
     return atomic_write_text(family_dir / adapter.sidecar_filename(), render_sidecar(document))
 
 
-__all__ = ["discover_artifacts", "render_sidecar", "write_family_sidecar"]
+__all__ = ["SOURCE_NAME", "check_artifact_hashes", "discover_artifacts", "render_sidecar", "sidecar_source",
+           "with_source", "write_family_sidecar"]

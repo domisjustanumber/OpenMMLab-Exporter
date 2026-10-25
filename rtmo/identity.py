@@ -10,6 +10,21 @@ The values here come from the configs, the model-zoo metafile ``rtmo_body7.yml``
 ``mmdeploy-convert/download_files.py``. A test compares them with the configs. The checkpoint URL
 is not stored here: ``rtmo.adapter`` reads it from the download manifest, so that the manifest
 stays the only source.
+
+The sidecar ``model_id`` is ``rtmo-coco17-body7`` (decision 0039). The format is
+``{family}-{keypoints}`` for the only model or the default model of a keypoint output, and
+``{family}-{keypoints}-{training}`` for the other models with the same keypoint output:
+
+- The family is ``rtmo``.
+- The keypoint output is ``coco17``: the COCO keypoint set with 17 points.
+- The training dataset is ``body7``, from the upstream config folder ``rtmo/body7/``.
+
+Upstream RTMO has more than one model with the COCO-17 output. The model trained only on COCO is the
+default model of ``coco17``. It gets the bare id ``rtmo-coco17``. This exporter does not export it. The
+body7 models use a different training set, so they need the third token ``body7``. The id of the
+CrowdPose model is ``rtmo-crowdpose14``. This exporter does not export it. The sidecar folder is
+``rtmo/coco17/``, and the id starts with that folder pair. skellytracker has not accepted this format.
+Its gap record 0025 still proposes a suffix after the part (``{family}-{part}``).
 """
 
 from __future__ import annotations
@@ -21,11 +36,11 @@ from exporter.models import MMDEPLOY_DIR
 
 from .keypoints import KEYPOINT_COUNT
 
-FAMILY = "rtmo-body7"
+FAMILY = "rtmo-coco17-body7"
 FAMILY_DISPLAY_NAME = "RTMO Body7"
-SIDECAR_FILENAME = "rtmo-body7.yaml"
-FAMILY_BRANCH = Path("detectors/keypoint_detectors/rtmo/body7")
-"""The family directory under the exports root."""
+SIDECAR_FILENAME = "rtmo-coco17-body7.yaml"
+FAMILY_BRANCH = Path("detectors/keypoint_detectors/rtmo/coco17")
+"""The family directory under the exports root: family ``rtmo``, keypoints ``coco17`` (decision 0039)."""
 
 MODEL_CFG_DIR = MMDEPLOY_DIR / "model_cfgs"
 DEPLOY_CFG_DIR = MMDEPLOY_DIR / "deploy_cfgs"
@@ -93,7 +108,7 @@ class RtmoIdentity:
 IDENTITIES: tuple[RtmoIdentity, ...] = (
     RtmoIdentity(
         size_key="t",
-        model_id="rtmo-body7-t",
+        model_id="rtmo-coco17-body7-t",
         display_name="RTMO Body7 T",
         input_height=416,
         input_width=416,
@@ -105,7 +120,7 @@ IDENTITIES: tuple[RtmoIdentity, ...] = (
     ),
     RtmoIdentity(
         size_key="s",
-        model_id="rtmo-body7-s",
+        model_id="rtmo-coco17-body7-s",
         display_name="RTMO Body7 S",
         input_height=640,
         input_width=640,
@@ -117,7 +132,7 @@ IDENTITIES: tuple[RtmoIdentity, ...] = (
     ),
     RtmoIdentity(
         size_key="m",
-        model_id="rtmo-body7-m",
+        model_id="rtmo-coco17-body7-m",
         display_name="RTMO Body7 M",
         input_height=640,
         input_width=640,
@@ -129,7 +144,7 @@ IDENTITIES: tuple[RtmoIdentity, ...] = (
     ),
     RtmoIdentity(
         size_key="l",
-        model_id="rtmo-body7-l",
+        model_id="rtmo-coco17-body7-l",
         display_name="RTMO Body7 L",
         input_height=640,
         input_width=640,
@@ -145,7 +160,7 @@ BY_SIZE = {identity.size_key: identity for identity in IDENTITIES}
 
 
 def artifact_stem(identity: RtmoIdentity, batch: int, precision: str) -> str:
-    """Return the artifact file stem, for example ``rtmo-body7-m_b3_fp32``."""
+    """Return the artifact file stem, for example ``rtmo-coco17-body7-m_b3_fp32``."""
     return f"{identity.model_id}_b{batch}_{precision}"
 
 

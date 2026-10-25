@@ -26,7 +26,7 @@ from rtmo.keypoints import COCO17_EDGES, COCO17_TRACKED_POINTS
 from tests._graphs import bottom_up_pose_graph as _bottom_up_pose_graph
 
 REPO = Path(__file__).resolve().parent.parent
-UPSTREAM_YAML = REPO / "notes" / "decisions" / "rtmo-body7.yaml"
+UPSTREAM_YAML = REPO / "notes" / "decisions" / "rtmo-coco17-body7.yaml"
 T = BY_SIZE["t"]
 M = BY_SIZE["m"]
 WEIGHTS = {identity.weights: f"{index}" * 64 for index, identity in enumerate(IDENTITIES)}
@@ -55,16 +55,25 @@ def _config_value(identity, name: str):
 
 def test_adapter_satisfies_the_family_interface() -> None:
     assert check_adapter(ADAPTER) == []
-    assert ADAPTER.family == "rtmo-body7"
-    assert ADAPTER.capabilities == {"accuracy": False, "performance": False}
+    assert ADAPTER.family == "rtmo-coco17-body7"
+    assert ADAPTER.capabilities == {"accuracy": False, "performance": False, "sidecar": False}
     assert ADAPTER.precisions == ("fp32", "fp16")
+
+
+def test_rtmo_writes_no_sidecar_for_now() -> None:
+    """Decision 0050: the pipeline writes no RTMO sidecar. The sidecar methods stay for a later round."""
+    from pipeline.orchestrator import has
+
+    assert ADAPTER.capabilities["sidecar"] is False
+    assert has(ADAPTER, "sidecar") is False
+    assert ADAPTER.sidecar_filename() == "rtmo-coco17-body7.yaml"
 
 
 def test_identities_and_sizes() -> None:
     assert [i.size_key for i in ADAPTER.identities()] == ["t", "s", "m", "l"]
     assert [ADAPTER.size_rank(i) for i in IDENTITIES] == [0, 1, 2, 3]
     assert [(i.input_height, i.input_width) for i in IDENTITIES] == [(416, 416)] + [(640, 640)] * 3
-    assert (M.model_id, M.display_name) == ("rtmo-body7-m", "RTMO Body7 M")
+    assert (M.model_id, M.display_name) == ("rtmo-coco17-body7-m", "RTMO Body7 M")
     assert M.weights == "rtmo-m_16xb16-600e_body7-640x640-39e78cc4_20231211.pth"
     assert len({i.size_key for i in IDENTITIES}) == 4
 
@@ -107,10 +116,25 @@ def test_published_ap_matches_the_model_zoo_metafile() -> None:
 
 
 def test_layout_and_stems(tmp_path: Path) -> None:
-    assert ADAPTER.family_dir(tmp_path) == tmp_path / "detectors" / "keypoint_detectors" / "rtmo" / "body7"
-    assert ADAPTER.artifact_stem(T, 3, "fp32") == "rtmo-body7-t_b3_fp32"
-    assert ADAPTER.artifact_stem(M, 1, "fp16") == "rtmo-body7-m_b1_fp16"
-    assert ADAPTER.sidecar_filename() == "rtmo-body7.yaml"
+    assert ADAPTER.family_dir(tmp_path) == tmp_path / "detectors" / "keypoint_detectors" / "rtmo" / "coco17"
+    assert ADAPTER.artifact_stem(T, 3, "fp32") == "rtmo-coco17-body7-t_b3_fp32"
+    assert ADAPTER.artifact_stem(M, 1, "fp16") == "rtmo-coco17-body7-m_b1_fp16"
+    assert ADAPTER.sidecar_filename() == "rtmo-coco17-body7.yaml"
+
+
+def test_model_id_is_family_keypoints_training(tmp_path: Path) -> None:
+    """Decision 0039: ``{family}-{keypoints}-{training}``, with family and keypoints from the two folders.
+
+    body7 is not the default COCO-17 model of RTMO (that is the COCO-only ``rtmo-coco17``), so the id
+    has the training token.
+    """
+    family, keypoints = ADAPTER.family_dir(tmp_path).parts[-2:]
+    assert (family, keypoints) == ("rtmo", "coco17")
+    assert re.fullmatch(r"[a-z]+[0-9]+", keypoints)  # a set name, then its point count
+    assert int(re.search(r"[0-9]+$", keypoints).group()) == len(COCO17_TRACKED_POINTS)
+    assert ADAPTER.family == f"{family}-{keypoints}-body7"
+    assert ADAPTER.sidecar_filename() == f"{ADAPTER.family}.yaml"
+    assert all(i.model_id == f"{ADAPTER.family}-{i.size_key}" for i in IDENTITIES)
 
 
 def test_keypoints_are_the_coco17_person_keypoints() -> None:
@@ -219,7 +243,7 @@ def test_export_raw_runs_the_worker_and_specializes_without_a_cut(adapter, tmp_p
     monkeypatch.setattr(docker_runner, "run_worker", fake)
     result = adapter.export_raw(T, 3, tmp_path)
 
-    assert result["path"] == tmp_path / "raw" / "rtmo-body7-t_b3_fp32.onnx"
+    assert result["path"] == tmp_path / "raw" / "rtmo-coco17-body7-t_b3_fp32.onnx"
     script, args = calls[0]
     options = dict(zip(args[::2], args[1::2]))
     assert script == "export_fp32.py"
@@ -361,12 +385,12 @@ def test_accuracy_methods_follow_d6(tmp_path: Path) -> None:
 
 def test_report_blocks() -> None:
     subject = ADAPTER.subject_block(T, 3, "fp16")
-    assert subject["subject_id"] == "rtmo-body7-t_b3_fp16" == ADAPTER.artifact_stem(T, 3, "fp16")
+    assert subject["subject_id"] == "rtmo-coco17-body7-t_b3_fp16" == ADAPTER.artifact_stem(T, 3, "fp16")
     assert subject["format"] == "onnx" and subject["input"] == {"width": 416, "height": 416}
     source = ADAPTER.subject_block(T, None, None)
-    assert source["subject_id"] == "rtmo-body7-t_source" and source["batch_agnostic"] is True
+    assert source["subject_id"] == "rtmo-coco17-body7-t_source" and source["batch_agnostic"] is True
     block = ADAPTER.model_block(M, 3, "fp32")
-    assert block["variant"] == {"family": "rtmo-body7", "size": "m", "size_rank": 2, "precision": "fp32", "batch_size": 3}
+    assert block["variant"] == {"family": "rtmo-coco17-body7", "size": "m", "size_rank": 2, "precision": "fp32", "batch_size": 3}
     assert [o["name"] for o in block["outputs"]] == ["dets", "keypoints"]
     assert block["outputs"][1]["shape"] == [3, None, 17, 3]
     assert block["decode"]["selection"] == "none"

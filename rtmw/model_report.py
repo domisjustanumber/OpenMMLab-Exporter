@@ -25,7 +25,7 @@ ONNX_FORMAT = "onnx"
 DECODE_KEY = "simcc"
 """The decoder name of the sidecar ``pose.decode.method``. ``onnx_runtime`` has no decoder for it."""
 
-D6_MESSAGE = "rtmw-wholebody is an export-only family (D6): it has no {what}"
+D6_MESSAGE = "rtmw-wholebody133 is an export-only family (D6): it has no {what}"
 
 # Comparison thresholds (D5). No pass uses them while the family is export only. They are the values
 # of the other families, so that a later accuracy phase starts from the plan.

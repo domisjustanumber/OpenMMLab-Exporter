@@ -2,9 +2,17 @@
 
 This package uses ASD-STE100 Simplified Technical English.
 
-The package is the adapter of the family `rtmo-body7` (sizes t, s, m, l). It is export only (D6):
-it exports fp32 and fp16 artifacts and writes the sidecar `rtmo-body7.yaml`. It has no accuracy
-pass and no performance pass. `capabilities` is `{"accuracy": False, "performance": False}`.
+The package is the adapter of the family `rtmo-coco17-body7` (sizes t, s, m, l). It is export only (D6):
+it exports fp32 and fp16 artifacts. It has no accuracy pass and no performance pass. For now it is also
+model only: the pipeline writes no sidecar for it (decision 0050). `capabilities` is
+`{"accuracy": False, "performance": False, "sidecar": False}`. `sidecar.py` still builds the sidecar
+content for a later round. The model report uses its `decode_params`, and `tests/test_rtmo.py` checks
+it against `notes/decisions/rtmo-coco17-body7.yaml`.
+
+The id has the form `{family}-{keypoints}-{training}` (decision 0039): family `rtmo`, keypoint output
+`coco17`, training dataset `body7`. The COCO-only RTMO model is the default model of `coco17`, so the
+body7 models need the training token. The sidecar folder is
+`exports/detectors/keypoint_detectors/rtmo/coco17/`.
 
 The contract is in decision 0020 and in plan sections 7 and 8. The in-graph NMS stays in the graph.
 There is no NMS cut.

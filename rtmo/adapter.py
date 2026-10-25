@@ -12,6 +12,10 @@ methods raise ``NotImplementedError``, because no pass can use a value from them
 plain data: ``onnx_input``, ``category_map``, ``thresholds``, ``reference_ap`` (``None``),
 ``notes`` (both ``None``), ``subject_block`` and ``model_block``.
 
+``sidecar`` is False (decision 0050). The pipeline writes no sidecar for this family for now.
+``sidecar_filename`` and ``sidecar`` stay, because the interface requires them and the later sidecar
+round uses them.
+
 The checkpoint hashes come from the weights label of the Docker image (D24, D30). The adapter reads
 them through ``image_weights``, a function without arguments that returns ``{filename: sha256}``.
 The default reads the label of ``docker_runner.image_ref()``. The adapter reads the index once and
@@ -38,14 +42,14 @@ from .identity import (
 )
 from .sidecar import build_sidecar
 
-_NOT_IMPLEMENTED = "{what} is not implemented for rtmo-body7: pose families are export only (D6)"
+_NOT_IMPLEMENTED = "{what} is not implemented for rtmo-coco17-body7: pose families are export only (D6)"
 
 
 class RtmoAdapter:
-    """The adapter of the ``rtmo-body7`` family (t 416, s, m and l 640)."""
+    """The adapter of the ``rtmo-coco17-body7`` family (t 416, s, m and l 640)."""
 
     family = FAMILY
-    capabilities = {"accuracy": False, "performance": False}
+    capabilities = {"accuracy": False, "performance": False, "sidecar": False}
     precisions = ("fp32", "fp16")
 
     def __init__(self, image_weights: Callable[[], Mapping[str, str]] | None = None) -> None:
@@ -75,11 +79,11 @@ class RtmoAdapter:
         return identity.size_rank
 
     def family_dir(self, exports_root: Path) -> Path:
-        """Return ``<exports_root>/detectors/keypoint_detectors/rtmo/body7``."""
+        """Return ``<exports_root>/detectors/keypoint_detectors/rtmo/coco17``."""
         return Path(exports_root) / FAMILY_BRANCH
 
     def artifact_stem(self, identity: RtmoIdentity, batch: int, precision: str) -> str:
-        """Return ``rtmo-body7-<size>_b<batch>_<precision>``."""
+        """Return ``rtmo-coco17-body7-<size>_b<batch>_<precision>``."""
         return artifact_stem(identity, batch, precision)
 
     # --- source and export ---------------------------------------------------------------------
@@ -171,11 +175,14 @@ class RtmoAdapter:
 
     # --- sidecar -------------------------------------------------------------------------------
     def sidecar_filename(self) -> str:
-        """Return ``rtmo-body7.yaml``."""
+        """Return ``rtmo-coco17-body7.yaml``."""
         return SIDECAR_FILENAME
 
     def sidecar(self, artifacts: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-        """Build the sidecar content from the valid artifacts. No directory scan."""
+        """Build the sidecar content from the valid artifacts. No directory scan.
+
+        The pipeline does not call this method while ``capabilities["sidecar"]`` is False (decision 0050).
+        """
         return build_sidecar(artifacts)
 
 

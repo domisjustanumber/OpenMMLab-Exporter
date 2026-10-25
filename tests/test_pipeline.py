@@ -154,6 +154,7 @@ def test_full_run_writes_valid_reports_without_local_paths(world: World) -> None
     assert (family / "fake-det-nano_source.model.json").is_file()
     sidecar = yaml.safe_load((family / "fake-det.yaml").read_text(encoding="utf-8"))
     assert sidecar["artifacts"] == ["fake-det-nano_b3_fp16.onnx", "fake-det-nano_b3_fp32.onnx"]
+    assert sidecar["source"]["name"] == "openmmlab-exporter"
     _no_absolute_paths_and_valid(world)
     assert world.summary()["status"] == "finished"
 
@@ -564,6 +565,47 @@ def test_export_only_family_gets_a_sidecar_and_no_reports(world: World) -> None:
 def test_export_only_family_alone_needs_no_dataset(world: World, tmp_path: Path) -> None:
     world.data = tmp_path / "missing"
     assert world.run("--sizes", "nano", adapters=[world.pose]) == 0
+
+
+def _model_only_pose(world: World) -> FakeAdapter:
+    return FakeAdapter(world.settings, family="fake-pose", accuracy=False, performance=False, sidecar=False,
+                       image_weights=world.weights)
+
+
+def test_family_without_the_sidecar_capability_gets_artifacts_and_no_sidecar(world: World) -> None:
+    pose = _model_only_pose(world)
+    adapters = [world.adapter, pose]
+    assert world.run("--sizes", "nano", "--benchmark-providers", "cpu", *FAST_BENCH, adapters=adapters) == 0
+    pose_dir = world.family(pose)
+    assert (pose_dir / "fake-pose-nano_b3_fp32.onnx").is_file()
+    assert (pose_dir / "fake-pose-nano_b3_fp16.onnx").is_file()
+    assert not (pose_dir / "fake-pose.yaml").exists()
+    assert (world.family() / "fake-det.yaml").is_file()  # the default is True
+    warnings = world.summary()["warnings"]
+    assert any("fake-pose: no sidecar" in warning and "fake-pose.yaml" in warning for warning in warnings)
+    assert not any("fake-det: no sidecar" in warning for warning in warnings)
+    assert not any("earlier run" in warning for warning in warnings)
+
+
+def test_switching_the_sidecar_off_leaves_an_earlier_sidecar(world: World) -> None:
+    adapters = [world.pose]
+    assert world.run("--sizes", "nano", adapters=adapters) == 0
+    sidecar = world.family(world.pose) / "fake-pose.yaml"
+    before = sidecar.read_bytes()
+    world.pose.capabilities["sidecar"] = False
+    assert world.run("--sizes", "nano", adapters=adapters) == 0
+    assert sidecar.read_bytes() == before
+    warnings = world.summary()["warnings"]
+    assert any("fake-pose: no sidecar" in warning for warning in warnings)
+    assert any("fake-pose.yaml" in warning and "earlier run" in warning for warning in warnings)
+
+
+def test_dry_run_tells_that_a_family_writes_no_sidecar(world: World, capsys) -> None:
+    assert world.run("--sizes", "nano", "--dry-run", adapters=[world.adapter, _model_only_pose(world)]) == 0
+    output = capsys.readouterr().out
+    assert "fake-pose: no sidecar" in output
+    assert "fake-det: no sidecar" not in output
+    assert not (world.exports / "runs").exists()
 
 
 # --------------------------------------------------------------------------- devices

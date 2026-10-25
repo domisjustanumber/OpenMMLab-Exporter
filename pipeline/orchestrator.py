@@ -19,10 +19,12 @@ This module uses ASD-STE100 Simplified Technical English.
    the published-AP gate on the full dataset), then fp32, then fp16.
 8. Performance: one report for each artifact and provider.
 9. Model reports (not with ``--skip-validation`` or ``--limit``).
-10. The sidecar of each family, without blocked lineages.
+10. The sidecar of each family that declares one (``capabilities['sidecar']``, default True), without
+    blocked lineages.
 11. Render the pages and the run summary. Exit 1 when a comparison failed.
 
 Export-only families (``capabilities`` both False, D6) skip steps 7 to 9. The run summary tells why.
+A family with ``sidecar`` False gets no sidecar. The run summary tells why.
 :func:`describe_plan` does steps 1, 3 and 4 as read-only checks for ``--dry-run``.
 """
 
@@ -58,6 +60,7 @@ from .artifacts import (
     validate_artifact_file,
 )
 from .benchmark import end_to_end_protocol, run_benchmark
+from .family import CAPABILITY_DEFAULTS
 from .image import DockerImage, ImageService, ImageWeights
 from .reports import (
     blocked_artifacts,
@@ -77,11 +80,24 @@ EXPORT_ONLY_REASON = (
     "{family}: export only. Accuracy and performance are not implemented for this family (D6), "
     "so the run writes no accuracy, performance or model reports for it."
 )
+NO_SIDECAR_REASON = (
+    "{family}: no sidecar. The adapter sets capabilities['sidecar'] to False while the sidecar spec of "
+    "this family is pending (decision 0050), so the run writes no {filename}."
+)
+EARLIER_SIDECAR_REASON = (
+    "{family}: {filename} from an earlier run is on disk. The run does not write it and does not remove "
+    "it. It can list artifacts that are not current."
+)
 
 
 def has(adapter: Any, capability: str) -> bool:
-    """Return True when the adapter declares *capability* (``accuracy`` or ``performance``)."""
-    return bool((getattr(adapter, "capabilities", None) or {}).get(capability))
+    """Return the value of *capability* for the adapter (``accuracy``, ``performance`` or ``sidecar``).
+
+    A capability that the adapter does not declare takes its value from ``CAPABILITY_DEFAULTS``. An
+    unknown capability name raises ``KeyError``.
+    """
+    default = CAPABILITY_DEFAULTS[capability]
+    return bool((getattr(adapter, "capabilities", None) or {}).get(capability, default))
 
 
 def expand_specs(specs: Sequence[ArtifactSpec], *, exports_root: Path, force: bool) -> list[ArtifactSpec]:
@@ -597,11 +613,17 @@ def _model_reports(args: Any, ctx: RunContext, state: _State, specs: Sequence[Ar
 def _sidecars_and_pages(ctx: RunContext, specs: Sequence[ArtifactSpec], exports_root: Path) -> None:
     for adapter in _adapters(specs):
         family_dir = Path(adapter.family_dir(exports_root))
-        sidecar = write_family_sidecar(adapter, exports_root, blocked=blocked_artifacts(family_dir))
-        if sidecar is None:
-            ctx.warn(f"no sidecar written for {adapter.family}: no valid artifacts")
+        if not has(adapter, "sidecar"):
+            filename = adapter.sidecar_filename()
+            ctx.warn(NO_SIDECAR_REASON.format(family=adapter.family, filename=filename))
+            if (family_dir / filename).is_file():
+                ctx.warn(EARLIER_SIDECAR_REASON.format(family=adapter.family, filename=filename))
         else:
-            LOGGER.info("sidecar: %s", sidecar.name)
+            sidecar = write_family_sidecar(adapter, exports_root, blocked=blocked_artifacts(family_dir))
+            if sidecar is None:
+                ctx.warn(f"no sidecar written for {adapter.family}: no valid artifacts")
+            else:
+                LOGGER.info("sidecar: %s", sidecar.name)
         if family_dir.is_dir():
             render_family(family_dir)
 
@@ -692,6 +714,8 @@ def describe_plan(
     for adapter in _adapters(run_specs):
         if not has(adapter, "accuracy") and not has(adapter, "performance"):
             lines.append(EXPORT_ONLY_REASON.format(family=adapter.family))
+        if not has(adapter, "sidecar"):
+            lines.append(NO_SIDECAR_REASON.format(family=adapter.family, filename=adapter.sidecar_filename()))
     missing = sorted(needed - set(checkpoints))
     reasons = [f"checkpoint of {family} {size} is not in the image weights label" for family, size in missing]
     reasons += plan.container_reasons
@@ -706,7 +730,9 @@ def describe_plan(
 
 __all__ = [
     "AccuracySetup",
+    "EARLIER_SIDECAR_REASON",
     "EXPORT_ONLY_REASON",
+    "NO_SIDECAR_REASON",
     "RunPlan",
     "SourcePlan",
     "describe_plan",

@@ -6,6 +6,9 @@ This module uses ASD-STE100 Simplified Technical English.
 This package does not import ``pipeline``, ``onnx_runtime``, ``onnxruntime`` or ``skellybench``.
 Every value that crosses the boundary is plain data.
 
+``capabilities["sidecar"]`` is False: the sidecar spec of the family is pending (decision 0050). The
+pipeline writes no sidecar for this family for now. ``sidecar()`` still builds the content.
+
 The checkpoint hashes come from the weights label of the Docker image (D24, D30). The adapter reads
 them through ``image_weights``, a function without arguments that returns ``{filename: sha256}``.
 The default reads the label of ``docker_runner.image_ref()``. A test, or a pipeline that has the
@@ -37,7 +40,7 @@ class RtmdetPersonAdapter:
     """The adapter of the ``rtmdet-person`` family (nano 320, medium 640)."""
 
     family = FAMILY
-    capabilities = {"accuracy": True, "performance": True}
+    capabilities = {"accuracy": True, "performance": True, "sidecar": False}
     precisions = ("fp32", "fp16")
 
     def __init__(self, image_weights: Callable[[], Mapping[str, str]] | None = None) -> None:

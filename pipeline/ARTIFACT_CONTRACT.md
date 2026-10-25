@@ -69,12 +69,22 @@ does not contain family rules.
 ## Sidecar
 
 - Each run writes the sidecar of each family after the model reports, also for an export-only
-  family.
+  family, unless the adapter sets `capabilities["sidecar"]` to False.
+- `capabilities["sidecar"]` is optional. The default is True. An adapter sets it to False while the
+  sidecar spec of its family is pending (decision 0050). Then the run writes no sidecar for that
+  family and gives a warning in the run summary. Today all three families set it to False. The run does not remove a sidecar of an earlier run.
+- An adapter with `sidecar` False keeps `sidecar_filename()` and `sidecar()`. The pipeline does not
+  call them to write a file.
 - The pipeline finds the artifacts by the adapter stems, for each identity, precision and batch.
 - It checks each artifact with `adapter.validate_artifact` and lists only the valid ones. It skips an
   empty file and a graph that it cannot read, and it logs a warning for each skipped file.
 - It leaves out an artifact whose accuracy comparison failed, and every artifact made from it.
 - `adapter.sidecar(entries)` builds the content. The pipeline writes it as YAML to
   `<family dir>/<adapter.sidecar_filename()>`.
+- The adapter writes `filename` and `sha256` for each precision artifact. The hash is the `sha256` of
+  the entry. The adapter does not write `source`.
+- The pipeline adds the top-level `source` (`name` and `version` of this package) after
+  `schema_version`. Before it writes the file, it checks that each artifact has the `sha256` of a file
+  that it found. A failed check stops the run (decision 0042).
 - Do not edit the sidecar by hand.
 - A pre-schema-3 artifact that breaks the contract is not in the sidecar. Make it again with `--force`.

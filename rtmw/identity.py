@@ -14,6 +14,13 @@ Each checkpoint uses the config that the upstream metafile pairs it with (``rtmw
 The legacy registry used the RTMW-X configs for the L checkpoints. That kept part of each L model
 randomly initialised (decision 0032). The weights are in the Docker image under ``/data/pth``. ``rtmw.adapter`` reads the checkpoint URL from
 the download manifest, so that the manifest stays the only source.
+
+The sidecar ``model_id`` is ``rtmw-wholebody133`` (decision 0039). The format is ``{family}-{keypoints}``:
+family ``rtmw``, keypoint output ``wholebody133`` (COCO-WholeBody with 133 points). RTMW has one model line
+upstream with this output, so the id has no training token. This is true although RTMW trains on
+``cocktail14``, not on COCO-WholeBody only. The sidecar folder is ``rtmw/wholebody133/``, and the id
+starts with that folder pair. skellytracker has not accepted this format. Its gap record 0025 still
+proposes a suffix after the part (``{family}-{part}``).
 """
 
 from __future__ import annotations
@@ -23,11 +30,11 @@ from pathlib import Path
 
 from exporter.models import MMDEPLOY_DIR
 
-FAMILY = "rtmw-wholebody"
+FAMILY = "rtmw-wholebody133"
 FAMILY_DISPLAY_NAME = "RTMW WholeBody"
-SIDECAR_FILENAME = "rtmw-wholebody.yaml"
-FAMILY_BRANCH = Path("detectors/keypoint_detectors/rtmw/wholebody")
-"""The family directory under the exports root."""
+SIDECAR_FILENAME = "rtmw-wholebody133.yaml"
+FAMILY_BRANCH = Path("detectors/keypoint_detectors/rtmw/wholebody133")
+"""The family directory under the exports root: family ``rtmw``, keypoints ``wholebody133`` (decision 0039)."""
 
 MODEL_CFG_DIR = MMDEPLOY_DIR / "model_cfgs"
 DEPLOY_CFG_DIR = MMDEPLOY_DIR / "deploy_cfgs"
@@ -88,7 +95,7 @@ class RtmwIdentity:
 IDENTITIES: tuple[RtmwIdentity, ...] = (
     RtmwIdentity(
         size_key="m",
-        model_id="rtmw-wholebody-m",
+        model_id="rtmw-wholebody133-m",
         display_name="RTMW WholeBody M",
         input_height=256,
         input_width=192,
@@ -99,7 +106,7 @@ IDENTITIES: tuple[RtmwIdentity, ...] = (
     ),
     RtmwIdentity(
         size_key="l-256",
-        model_id="rtmw-wholebody-l-256",
+        model_id="rtmw-wholebody133-l-256",
         display_name="RTMW WholeBody L 256x192",
         input_height=256,
         input_width=192,
@@ -110,7 +117,7 @@ IDENTITIES: tuple[RtmwIdentity, ...] = (
     ),
     RtmwIdentity(
         size_key="x-256",
-        model_id="rtmw-wholebody-x-256",
+        model_id="rtmw-wholebody133-x-256",
         display_name="RTMW WholeBody X 256x192",
         input_height=256,
         input_width=192,
@@ -121,7 +128,7 @@ IDENTITIES: tuple[RtmwIdentity, ...] = (
     ),
     RtmwIdentity(
         size_key="l-384",
-        model_id="rtmw-wholebody-l-384",
+        model_id="rtmw-wholebody133-l-384",
         display_name="RTMW WholeBody L 384x288",
         input_height=384,
         input_width=288,
@@ -132,7 +139,7 @@ IDENTITIES: tuple[RtmwIdentity, ...] = (
     ),
     RtmwIdentity(
         size_key="x-384",
-        model_id="rtmw-wholebody-x-384",
+        model_id="rtmw-wholebody133-x-384",
         display_name="RTMW WholeBody X 384x288",
         input_height=384,
         input_width=288,
@@ -147,7 +154,7 @@ BY_SIZE = {identity.size_key: identity for identity in IDENTITIES}
 
 
 def artifact_stem(identity: RtmwIdentity, batch: int, precision: str) -> str:
-    """Return the artifact file stem, for example ``rtmw-wholebody-m_b3_fp32``."""
+    """Return the artifact file stem, for example ``rtmw-wholebody133-m_b3_fp32``."""
     return f"{identity.model_id}_b{batch}_{precision}"
 
 

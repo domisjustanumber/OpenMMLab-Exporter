@@ -8,7 +8,8 @@ caller gives the list of valid artifacts: each entry has ``identity``, ``batch``
 name, the data types and the output shapes.
 
 The sidecar declares the shared contract of the family: input, batching, outputs and decode. It
-also lists every size, batch and precision artifact. The rules are in decisions 0004, 0008 and
+also lists every size, batch and precision artifact, with the ``sha256`` of the file. The pipeline
+adds the top-level ``source`` (decision 0042). The rules are in decisions 0004, 0008 and
 0009.
 """
 
@@ -127,7 +128,7 @@ def _output_blocks(contracts: Mapping[str, Mapping[str, Any]], names: Sequence[s
 
 
 def _sizes_block(
-    per_size: Mapping[str, Mapping[int, Mapping[str, Path]]],
+    per_size: Mapping[str, Mapping[int, Mapping[str, Mapping[str, Any]]]],
     identities: Mapping[str, RtmdetPersonIdentity],
     names: Sequence[str],
 ) -> dict[str, Any]:
@@ -139,10 +140,11 @@ def _sizes_block(
         for batch, precisions in sorted(batches.items()):
             batch_artifacts[str(batch)] = {
                 "precision_artifacts": {
-                    precision: {"filename": artifact.name} for precision, artifact in sorted(precisions.items())
+                    precision: {"filename": Path(entry["path"]).name, "sha256": entry["sha256"]}
+                    for precision, entry in sorted(precisions.items())
                 }
             }
-            contract = _graph_contract(precisions[sorted(precisions)[0]])
+            contract = _graph_contract(Path(precisions[sorted(precisions)[0]]["path"]))
             shapes_by_batch[str(batch)] = [list(contract["outputs"][name]["shape"]) for name in names]
         if len(batch_artifacts) > 1:
             for batch_key, group in batch_artifacts.items():
@@ -166,7 +168,7 @@ def build_sidecar(artifacts: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     if not artifacts:
         raise SidecarError(f"no artifacts for family '{FAMILY}'")
     identity_by_size = {entry["identity"].size_key: entry["identity"] for entry in artifacts}
-    per_size: dict[str, dict[int, dict[str, Path]]] = {}
+    per_size: dict[str, dict[int, dict[str, Mapping[str, Any]]]] = {}
     contracts: dict[str, dict[str, Any]] = {}
     input_names: set[str] = set()
     output_names: set[str] | None = None
@@ -180,7 +182,7 @@ def build_sidecar(artifacts: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
             output_names = names
         elif output_names != names:
             raise SidecarError(f"{path.name}: output names {sorted(names)} do not match {sorted(output_names)}")
-        per_size.setdefault(entry["identity"].size_key, {}).setdefault(int(entry["batch"]), {})[entry["precision"]] = path
+        per_size.setdefault(entry["identity"].size_key, {}).setdefault(int(entry["batch"]), {})[entry["precision"]] = entry
         contracts[entry["precision"]] = contract
     if len(input_names) != 1:
         raise SidecarError(f"family '{FAMILY}' artifacts disagree on the input name: {sorted(input_names)}")
