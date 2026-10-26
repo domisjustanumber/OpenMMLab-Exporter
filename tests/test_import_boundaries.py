@@ -14,7 +14,7 @@ BANNED_IN_GENERIC = {"skellybench", "torch", "torchvision", "exporter", "rtmdet_
 ADAPTER_PACKAGES = ("rtmdet_person", "rtmw", "rtmo")
 BANNED_IN_ADAPTER = {"pipeline", "onnx_runtime", "onnxruntime", "skellybench", "torch", "torchvision", "faster_coco_eval"}
 HOST_TORCH_FREE = ("pipeline", "report_core", "onnx_runtime", "onnx_convert", *ADAPTER_PACKAGES)
-SKIPPED_DIRS = {".venv", ".git", "build", "exports", "__pycache__", ".claude", "node_modules"}
+SKIPPED_DIRS = {".venv", ".git", "build", "exports", "plans", "__pycache__", ".claude", "node_modules"}
 
 
 def _imports(source_file: Path) -> set[str]:

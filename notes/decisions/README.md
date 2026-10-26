@@ -55,6 +55,7 @@ superseded rather than rewriting history.
 | [0042](0042-sidecar-source-and-artifact-hashes.md) | The sidecar has a top-level `source` (written by the pipeline) and the `sha256` of each artifact; the pipeline checks each hash before it writes the file | accepted; amends the "Sidecar" section of `pipeline/ARTIFACT_CONTRACT.md` |
 | [0050](0050-no-sidecar-while-spec-pending.md) | No family writes a sidecar while its sidecar intake is not `describes`: `rtmdet-person`, RTMW and RTMO set `capabilities["sidecar"]` to False | accepted; supersedes [0040](0040-rtmo-model-only-sidecar-switch.md) in full; amends the "Sidecar" section of `pipeline/ARTIFACT_CONTRACT.md` |
 | [0052](0052-hand-handedness-upstream.md) | The MediaPipe hand label `Right` names the right hand of the person in an image that is not mirrored: upstream `HandLandmarker` +0.861 / −0.862; the legacy and Tasks label maps are opposite, so the legacy "mirrored" sentence agrees | evidence; extends [0041](0041-rtmw-wrist-gate.md) (H3) |
+| [0053](0053-pose-sidecar-parity-runs.md) | Parity runs of five pose sidecar proposals: SimCC and normalize pass; affine, flip test and heatmap fail only on the ViTPose families, because ONNX Runtime CUDA is not run-to-run deterministic on the ViT graphs (`use_deterministic_compute` fixes it) | evidence |
 
 ## Open work
 
