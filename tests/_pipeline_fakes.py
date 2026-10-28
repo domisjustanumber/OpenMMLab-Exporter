@@ -82,17 +82,26 @@ class FakeAdapter:
     precisions = ("fp32", "fp16")
 
     def __init__(self, settings: Settings, *, family: str = "fake-det", accuracy: bool = True,
-                 performance: bool = True, sidecar: bool | None = None, image_weights=None) -> None:
+                 performance: bool = True, sidecar: bool | None = None, image_weights=None,
+                 sizes: tuple[str, ...] | None = None) -> None:
         self.settings = settings
         self.family = family
         self.capabilities = {"accuracy": accuracy, "performance": performance}
         if sidecar is not None:
             self.capabilities["sidecar"] = sidecar
         self._image_weights = image_weights
-        self._identities = (
-            FakeIdentity(family, "nano", f"{family}-nano", "Fake Nano", f"{family}-nano-0123abcd.pth", 0),
-            FakeIdentity(family, "medium", f"{family}-medium", "Fake Medium", f"{family}-medium-4567abcd.pth", 1),
-        )
+        if sizes is None:
+            self._identities = (
+                FakeIdentity(family, "nano", f"{family}-nano", "Fake Nano", f"{family}-nano-0123abcd.pth", 0),
+                FakeIdentity(family, "medium", f"{family}-medium", "Fake Medium", f"{family}-medium-4567abcd.pth", 1),
+            )
+        else:
+            # *sizes* in size-rank order, for the size-selection tests (for example m, m-256, m-384).
+            self._identities = tuple(
+                FakeIdentity(family, size, f"{family}-{size}", f"Fake {size}", f"{family}-{size}-{rank:04d}abcd.pth",
+                             rank)
+                for rank, size in enumerate(sizes)
+            )
 
     # identity and layout
     def identities(self):

@@ -65,4 +65,5 @@ requires = ["hatchling>=1.32.4"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["exporter", "report_core", "onnx_runtime", "onnx_convert", "pipeline", "rtmdet_person", "rtmw", "rtmo"]
+packages = ["exporter", "report_core", "onnx_runtime", "onnx_convert", "pipeline", "rtmdet_person", "rtmw", "rtmo",
+            "rtmpose", "dwpose"]

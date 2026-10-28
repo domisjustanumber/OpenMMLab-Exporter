@@ -13,7 +13,6 @@ from pathlib import Path
 import onnx
 import pytest
 import yaml
-from onnx import helper
 
 from exporter import docker_runner
 from pipeline.family import check_adapter
@@ -21,6 +20,7 @@ from report_core.hashing import sha256_file
 from rtmw import ADAPTER, RtmwAdapter, contract, export, keypoints, model_report
 from rtmw.identity import BY_SIZE, IDENTITIES
 from rtmw.sidecar import SidecarError
+from tests._graphs import simcc_pose_model
 
 REPO = Path(__file__).resolve().parent.parent
 M = BY_SIZE["m"]
@@ -147,30 +147,9 @@ def test_export_key_covers_every_input(adapter, monkeypatch: pytest.MonkeyPatch)
     assert adapter.export_key(M, 3) != base
 
 
-def _pose_graph(identity, batch, *, batch_dim=None, in_type=onnx.TensorProto.FLOAT, outputs=None, keypoints_axis=133):
+def _pose_graph(identity, batch, *, keypoints_axis=133, **kwargs):
     """A tiny pose graph with the shapes of a real export. ``batch_dim`` set gives a dynamic batch."""
-    batch_value = batch_dim if batch_dim is not None else batch
-    bins = {"simcc_x": identity.input_width * 2, "simcc_y": identity.input_height * 2}
-    names = outputs or list(bins)
-    nodes = [
-        helper.make_node("ReduceMean", ["input"], ["mean"], axes=[1, 2, 3], keepdims=0),
-        helper.make_node("Reshape", ["mean", "shape3"], ["mean3"]),
-    ]
-    inits = [helper.make_tensor("shape3", onnx.TensorProto.INT64, [3], [0, 1, 1])]
-    infos = []
-    for name in names:
-        size = bins.get(name, 8)
-        inits.append(helper.make_tensor(f"{name}_dims", onnx.TensorProto.INT64, [3], [1, keypoints_axis, size]))
-        nodes.append(helper.make_node("Expand", ["mean3", f"{name}_dims"], [name]))
-        infos.append(helper.make_tensor_value_info(name, onnx.TensorProto.FLOAT, [batch_value, keypoints_axis, size]))
-    graph = helper.make_graph(
-        nodes, "pose",
-        [helper.make_tensor_value_info("input", in_type, [batch_value, 3, identity.input_height, identity.input_width])],
-        infos, inits,
-    )
-    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)])
-    model.ir_version = 10
-    return model
+    return simcc_pose_model(identity.input_height, identity.input_width, batch, keypoint_count=keypoints_axis, **kwargs)
 
 
 def _fake_export_worker(calls: list, identity):

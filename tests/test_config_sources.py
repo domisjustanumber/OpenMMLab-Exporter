@@ -6,9 +6,11 @@ nothing uses fails, a reference to a missing config fails, and a config missing
 from CONFIG_SOURCES.md fails so the provenance doc cannot rot.
 """
 
+from dwpose.identity import IDENTITIES as DWPOSE_IDENTITIES
 from exporter import models
 from rtmdet_person.identity import IDENTITIES as RTMDET_IDENTITIES
 from rtmo.identity import IDENTITIES as RTMO_IDENTITIES
+from rtmpose.identity import IDENTITIES as RTMPOSE_IDENTITIES
 from rtmw.identity import IDENTITIES as RTMW_IDENTITIES
 
 DOC = models.MMDEPLOY_DIR / "CONFIG_SOURCES.md"
@@ -17,7 +19,7 @@ DOC = models.MMDEPLOY_DIR / "CONFIG_SOURCES.md"
 def _referenced() -> tuple[set[str], set[str]]:
     model_cfgs: set[str] = set()
     deploy_cfgs: set[str] = set()
-    for identity in (*RTMDET_IDENTITIES, *RTMW_IDENTITIES, *RTMO_IDENTITIES):
+    for identity in (*RTMDET_IDENTITIES, *RTMW_IDENTITIES, *RTMO_IDENTITIES, *RTMPOSE_IDENTITIES, *DWPOSE_IDENTITIES):
         model_cfgs.add(identity.model_cfg)
         deploy_cfgs.add(identity.deploy_cfg)
     return model_cfgs, deploy_cfgs

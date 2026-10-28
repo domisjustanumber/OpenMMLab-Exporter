@@ -6,10 +6,20 @@ The CLI only parses the arguments, makes the family adapters, builds the size x 
 matrix and calls :func:`pipeline.execute`. ``--dry-run`` and ``--render-reports`` run before the
 pipeline. All export, accuracy, benchmark and report behavior is in the packages.
 
-Families: ``--detectors`` selects ``rtmdet_person``. ``--pose`` selects ``rtmw`` and ``rtmo`` when
-their packages exist. Without either flag, the CLI selects all families (D17). A size key selects
-that size in every selected family: ``--pose --sizes m`` selects RTMW-M and RTMO-M. A key that no
-selected family has exits 2.
+Families: ``--detectors`` selects ``rtmdet_person``. ``--pose`` selects ``rtmw``, ``rtmo``, ``rtmpose``
+and ``dwpose`` when their packages exist. Without either flag, the CLI selects all families (D17).
+
+Sizes: a size key selects that size and each size ``<key>-<suffix>`` in every selected family (this
+extends D17). ``--sizes m`` selects ``m``, ``m-256`` and ``m-384``. A full key such as ``m-256`` selects
+only that size. ``m`` does not select ``medium``, because the next character must be ``-``. A key that
+no selected family has exits 2.
+
+Models: ``--models`` selects models by size id or by pattern. A size id is ``<model_id>-<size>``, the
+``model_id`` of an identity, for example ``rtmpose-halpe26-m-256``. A pattern uses ``*`` and ``?``
+with ``fnmatch.fnmatchcase``, so the match is case-sensitive on every platform. A ``*`` also
+matches ``-``. Each size id names its family, so ``--models`` needs no role flag. ``--models`` finds
+its models in all families of ``FAMILY_PACKAGES``. ``--models`` with ``--sizes``, ``--detectors`` or
+``--pose`` exits 2. An id or a pattern with no match exits 2 and lists the known ids.
 
 Exit codes: 0 for success, 1 for a failed comparison, a lineage error, a claimed run ID or another
 condition that stops the run, 2 for invalid arguments.
@@ -18,6 +28,7 @@ condition that stops the run, 2 for invalid arguments.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import importlib
 import logging
 import sys
@@ -42,7 +53,7 @@ PRECISIONS: tuple[str, ...] = ("fp32", "fp16")
 
 FAMILY_PACKAGES: dict[str, tuple[str, ...]] = {
     "detectors": ("rtmdet_person",),
-    "pose": ("rtmw", "rtmo"),
+    "pose": ("rtmw", "rtmo", "rtmpose", "dwpose"),
 }
 """The adapter packages of each role (D17). A missing package is skipped."""
 
@@ -157,8 +168,17 @@ def build_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument("--detectors", action="store_true", help="select the detector families (rtmdet-person)")
-    parser.add_argument("--pose", action="store_true", help="select the pose families (rtmw, rtmo)")
-    parser.add_argument("--sizes", default="", help="comma list of size keys; a key selects that size in every selected family; default all")
+    parser.add_argument("--pose", action="store_true",
+                        help="select the pose families (rtmw, rtmo, rtmpose, dwpose)")
+    parser.add_argument("--sizes", default="",
+                        help="comma list of size keys; a key selects that size and each size <key>-<suffix> in "
+                             "every selected family (m selects m, m-256 and m-384, not medium); default all")
+    parser.add_argument("--models", default="",
+                        help="comma list of size ids (<model_id>-<size>, for example rtmpose-halpe26-m-256) or "
+                             "case-sensitive patterns with * and ? (a * also matches -, so one pattern can match "
+                             "more than one token); quote the list, because the shell expands an unquoted *; "
+                             "each id names its family, so it searches all families; not with --sizes, "
+                             "--detectors or --pose; default all")
     parser.add_argument("--batch", "--batches", dest="batches", default=str(DEFAULT_BATCH_SIZE),
                         help="comma list of static batch sizes")
     parser.add_argument("--fp32", action="store_true", help="export the fp32 artifact")
@@ -214,6 +234,11 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     except ValueError as exc:
         parser.error(str(exc))
     args.size_tokens = [token.strip() for token in args.sizes.split(",") if token.strip()]
+    args.model_patterns = [token.strip() for token in args.models.split(",") if token.strip()]
+    if args.size_tokens and args.model_patterns:
+        parser.error("--models and --sizes are mutually exclusive: a size id already names its size")
+    if args.model_patterns and (args.detectors or args.pose):
+        parser.error("--models does not take --detectors or --pose: a size id already names its family")
     args.precisions = _selected_precisions(args)
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be >= 1")
@@ -242,31 +267,82 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 # --- matrix -----------------------------------------------------------------------------------------
 
 
-def select_identities(adapters: Sequence[Any], tokens: Sequence[str]) -> list[tuple[Any, Any]]:
-    """Return ``(adapter, identity)`` pairs for the size *tokens*, or every identity when empty.
+def _all_pairs(adapters: Sequence[Any]) -> list[tuple[Any, Any]]:
+    """Return every ``(adapter, identity)`` pair: family order, then the identity order of the family."""
+    return [(adapter, identity) for adapter in adapters for identity in adapter.identities()]
 
-    A token selects that size in every family that has it (D17).
+
+def _select(
+    adapters: Sequence[Any],
+    items: Sequence[str],
+    selects: Callable[[Any, str], bool],
+    no_match: Callable[[str], str],
+) -> list[tuple[Any, Any]]:
+    """Return the pairs that each item selects, without duplicates, by family and then by size rank.
 
     Raises:
-        ValueError: for a size that no selected family has.
+        ValueError: with ``no_match(item)`` for an item that selects no pair.
     """
-    if not tokens:
-        return [(adapter, identity) for adapter in adapters for identity in adapter.identities()]
     chosen: list[tuple[Any, Any]] = []
-    for token in tokens:
-        matches = [
-            (adapter, identity)
-            for adapter in adapters
-            for identity in adapter.identities()
-            if identity.size_key == token
-        ]
+    for item in items:
+        matches = [pair for pair in _all_pairs(adapters) if selects(pair[1], item)]
         if not matches:
-            known = sorted({identity.size_key for adapter in adapters for identity in adapter.identities()})
-            raise ValueError(f"--sizes has an unknown size {token!r}; expected one of {known}")
+            raise ValueError(no_match(item))
         chosen.extend(match for match in matches if match not in chosen)
     order = {(id(adapter), identity.size_key): (index, adapter.size_rank(identity))
              for index, adapter in enumerate(adapters) for identity in adapter.identities()}
     return sorted(chosen, key=lambda pair: order[(id(pair[0]), pair[1].size_key)])
+
+
+def size_key_selects(size_key: str, token: str) -> bool:
+    """Return True when the ``--sizes`` *token* selects *size_key*.
+
+    The token selects the size with the same key and each size ``<token>-<suffix>``: ``m`` selects
+    ``m``, ``m-256`` and ``m-384``, but not ``medium``.
+    """
+    return size_key == token or size_key.startswith(f"{token}-")
+
+
+def select_identities(adapters: Sequence[Any], tokens: Sequence[str]) -> list[tuple[Any, Any]]:
+    """Return ``(adapter, identity)`` pairs for the size *tokens*, or every identity when empty.
+
+    A token selects that size and each size ``<token>-<suffix>`` in every family that has one (D17,
+    with the prefix rule of :func:`size_key_selects`). A full key such as ``m-256`` selects only that
+    size. The pairs are in family order, then in size-rank order.
+
+    Raises:
+        ValueError: for a token that selects no size of the selected families.
+    """
+    if not tokens:
+        return _all_pairs(adapters)
+    known = sorted({str(identity.size_key) for _adapter, identity in _all_pairs(adapters)})
+    return _select(
+        adapters,
+        tokens,
+        lambda identity, token: size_key_selects(str(identity.size_key), token),
+        lambda token: f"--sizes has an unknown size {token!r}; expected one of {known}",
+    )
+
+
+def select_models(adapters: Sequence[Any], patterns: Sequence[str]) -> list[tuple[Any, Any]]:
+    """Return ``(adapter, identity)`` pairs for the ``--models`` size ids and patterns.
+
+    An item is a size id (``identity.model_id``) or a pattern with ``*`` and ``?``. The match uses
+    ``fnmatch.fnmatchcase``: it is case-sensitive also on Windows. A ``*`` also matches ``-``, so a
+    pattern can match more than one token of an id. The pairs are in family order, then in size-rank
+    order.
+
+    Raises:
+        ValueError: for an id or a pattern that matches no model of *adapters*. The message lists
+            the known ids.
+    """
+    known = sorted(str(identity.model_id) for _adapter, identity in _all_pairs(adapters))
+    return _select(
+        adapters,
+        patterns,
+        lambda identity, pattern: fnmatch.fnmatchcase(str(identity.model_id), pattern),
+        lambda pattern: f"--models has no match for {pattern!r}; the known ids are: {', '.join(known)}",
+    )
 
 
 def build_matrix(pairs: Sequence[tuple[Any, Any]], batch_sizes: Sequence[int], precisions: Sequence[str]) -> list[Any]:
@@ -312,7 +388,10 @@ def main(
     if adapters is None:
         adapters = load_adapters(args.roles, image_weights=image_weights)
     try:
-        pairs = select_identities(adapters, args.size_tokens)
+        if args.model_patterns:
+            pairs = select_models(adapters, args.model_patterns)
+        else:
+            pairs = select_identities(adapters, args.size_tokens)
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
@@ -349,6 +428,8 @@ __all__ = [
     "main",
     "parse_args",
     "select_identities",
+    "select_models",
+    "size_key_selects",
 ]
 
 

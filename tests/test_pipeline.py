@@ -457,6 +457,15 @@ def test_a_size_key_selects_every_family_with_it(world: World) -> None:
         ("fake-det", "nano"), ("fake-pose", "nano")]
 
 
+def test_models_selects_the_matrix_by_size_id(world: World, capsys) -> None:
+    adapters = [world.adapter, world.pose]
+    assert world.run("--models", "fake-pose-medium", "--dry-run", adapters=adapters) == 0
+    planned = [line.strip() for line in capsys.readouterr().out.splitlines() if line.startswith("  fake-")]
+    assert planned and all(line.startswith("fake-pose medium b3 ") for line in planned)
+    assert world.run("--models", "fake-*-nano", "--sizes", "nano", adapters=adapters) == 2
+    assert not (world.exports / "runs").exists()
+
+
 # --------------------------------------------------------------------------- benchmarks
 
 

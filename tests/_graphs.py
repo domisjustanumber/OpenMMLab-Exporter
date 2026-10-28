@@ -104,3 +104,44 @@ def bottom_up_pose_graph(path, batch="N", keypoint_count=17, include_keypoints=T
     model.ir_version = 10
     onnx.save(model, str(path))
     return path
+
+
+def simcc_pose_model(
+    height,
+    width,
+    batch,
+    *,
+    keypoint_count,
+    batch_dim=None,
+    in_type=onnx.TensorProto.FLOAT,
+    outputs=None,
+    split_ratio=2,
+):
+    """Tiny top-down SimCC pose graph with the shapes of a real mmdeploy export (RTMW, RTMPose, DWPose).
+
+    Input ``input`` [B, 3, H, W]; outputs ``simcc_x`` [B, K, split_ratio * W] and ``simcc_y``
+    [B, K, split_ratio * H]. ``batch_dim`` set gives a dynamic batch. ``outputs`` replaces the output
+    names; an unknown name gets 8 bins. Returns the model; the caller saves it.
+    """
+    batch_value = batch_dim if batch_dim is not None else batch
+    bins = {"simcc_x": width * split_ratio, "simcc_y": height * split_ratio}
+    names = outputs or list(bins)
+    nodes = [
+        helper.make_node("ReduceMean", ["input"], ["mean"], axes=[1, 2, 3], keepdims=0),
+        helper.make_node("Reshape", ["mean", "shape3"], ["mean3"]),
+    ]
+    inits = [helper.make_tensor("shape3", onnx.TensorProto.INT64, [3], [0, 1, 1])]
+    infos = []
+    for name in names:
+        size = bins.get(name, 8)
+        inits.append(helper.make_tensor(f"{name}_dims", onnx.TensorProto.INT64, [3], [1, keypoint_count, size]))
+        nodes.append(helper.make_node("Expand", ["mean3", f"{name}_dims"], [name]))
+        infos.append(helper.make_tensor_value_info(name, onnx.TensorProto.FLOAT, [batch_value, keypoint_count, size]))
+    graph = helper.make_graph(
+        nodes, "pose",
+        [helper.make_tensor_value_info("input", in_type, [batch_value, 3, height, width])],
+        infos, inits,
+    )
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)])
+    model.ir_version = 10
+    return model

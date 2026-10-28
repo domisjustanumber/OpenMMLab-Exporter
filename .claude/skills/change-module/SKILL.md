@@ -13,7 +13,7 @@ This skill uses ASD-STE100 Simplified Technical English.
 |---|---|
 | `export_all.py` | Thin CLI |
 | `pipeline/` | Orchestration, no family rules |
-| `rtmdet_person/`, `rtmw/`, `rtmo/` | Family adapters |
+| `rtmdet_person/`, `rtmw/`, `rtmo/`, `rtmpose/`, `dwpose/` | Family adapters |
 | `onnx_runtime/`, `onnx_convert/`, `report_core/` | Generic packages |
 | `exporter/` | Docker bridge: `docker_runner.py`, `models.py`, `worker/` |
 | `mmdeploy-convert/` | Configs, `download_files.py`, `Dockerfile.exporter` |
@@ -32,6 +32,7 @@ This skill uses ASD-STE100 Simplified Technical English.
 - `onnx_convert/FP16_CONTRACT.md`
 - `rtmdet_person/ACCURACY_CONTRACT.md`
 - `rtmdet_person/DECODE_RULES.md`
+- `rtmw/README.md`, `rtmo/README.md`, `rtmpose/README.md`, `dwpose/README.md`
 
 ## Rules
 

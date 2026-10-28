@@ -6,20 +6,25 @@ import re
 
 import pytest
 
+from dwpose.identity import IDENTITIES as DWPOSE_IDENTITIES
 from exporter import models
 from exporter.worker.export_fp32 import onnx_input_shape
 from rtmdet_person.identity import IDENTITIES as RTMDET_IDENTITIES
 from rtmo.identity import IDENTITIES as RTMO_IDENTITIES
+from rtmpose.identity import IDENTITIES as RTMPOSE_IDENTITIES
 from rtmw.identity import IDENTITIES as RTMW_IDENTITIES
 
-ALL_IDENTITIES = (*RTMDET_IDENTITIES, *RTMW_IDENTITIES, *RTMO_IDENTITIES)
-POSE_IDENTITIES = (*RTMW_IDENTITIES, *RTMO_IDENTITIES)
+TOP_DOWN_IDENTITIES = (*RTMW_IDENTITIES, *RTMPOSE_IDENTITIES, *DWPOSE_IDENTITIES)
+POSE_IDENTITIES = (*TOP_DOWN_IDENTITIES, *RTMO_IDENTITIES)
+ALL_IDENTITIES = (*RTMDET_IDENTITIES, *POSE_IDENTITIES)
 
 
 def test_family_counts_and_keys() -> None:
     assert [i.size_key for i in RTMDET_IDENTITIES] == ["nano", "medium"]
     assert [i.size_key for i in RTMW_IDENTITIES] == ["m", "l-256", "x-256", "l-384", "x-384"]
     assert [i.size_key for i in RTMO_IDENTITIES] == ["t", "s", "m", "l"]
+    assert [i.size_key for i in RTMPOSE_IDENTITIES] == ["t", "s", "m-256", "l-256", "m-384", "l-384", "x"]
+    assert [i.size_key for i in DWPOSE_IDENTITIES] == ["t", "s", "m", "l-256", "l-384"]
     assert len({i.model_id for i in ALL_IDENTITIES}) == len(ALL_IDENTITIES)
 
 
@@ -54,8 +59,8 @@ def test_input_size_matches_configs_width_height_order(identity) -> None:
         assert (identity.input_width, identity.input_height) == codec_wh
 
 
-@pytest.mark.parametrize("identity", RTMW_IDENTITIES, ids=lambda m: m.model_id)
-def test_rtmw_config_name_gives_height_then_width(identity) -> None:
+@pytest.mark.parametrize("identity", TOP_DOWN_IDENTITIES, ids=lambda m: m.model_id)
+def test_top_down_config_name_gives_height_then_width(identity) -> None:
     """``256x192`` in the config name is H x W."""
     assert f"{identity.input_height}x{identity.input_width}" in identity.model_cfg
 
@@ -88,3 +93,5 @@ def test_channel_order_per_family() -> None:
     assert {i.channel_order for i in RTMDET_IDENTITIES} == {"bgr"}
     assert {i.channel_order for i in RTMW_IDENTITIES} == {"rgb"}
     assert {i.channel_order for i in RTMO_IDENTITIES} == {"bgr"}
+    assert {i.channel_order for i in RTMPOSE_IDENTITIES} == {"rgb"}
+    assert {i.channel_order for i in DWPOSE_IDENTITIES} == {"rgb"}

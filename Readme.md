@@ -12,6 +12,8 @@ No family writes a sidecar for now, because each sidecar spec is pending (decisi
 | `rtmdet-person` | nano (320x320), medium (640x640) | Export, accuracy on COCO val2017, performance, model reports |
 | `rtmw-wholebody133` | m, l-256, x-256 (256x192), l-384, x-384 (384x288) | Export only |
 | `rtmo-coco17-body7` | t (416x416), s, m, l (640x640) | Export only |
+| `rtmpose-halpe26` | t, s, m-256, l-256 (256x192), m-384, l-384, x (384x288) | Export only |
+| `dwpose-wholebody133-ubody` | t, s, m, l-256 (256x192), l-384 (384x288) | Export only |
 
 Pose families are export only until skellybench supports pose scoring (decision D6).
 They get artifacts only (decision 0050).
@@ -43,8 +45,8 @@ and 197. The time is end to end (see [Performance](#performance)).
 
 - `export_all.py` is the thin CLI.
 - `pipeline/` runs the export, accuracy, benchmark, report and sidecar flow. It has no family rules.
-- `rtmdet_person/`, `rtmw/` and `rtmo/` are the family adapters: identity, export, artifact contract,
-  preprocessing, sidecar and report data.
+- `rtmdet_person/`, `rtmw/`, `rtmo/`, `rtmpose/` and `dwpose/` are the family adapters: identity, export,
+  artifact contract, preprocessing, sidecar and report data.
 - `onnx_runtime/` has ONNX Runtime sessions, providers, preprocessing, inference, decode and throughput.
 - `onnx_convert/` has the NMS cut, batch specialization and fp16 conversion.
 - `report_core/` has atomic I/O, hashing, timestamps and formatting.
@@ -104,6 +106,11 @@ weights at run time.
 - The checkpoints that the configs name in `init_cfg` (the backbone files `cspnext-m_…` and
   `rtmpose-{m,x}_simcc-ucoco_…`) are not needed (decision 0032). They are not in the manifest. The
   current `df-dcab32049439` image does not hold them (see the last row of the table below).
+- The manifest also lists the 12 checkpoints of `rtmpose-halpe26` and `dwpose-wholebody133-ubody`.
+  The published images do not hold them yet. Thus a run that exports one of these families rebuilds
+  and publishes the image (see the next section). Get the approval of the repository owner first, or
+  add `--no-docker-build`. The backbone files that their configs name in `init_cfg` are not in the
+  manifest. The export checks of decision 0056 pass (interim, batch 1, fp32).
 
 A machine that only runs exports needs no setup. The run pulls the tag of its own `Dockerfile.exporter`.
 
@@ -201,6 +208,12 @@ uv run python export_all.py --detectors
 # Export the pose families (export only)
 uv run python export_all.py --pose
 
+# Export one model, selected by its size id
+uv run python export_all.py --models rtmpose-halpe26-m-256
+
+# Export the m size of RTMW and RTMO. Quote a list with *: Git Bash expands an unquoted *.
+uv run python export_all.py --models "rtmw-*-m,rtmo-*-m"
+
 # The full person matrix
 uv run python export_all.py --detectors --batch 1,2,3 --fp32 --fp16
 
@@ -212,8 +225,9 @@ uv run --group benchmark python export_all.py --detectors --benchmark-providers 
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--detectors`, `--pose` | both | Select the roles. `--detectors` is `rtmdet-person`. `--pose` is `rtmw-wholebody133` and `rtmo-coco17-body7`. |
-| `--sizes` | all | Comma-separated size keys. A key selects that size in every selected family. |
+| `--detectors`, `--pose` | both | Select the roles. `--detectors` is `rtmdet-person`. `--pose` is `rtmw-wholebody133`, `rtmo-coco17-body7`, `rtmpose-halpe26` and `dwpose-wholebody133-ubody`. |
+| `--sizes` | all | Comma-separated size keys. A key selects that size and each size `<key>-<suffix>` in every selected family. |
+| `--models` | all | Comma-separated size ids (`<model_id>-<size>`) or patterns with `*` and `?`. The match is case-sensitive. A `*` also matches `-`. Quote the list. It cannot combine with `--sizes`, `--detectors` or `--pose`. |
 | `--batch`, `--batches` | `3` | Comma-separated static batch sizes (at least 1) |
 | `--fp32`, `--fp16` | `--fp16` | Precisions to create. `--fp16` also creates fp32, its parent. |
 | `--coco-root` | see [Dataset](#dataset) | COCO val2017 root |
@@ -243,13 +257,26 @@ Rules:
 - The default precision is fp16. fp16 is made from the published fp32, so `--fp16` also exports fp32.
   `--benchmark-only` is the exception: it benchmarks only the precisions that you request.
 - The default batch is 3.
-- A size key selects that size in every selected family. `--pose --sizes m` selects RTMW-M and
-  RTMO-M. The sizes are: `rtmdet-person` `nano`, `medium`; `rtmw-wholebody133` `m`, `l-256`, `x-256`,
-  `l-384`, `x-384`; `rtmo-coco17-body7` `t`, `s`, `m`, `l`. A key that no selected family has exits with 2.
+- A size key selects that size and each size `<key>-<suffix>` in every selected family.
+  `--pose --sizes m` selects RTMW `m`, RTMO `m`, Halpe26 `m-256` and `m-384`, and DWPose `m`.
+  `--sizes l` selects RTMO `l` and each `l-256` and `l-384` size. A full key such as `m-256` selects
+  only that size. `m` does not select `medium`, because the next character must be `-`. The sizes
+  are: `rtmdet-person` `nano`, `medium`; `rtmw-wholebody133` `m`, `l-256`, `x-256`, `l-384`, `x-384`;
+  `rtmo-coco17-body7` `t`, `s`, `m`, `l`; `rtmpose-halpe26` `t`, `s`, `m-256`, `l-256`, `m-384`,
+  `l-384`, `x`; `dwpose-wholebody133-ubody` `t`, `s`, `m`, `l-256`, `l-384`. A key that no selected
+  family has exits with 2.
+- `--models` selects models by size id. A size id is `<model_id>-<size>`, for example
+  `rtmpose-halpe26-m-256`: the artifact stem without `_b<batch>_<precision>`. An item can also be a
+  pattern with `*` and `?`. The match is case-sensitive, also on Windows. A `*` also matches `-`, so
+  one pattern can match more than one part of an id: `"*-m,*-m-*"` selects each `m` size of each
+  family. Quote the list, because Git Bash expands an unquoted `*` against the files. Each size id
+  names its family, so `--models` needs no role flag. It finds its models in all families. An id or a
+  pattern with no match exits with 2 and lists the known ids.
 - An invalid argument exits with code 2 before any work. These combinations are invalid:
   `--benchmark-only` without `--benchmark-providers`, `--benchmark-only` with `--render-reports`,
-  `--render-reports` with `--benchmark-providers`, and `--rebuild-docker` with `--no-docker-build`,
-  `--dry-run` or `--render-reports`.
+  `--render-reports` with `--benchmark-providers`, `--models` with `--sizes`, `--detectors` or `--pose`,
+  and `--rebuild-docker`
+  with `--no-docker-build`, `--dry-run` or `--render-reports`.
 - Exit code 1 means a failed accuracy comparison, a lineage error, a claimed run ID or another stop
   condition.
 
@@ -276,6 +303,8 @@ exports/
 │   └── superseded/<created_run_id>/                (only after --force)
 ├── detectors/keypoint_detectors/rtmw/wholebody133/ ONNX files only (no sidecar for now, decision 0050)
 ├── detectors/keypoint_detectors/rtmo/coco17/       ONNX files only (no sidecar for now, decision 0050)
+├── detectors/keypoint_detectors/rtmpose/halpe26/   ONNX files only (no sidecar for now, decision 0050)
+├── detectors/keypoint_detectors/dwpose/wholebody133/ ONNX files only (no sidecar for now, decision 0050)
 └── runs/<run_id>.html                              run summary
 
 build/                                              disposable
@@ -336,14 +365,16 @@ The raw export is made in the container with mmdeploy from the upstream OpenMMLa
 (decision 0007). The host then does these steps:
 
 1. For `rtmdet-person`: cut the NMS tail of the mmdeploy graph (decision 0008). The graph outputs
-   `boxes` and `scores`. RTMO keeps its in-graph NMS (decision 0020). RTMW has no NMS.
+   `boxes` and `scores`. RTMO keeps its in-graph NMS (decision 0020). RTMW, RTMPose Halpe26 and DWPose
+   have no NMS.
 2. Fix the batch dimension (`specialize_batch`).
 3. Write the result to `build/raw/<stem>.onnx` with a creation record.
 4. Publish fp32 as a byte-identical copy of the raw file.
 5. Convert fp16 from the published fp32 file, with float32 inputs and outputs.
 
 Each family checks every new and reused artifact against its artifact contract. See the module
-docstrings of `rtmdet_person/contract.py`, `rtmw/contract.py` and `rtmo/contract.py`, and
+docstrings of `rtmdet_person/contract.py`, `rtmw/contract.py`, `rtmo/contract.py`, `rtmpose/contract.py`
+and `dwpose/contract.py`, and
 [`onnx_convert/FP16_CONTRACT.md`](onnx_convert/FP16_CONTRACT.md).
 
 ### Reuse (D10, D11)

@@ -19,6 +19,12 @@ The Readme sections "Docker image", "Dataset", "Usage" and "Output layout" have 
 
 - Person detectors, export and accuracy: `uv run python export_all.py --detectors`
 - Pose families, export only: `uv run python export_all.py --pose`
+- Sizes: `--sizes m` selects `m` and each `m-<suffix>` size (`m-256`, `m-384`) in every selected
+  family. It does not select `medium`. A full key such as `m-256` selects only that size.
+- Models: `--models rtmpose-halpe26-m-256` selects one model by its size id (`<model_id>-<size>`).
+  Patterns use `*` and `?`, for example `--models "rtmw-*-m,rtmo-*-m"`. The match is case-sensitive.
+  A `*` also matches `-`. Quote the list. `--models` needs no role flag. It cannot combine with
+  `--sizes`, `--detectors` or `--pose`. An id or a pattern with no match exits with code 2.
 - Export only: add `--skip-validation`.
 - Debug sample: add `--limit N`. It writes no model report.
 - Fresh work: add `--force`. It supersedes the old model reports.
@@ -32,6 +38,10 @@ The Readme sections "Docker image", "Dataset", "Usage" and "Output layout" have 
 - The image workflow runs only when the container is needed. A run rebuilds the image when it needs a
   manifest checkpoint that the image lacks.
 - Use `--no-docker-build` to stop where a build would start.
+- The published image does not hold the checkpoints of `rtmpose-halpe26` and
+  `dwpose-wholebody133-ubody` yet. A run that exports these families rebuilds and publishes the
+  image. A plain `--pose` run or a run without a role flag also does. Get the approval of the user
+  first, or add `--no-docker-build`.
 - Use `--rebuild-docker` only when you want a rebuild and a publish. Publish only with the approval of
   the user.
 

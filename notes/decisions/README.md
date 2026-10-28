@@ -56,12 +56,16 @@ superseded rather than rewriting history.
 | [0050](0050-no-sidecar-while-spec-pending.md) | No family writes a sidecar while its sidecar intake is not `describes`: `rtmdet-person`, RTMW and RTMO set `capabilities["sidecar"]` to False | accepted; supersedes [0040](0040-rtmo-model-only-sidecar-switch.md) in full; amends the "Sidecar" section of `pipeline/ARTIFACT_CONTRACT.md` |
 | [0052](0052-hand-handedness-upstream.md) | The MediaPipe hand label `Right` names the right hand of the person in an image that is not mirrored: upstream `HandLandmarker` +0.861 / −0.862; the legacy and Tasks label maps are opposite, so the legacy "mirrored" sentence agrees | evidence; extends [0041](0041-rtmw-wrist-gate.md) (H3) |
 | [0053](0053-pose-sidecar-parity-runs.md) | Parity runs of five pose sidecar proposals: SimCC and normalize pass; affine, flip test and heatmap fail only on the ViTPose families, because ONNX Runtime CUDA is not run-to-run deterministic on the ViT graphs (`use_deterministic_compute` fixes it) | evidence |
+| [0054](0054-rtmpose-halpe26-export-only.md) | `rtmpose-halpe26` (7 sizes, `--pose`) is export only; no sidecar; configs change only on line 1; the `m-384` config keeps `petrel` | accepted; extends D6 |
+| [0055](0055-dwpose-wholebody133-ubody-export-only.md) | `dwpose-wholebody133-ubody` (5 sizes, `--pose`) is export only; no sidecar; display name `DWPose WholeBody` | accepted; extends D6 |
+| [0056](0056-rtmpose-dwpose-export-checks.md) | The 12 new pose checkpoints pass the 0032 checks (strict load, equal graph hashes, no backbone read, no network); interim, batch 1, fp32 only | evidence |
+| [0057](0057-model-selection.md) | `--sizes m` also selects `m-<suffix>`; `--models` takes size ids and `fnmatchcase` patterns, with no role flag; no match exits 2; T17 rename deferred | accepted; extends D17 |
 
 ## Open work
 
 The schema-3 migration (decisions D1 to D32 in [migration-decisions.md](migration-decisions.md))
 resolves the ΔAP enforcement, the torch dependency and the cache hygiene items below. It also
-adds RTMO to the export matrix. Its decisions are recorded in 0021 to 0037. New entries start at 0052. Parallel branches hold 0040 to 0051: check every
+adds RTMO to the export matrix. Its decisions are recorded in 0021 to 0037. New entries start at 0058. Parallel branches hold 0040 to 0051: check every
 branch before you take a number.
 
 Still open after the migration:

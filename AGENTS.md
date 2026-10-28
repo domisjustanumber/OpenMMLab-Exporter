@@ -8,7 +8,8 @@ Use short sentences. Use active voice. Use one instruction per sentence.
 
 This repository exports OpenMMLab models to ONNX in fp32 and fp16 with a static batch size.
 The models are the person-only RTMDet detectors (`rtmdet-person`), RTMW whole-body pose models
-(`rtmw-wholebody133`) and RTMO pose models (`rtmo-coco17-body7`).
+(`rtmw-wholebody133`), RTMO pose models (`rtmo-coco17-body7`), RTMPose Halpe26 pose models
+(`rtmpose-halpe26`) and DWPose pose models (`dwpose-wholebody133-ubody`).
 Only `rtmdet-person` has accuracy and performance passes. The pose families export only (D6).
 The program writes skellybench schema-3 reports, run summaries, a family overview and one skellytracker
 sidecar for each family that declares one. No family writes a sidecar for now: each sidecar spec is
@@ -19,7 +20,7 @@ The only entry point is `export_all.py`. Run `uv run python export_all.py --help
 |---|---|
 | `export_all.py` | Thin CLI |
 | `pipeline/` | Orchestration |
-| `rtmdet_person/`, `rtmw/`, `rtmo/` | Family adapters |
+| `rtmdet_person/`, `rtmw/`, `rtmo/`, `rtmpose/`, `dwpose/` | Family adapters |
 | `onnx_runtime/`, `onnx_convert/`, `report_core/` | Generic packages |
 | `exporter/` | Docker bridge only: `docker_runner.py`, `models.py`, `worker/` |
 | `mmdeploy-convert/` | Configs, `download_files.py`, `Dockerfile.exporter` |
@@ -53,7 +54,8 @@ Use `tests/_graphs.py` for synthetic ONNX graphs and `tests/_pipeline_fakes.py` 
 `tests/test_import_boundaries.py` enforces these rules.
 
 - `report_core`, `onnx_runtime` and `onnx_convert` must not import `skellybench`, `torch`,
-  `torchvision`, `exporter`, or an adapter package (`rtmdet_person`, `rtmw`, `rtmo`).
+  `torchvision`, `exporter`, or an adapter package (`rtmdet_person`, `rtmw`, `rtmo`,
+  `rtmpose`, `dwpose`).
 - `report_core` uses only the standard library.
 - `onnx_runtime/providers.py` must not import `onnxruntime` at module scope.
 - An adapter package must not import `pipeline`, `onnx_runtime`, `onnxruntime`, `skellybench`,
@@ -79,7 +81,7 @@ Before you change a package, read the contract files that apply:
 | `onnx_convert/FP16_CONTRACT.md` | fp16 conversion, graph repairs, batch specialization |
 | `rtmdet_person/ACCURACY_CONTRACT.md` | Source pass, ONNX passes, thresholds, the published-AP gate, notes |
 | `rtmdet_person/DECODE_RULES.md` | The two decoders and the letterbox |
-| `rtmw/README.md`, `rtmo/README.md` | Pose families and their open items |
+| `rtmw/README.md`, `rtmo/README.md`, `rtmpose/README.md`, `dwpose/README.md` | Pose families and their open items |
 
 Do not skip a contract because a change looks small.
 
