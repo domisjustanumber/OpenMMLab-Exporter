@@ -39,10 +39,6 @@ The Readme sections "Docker image", "Dataset", "Usage" and "Output layout" have 
 - The image workflow runs only when the container is needed. A run rebuilds the image when it needs a
   manifest checkpoint that the image lacks.
 - Use `--no-docker-build` to stop where a build would start.
-- The published image does not hold the checkpoints of `rtmpose-halpe26`,
-  `dwpose-wholebody133-ubody` and `yolox-person`. A run that exports one of them rebuilds and
-  publishes the image: a plain `--pose` or `--detectors` run, or a run with no role flag. Get the
-  approval of the user first, or add `--no-docker-build`.
 - Use `--rebuild-docker` only when you want a rebuild and a publish. Publish only with the approval of
   the user.
 

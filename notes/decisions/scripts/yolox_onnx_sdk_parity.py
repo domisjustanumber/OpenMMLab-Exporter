@@ -37,8 +37,24 @@ Subcommands. Run them from the repository root with ``uv run python``:
   1x1 head convolutions with 80, 4 and 1 output channels (no BN follows them), paired by shape and node
   order, compared for exact equality of the weights and the biases.
 
-- ``parity``: not implemented yet. It comes with entry 0059, after the YOLOX artifacts exist. The stub
-  prints a message and exits with code 2.
+- ``parity``: the parity check of plan section 6.2 (entry 0059). It needs the host GPU
+  (``CUDAExecutionProvider``) and our published ``yolox-person`` artifacts. It is parity evidence. It is
+  not a D5 accuracy comparison and it has no AP. For each size it does these steps:
+
+  - It reads the ``onnx_sdk`` graph and finds the pre-NMS boxes [1, A, 4] and the 80-class scores
+    [1, A, 80] with a local locator (TopK <- Squeeze <- ReduceMax <- Mul). It adds them as graph
+    outputs and keeps ``dets`` and ``labels``. It runs batch 1, one image at a time.
+  - It runs our fp32 and fp16 artifacts at b1, b2 and b3 on the same 12 COCO val2017 images
+    (``PARITY_IMAGES``), with one preprocess function for both graphs (``preprocess``).
+  - It runs each graph in two CUDA sessions with ``use_tf32`` 1 and in one session with ``use_tf32`` 0.
+    The comparisons for a gate use TF32 off. The TF32-on values are the noise floor and info.
+  - It records: our b1 against ``onnx_sdk`` (max and p99 of the box and score differences, the
+    anchors with score >= 0.3, the NMS comparison on ``labels == 0``); b2 and b3 against b1; fp16
+    against fp32 with an ``inf`` and ``NaN`` check; the class-0 evidence of the 80-class tensor; the
+    weight identity of ``inspect`` against our fp32 b1 artifact.
+
+  It writes ``<out>/parity.json`` (it does not overwrite it without ``--force``) and prints a summary
+  table. It reads the zips in memory and writes nothing in the repository, ``exports/`` or ``build/``.
 
 Inputs.
 
@@ -52,12 +68,20 @@ Inputs.
 - ``--skellytracker-yaml``: optional. The skellytracker ``yolox.yaml``. The script reads it as text and
   compares its ``url_sha256`` values with the pins below.
 - ``--out``: the output folder, outside the repository.
+- ``parity`` only: ``--artifacts-dir`` (default ``exports/detectors/object_detectors/yolox-person``, read
+  only), ``--coco-root`` (default ``../_datasets/coco_data/coco_val2017`` beside the checkout) and
+  ``--sizes`` (a comma list of size codes, default all six).
 
 Outputs. ``<out>/inspect.json``. The script does not overwrite it. Use ``--force`` to replace it. The
 script reads the zip members in memory. It does not extract them. It writes nothing in the repository,
 ``exports/`` or ``build/``.
 
-Usage::
+Usage (parity)::
+
+    uv run python notes/decisions/scripts/yolox_onnx_sdk_parity.py parity \\
+        --zips-dir <folder with the six zips> --out <folder outside the repository>
+
+Usage (inspect)::
 
     uv run python notes/decisions/scripts/yolox_onnx_sdk_parity.py inspect \\
         --zips-dir <folder with the six zips> \\
@@ -819,10 +843,671 @@ def cmd_inspect(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_parity(_args: argparse.Namespace) -> int:
-    print("parity: not implemented yet. It comes with entry 0059, after the yolox-person artifacts exist "
-          "(plans/yolox-PLAN.md section 6.2).", file=sys.stderr)
-    return 2
+# ------------------------------------------------------------------------------------------- parity
+
+ARTIFACTS_DIR = REPO / "exports" / "detectors" / "object_detectors" / "yolox-person"
+DEFAULT_COCO_ROOT = REPO.parent / "_datasets" / "coco_data" / "coco_val2017"
+IMAGES_RELATIVE = Path("coco") / "images" / "val2017"
+# The 12 parity images. Selection rule (applied once to instances_val2017.json, then hard-coded): the
+# images with 2 to 8 person annotations, no crowd annotation and at least one person of 2 % or more of
+# the image area, sorted by file name and split by orientation. The script takes the items k*n/6 for
+# k = 0 to 5 of each list, then interleaves them: landscape, portrait, landscape, ... Thus each b2 batch
+# holds one landscape and one portrait image, and the letterbox pads on both axes.
+PARITY_IMAGES: tuple[str, ...] = (
+    "000000000885.jpg",  # 640x427, landscape
+    "000000000872.jpg",  # 621x640, portrait
+    "000000090891.jpg",  # 640x431, landscape
+    "000000114049.jpg",  # 425x640, portrait
+    "000000193926.jpg",  # 640x477, landscape
+    "000000215259.jpg",  # 336x500, portrait
+    "000000301563.jpg",  # 640x428, landscape
+    "000000318138.jpg",  # 480x640, portrait
+    "000000396863.jpg",  # 640x426, landscape
+    "000000404839.jpg",  # 427x640, portrait
+    "000000474344.jpg",  # 640x427, landscape
+    "000000491130.jpg",  # 443x640, portrait
+)
+BATCHES = (1, 2, 3)
+PRECISIONS = ("fp32", "fp16")
+RTMLIB_THR = 0.3  # rtmlib keeps score > 0.3 (yolox.py:125-133)
+NEAR_THR = 1e-3   # the +-1 band of plan section 6.2
+SCORE_THR = 0.01  # test_cfg score_thr and the onnx_sdk NMS score threshold
+NMS_IOU = 0.65    # test_cfg nms iou_threshold and the onnx_sdk NMS IoU threshold
+MATCH_IOU = 0.5   # the least IoU of a matched pair in the NMS comparison
+COORD_BINS = ((0.0, 256.0), (256.0, 512.0), (512.0, float("inf")))  # fp16 spacing 0.125, 0.25, 0.5 px
+RESIZE_ROUNDING = "mmcv rescale_size: int(x * ratio + 0.5) (rtmlib truncates with int(x * ratio))"
+
+
+def _load_bgr(path: Path) -> np.ndarray:
+    import cv2
+
+    data = np.fromfile(str(path), dtype=np.uint8)
+    image = cv2.imdecode(data, cv2.IMREAD_COLOR)
+    if image is None or image.ndim != 3 or image.shape[2] != 3:
+        raise SystemExit(f"{path}: not a 3-channel image")
+    return image
+
+
+def preprocess(image_bgr: np.ndarray, size: int) -> tuple[np.ndarray, dict[str, Any]]:
+    """The one preprocess of both graphs (plan section 6.2).
+
+    Keep-ratio resize with one ratio ``min(H/h, W/w)``, the mmcv rounding ``int(x * ratio + 0.5)`` of the
+    new size, ``cv2.INTER_LINEAR``, a paste at the top-left corner of a canvas filled with 114, BGR, no
+    mean and no std, CHW float32.
+    """
+    import cv2
+
+    h, w = image_bgr.shape[:2]
+    ratio = min(size / h, size / w)
+    new_w, new_h = min(size, int(w * ratio + 0.5)), min(size, int(h * ratio + 0.5))
+    resized = cv2.resize(image_bgr, (new_w, new_h), interpolation=cv2.INTER_LINEAR)
+    canvas = np.full((size, size, 3), 114, np.uint8)
+    canvas[:new_h, :new_w] = resized
+    return (np.ascontiguousarray(canvas.transpose(2, 0, 1)).astype(np.float32),
+            {"hw": [h, w], "ratio": ratio, "resized_hw": [new_h, new_w],
+             "pad_bottom": size - new_h, "pad_right": size - new_w})
+
+
+def _sdk_locate(model: onnx.ModelProto, hw: int) -> dict[str, Any]:
+    """Find the pre-NMS boxes and the 80-class scores of an ``onnx_sdk`` graph.
+
+    The chain is TopK <- Squeeze <- ReduceMax <- Mul. The Mul output (the ReduceMax input) is the scores
+    tensor [1, A, 80]. The boxes tensor is the one float32 [1, A, 4] tensor that a node makes before the
+    first TopK and a node uses after it. One CPU run on a gray input reads the shapes.
+    """
+    import onnxruntime as ort
+
+    nodes = list(model.graph.node)
+    producer = {out: node for node in nodes for out in node.output}
+    topk_index = next(i for i, n in enumerate(nodes) if n.op_type == "TopK")
+    squeeze = producer.get(nodes[topk_index].input[0])
+    if squeeze is None or squeeze.op_type != "Squeeze":
+        raise SystemExit("onnx_sdk locator: the first TopK is not fed by Squeeze")
+    reduce_max = producer.get(squeeze.input[0])
+    if reduce_max is None or reduce_max.op_type != "ReduceMax":
+        raise SystemExit("onnx_sdk locator: the Squeeze is not fed by ReduceMax")
+    scores_name = reduce_max.input[0]
+    mul = producer.get(scores_name)
+    if mul is None or mul.op_type != "Mul":
+        raise SystemExit("onnx_sdk locator: the ReduceMax input is not a Mul output")
+    before = {out for node in nodes[:topk_index] for out in node.output}
+    crossing = sorted({name for node in nodes[topk_index + 1:] for name in node.input if name in before})
+    probe = onnx.ModelProto()
+    probe.CopyFrom(model)
+    declared = {o.name for o in probe.graph.output}
+    wanted = sorted(set(crossing) | {scores_name})
+    probe.graph.output.extend(onnx.ValueInfoProto(name=n) for n in wanted if n not in declared)
+    ort.preload_dlls()  # D13
+    session = ort.InferenceSession(probe.SerializeToString(), providers=["CPUExecutionProvider"])
+    feed = {model.graph.input[0].name: np.full((1, 3, hw, hw), GRAY, np.float32)}
+    values = dict(zip(wanted, session.run(wanted, feed)))
+    if values[scores_name].shape[:1] != (1,) or values[scores_name].ndim != 3 \
+            or values[scores_name].shape[2] != NUM_HEAD_CLASSES:
+        raise SystemExit(f"onnx_sdk locator: scores {scores_name!r} has shape {values[scores_name].shape}")
+    anchors = int(values[scores_name].shape[1])
+    boxes = [n for n in crossing if n != scores_name and values[n].dtype == np.float32
+             and values[n].shape == (1, anchors, 4)]
+    if len(boxes) != 1:
+        raise SystemExit(f"onnx_sdk locator: expected one [1, A, 4] crossing tensor, found {boxes}")
+    return {"boxes": boxes[0], "scores80": scores_name, "anchors": anchors,
+            "chain": ["TopK", "Squeeze", "ReduceMax", "Mul"], "topk_node": nodes[topk_index].name,
+            "reducemax_node": reduce_max.name, "mul_node": mul.name,
+            "crossing_tensors": len(crossing)}
+
+
+def _sdk_extended(model: onnx.ModelProto, located: dict[str, Any]) -> bytes:
+    """The ``onnx_sdk`` graph with the boxes and the scores as extra outputs (``dets`` and ``labels`` stay)."""
+    extended = onnx.ModelProto()
+    extended.CopyFrom(model)
+    anchors = located["anchors"]
+    extended.graph.output.extend([
+        helper.make_tensor_value_info(located["boxes"], onnx.TensorProto.FLOAT, [1, anchors, 4]),
+        helper.make_tensor_value_info(located["scores80"], onnx.TensorProto.FLOAT, [1, anchors, NUM_HEAD_CLASSES]),
+    ])
+    return extended.SerializeToString()
+
+
+def _cuda_session(model: str | bytes, tf32: bool) -> tuple[Any, dict[str, Any]]:
+    """A CUDA session as ``onnx_runtime.session.create_session`` makes it, with an explicit ``use_tf32``.
+
+    ``preload_dlls`` first (D13), graph optimization ``ORT_ENABLE_ALL``, the options of
+    ``onnx_runtime.providers.provider_options("cuda")``, the CPU provider second. ``use_tf32`` is "1" or
+    "0" (the ``batch_tf32_check.py`` and ``rtmdet_nms_clamp_parity.py`` method). The script stops when
+    the session does not run on CUDA or the effective ``use_tf32`` is not the requested value.
+    """
+    import onnxruntime as ort
+
+    if str(REPO) not in sys.path:
+        sys.path.insert(0, str(REPO))
+    from onnx_runtime.providers import provider_options
+
+    ort.preload_dlls()  # D13
+    session_options = ort.SessionOptions()
+    session_options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+    options = {**provider_options("cuda"), "use_tf32": "1" if tf32 else "0"}
+    session = ort.InferenceSession(model, sess_options=session_options,
+                                   providers=[("CUDAExecutionProvider", options), "CPUExecutionProvider"])
+    providers = list(session.get_providers())
+    effective = dict(session.get_provider_options().get("CUDAExecutionProvider", {}))
+    if providers[0] != "CUDAExecutionProvider" or effective.get("use_tf32") != options["use_tf32"]:
+        raise SystemExit(f"session: providers {providers}, use_tf32 {effective.get('use_tf32')!r}")
+    return session, {"providers": providers, "cuda_provider_options": effective}
+
+
+def _run_sdk(session: Any, located: dict[str, Any], inputs: np.ndarray) -> dict[str, Any]:
+    names = ["dets", "labels", located["boxes"], located["scores80"]]
+    input_name = session.get_inputs()[0].name
+    dets, labels, boxes, scores80 = [], [], [], []
+    for i in range(inputs.shape[0]):
+        d, lab, b, s = session.run(names, {input_name: inputs[i:i + 1]})
+        dets.append(d[0])
+        labels.append(lab[0])
+        boxes.append(b[0])
+        scores80.append(s[0])
+    s80 = np.stack(scores80)
+    return {"dets": dets, "labels": labels, "boxes": np.stack(boxes), "scores": s80[..., 0].copy(), "scores80": s80}
+
+
+def _run_ours(session: Any, inputs: np.ndarray, batch: int) -> dict[str, Any]:
+    input_name = session.get_inputs()[0].name
+    out_names = [o.name for o in session.get_outputs()]
+    if out_names != ["boxes", "scores"]:
+        raise SystemExit(f"our artifact outputs {out_names}, expected ['boxes', 'scores']")
+    boxes, scores = [], []
+    for start in range(0, inputs.shape[0], batch):
+        b, s = session.run(out_names, {input_name: inputs[start:start + batch]})
+        boxes.append(b)
+        scores.append(s)
+    return {"boxes": np.concatenate(boxes), "scores": np.concatenate(scores)}
+
+
+def _f(value: Any) -> Any:
+    if isinstance(value, (np.floating, float)):
+        value = float(value)
+        return value if np.isfinite(value) else str(value)
+    if isinstance(value, (np.integer,)):
+        return int(value)
+    return value
+
+
+def _json_default(value: Any) -> Any:
+    if isinstance(value, np.ndarray):
+        return value.tolist()
+    if isinstance(value, np.bool_):
+        return bool(value)
+    if isinstance(value, (np.floating, np.integer)):
+        return _f(value)
+    return str(value)
+
+
+def _nonfinite(array: np.ndarray) -> int:
+    return int(np.size(array) - np.count_nonzero(np.isfinite(array)))
+
+
+def compare_dense(a_boxes: np.ndarray, a_scores: np.ndarray, b_boxes: np.ndarray, b_scores: np.ndarray) -> dict[str, Any]:
+    """Per-anchor differences of two dense outputs of the same images.
+
+    ``|dbox|`` of an anchor is the max over its 4 coordinates of the absolute difference, in model-input
+    pixels. The max and the p99 go over all images and all anchors. The ``scored`` values use only the
+    anchors with a score >= 0.01 (or >= 0.3) on either side.
+    """
+    ab, bb = a_boxes.astype(np.float64), b_boxes.astype(np.float64)
+    as_, bs = a_scores.astype(np.float64), b_scores.astype(np.float64)
+    coord = np.abs(ab - bb)
+    dbox = coord.max(-1)
+    dscore = np.abs(as_ - bs)
+    smax = np.maximum(as_, bs)
+    i_box = np.unravel_index(int(np.nanargmax(dbox)), dbox.shape)
+    i_score = np.unravel_index(int(np.nanargmax(dscore)), dscore.shape)
+    out: dict[str, Any] = {
+        "box_max": _f(np.nanmax(dbox)), "box_p99": _f(np.nanpercentile(dbox, 99)),
+        "score_max": _f(np.nanmax(dscore)), "score_p99": _f(np.nanpercentile(dscore, 99)),
+        "box_max_at": {"image": int(i_box[0]), "anchor": int(i_box[1]), "a": ab[i_box].tolist(),
+                       "b": bb[i_box].tolist(), "a_score": _f(as_[i_box]), "b_score": _f(bs[i_box])},
+        "score_max_at": {"image": int(i_score[0]), "anchor": int(i_score[1]),
+                         "a": _f(as_[i_score]), "b": _f(bs[i_score])},
+        "box_rel_max": _f(np.nanmax(coord / np.maximum(np.abs(ab), 1.0))),
+        "bitwise_equal_fraction": {"boxes": _f(np.mean(a_boxes == b_boxes)), "scores": _f(np.mean(a_scores == b_scores))},
+        "nonfinite": {"a_boxes": _nonfinite(a_boxes), "b_boxes": _nonfinite(b_boxes),
+                      "a_scores": _nonfinite(a_scores), "b_scores": _nonfinite(b_scores)},
+    }
+    for label, thr in (("scored_001", SCORE_THR), ("scored_03", RTMLIB_THR)):
+        mask = smax >= thr
+        out[label] = {"anchors": int(mask.sum()),
+                      "box_max": _f(dbox[mask].max()) if mask.any() else None,
+                      "score_max": _f(dscore[mask].max()) if mask.any() else None}
+    mag = np.abs(ab)
+    out["box_max_by_coordinate"] = {}
+    for low, high in COORD_BINS:
+        mask = (mag >= low) & (mag < high)
+        out["box_max_by_coordinate"][f"[{low:g},{high:g})"] = _f(coord[mask].max()) if mask.any() else None
+    a_counts = (a_scores >= RTMLIB_THR).sum(1)
+    b_counts = (b_scores >= RTMLIB_THR).sum(1)
+    near = ((np.abs(as_ - RTMLIB_THR) <= NEAR_THR) | (np.abs(bs - RTMLIB_THR) <= NEAR_THR)).sum(1)
+    out["count_ge_03"] = {"a": a_counts.tolist(), "b": b_counts.tolist(),
+                          "equal_all": bool(np.array_equal(a_counts, b_counts)),
+                          "max_abs_diff": int(np.abs(a_counts - b_counts).max()),
+                          "near_threshold_anchors": near.tolist()}
+    return out
+
+
+def nms_numpy(boxes: np.ndarray, scores: np.ndarray, iou_thr: float = NMS_IOU,
+              score_thr: float = SCORE_THR) -> np.ndarray:
+    """Greedy one-class NMS as ONNX NonMaxSuppression does it: score > score_thr, suppress IoU > iou_thr."""
+    keep_mask = scores > score_thr
+    idx = np.flatnonzero(keep_mask)
+    if idx.size == 0:
+        return idx
+    order = idx[np.argsort(-scores[idx], kind="stable")]
+    b = boxes[order].astype(np.float64)
+    x1, y1 = np.minimum(b[:, 0], b[:, 2]), np.minimum(b[:, 1], b[:, 3])
+    x2, y2 = np.maximum(b[:, 0], b[:, 2]), np.maximum(b[:, 1], b[:, 3])
+    area = (x2 - x1) * (y2 - y1)
+    alive = np.ones(order.size, bool)
+    keep = []
+    for i in range(order.size):
+        if not alive[i]:
+            continue
+        keep.append(order[i])
+        rest = np.flatnonzero(alive[i + 1:]) + i + 1
+        if rest.size == 0:
+            break
+        w = np.clip(np.minimum(x2[i], x2[rest]) - np.maximum(x1[i], x1[rest]), 0, None)
+        h = np.clip(np.minimum(y2[i], y2[rest]) - np.maximum(y1[i], y1[rest]), 0, None)
+        inter = w * h
+        union = area[i] + area[rest] - inter
+        iou = np.where(union > 0, inter / np.where(union > 0, union, 1.0), 0.0)
+        alive[rest[iou > iou_thr]] = False
+    return np.asarray(keep, np.int64)
+
+
+def _iou_matrix(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    a = a.astype(np.float64)
+    b = b.astype(np.float64)
+    lt = np.maximum(a[:, None, :2], b[None, :, :2])
+    rb = np.minimum(a[:, None, 2:], b[None, :, 2:])
+    inter = np.clip(rb - lt, 0, None).prod(-1)
+    area_a = (a[:, 2] - a[:, 0]) * (a[:, 3] - a[:, 1])
+    area_b = (b[:, 2] - b[:, 0]) * (b[:, 3] - b[:, 1])
+    union = area_a[:, None] + area_b[None, :] - inter
+    return np.where(union > 0, inter / np.where(union > 0, union, 1.0), 0.0)
+
+
+def compare_dets(a_dets: list[tuple[np.ndarray, np.ndarray]], b_dets: list[tuple[np.ndarray, np.ndarray]],
+                 full_count: bool) -> dict[str, Any]:
+    """Compare two lists (one item for each image) of (boxes [K, 4], scores [K]) after NMS.
+
+    The count goes above 0.3 (score > 0.3). An image passes when the counts are equal, or when they
+    differ by 1 and one box on either side has a score within 1e-3 of 0.3. The match is greedy in the
+    score order of side a against the side-b boxes with score > 0.3 - 1e-3, at IoU >= 0.5.
+    """
+    per_image = []
+    worst_iou_dist = 0.0
+    worst_score = 0.0
+    for (ab, as_), (bb, bs) in zip(a_dets, b_dets):
+        na, nb = int((as_ > RTMLIB_THR).sum()), int((bs > RTMLIB_THR).sum())
+        near = int((np.abs(as_ - RTMLIB_THR) <= NEAR_THR).sum() + (np.abs(bs - RTMLIB_THR) <= NEAR_THR).sum())
+        ok = na == nb or (abs(na - nb) <= 1 and near > 0)
+        a_sel = np.flatnonzero(as_ > RTMLIB_THR)
+        a_sel = a_sel[np.argsort(-as_[a_sel], kind="stable")]
+        b_sel = np.flatnonzero(bs > RTMLIB_THR - NEAR_THR)
+        matched, unmatched_a = 0, 0
+        iou_dist_max, score_diff_max = 0.0, 0.0
+        if a_sel.size and b_sel.size:
+            iou = _iou_matrix(ab[a_sel], bb[b_sel])
+            used = np.zeros(b_sel.size, bool)
+            for r in range(a_sel.size):
+                cand = np.where(used, -1.0, iou[r])
+                j = int(np.argmax(cand))
+                if cand[j] >= MATCH_IOU:
+                    used[j] = True
+                    matched += 1
+                    iou_dist_max = max(iou_dist_max, 1.0 - float(cand[j]))
+                    score_diff_max = max(score_diff_max, abs(float(as_[a_sel[r]]) - float(bs[b_sel[j]])))
+                else:
+                    unmatched_a += 1
+        else:
+            unmatched_a = int(a_sel.size)
+        worst_iou_dist = max(worst_iou_dist, iou_dist_max)
+        worst_score = max(worst_score, score_diff_max)
+        row = {"a_above_03": na, "b_above_03": nb, "near_threshold": near, "ok": ok, "matched": matched,
+               "unmatched_a": unmatched_a, "max_iou_distance": iou_dist_max, "max_score_diff": score_diff_max}
+        if full_count:
+            row["a_above_001"] = int((as_ > SCORE_THR).sum())
+            row["b_above_001"] = int((bs > SCORE_THR).sum())
+        per_image.append(row)
+    result = {"all_ok": all(r["ok"] for r in per_image),
+              "count_max_abs_diff": max(abs(r["a_above_03"] - r["b_above_03"]) for r in per_image),
+              "max_iou_distance": worst_iou_dist, "max_matched_score_diff": worst_score,
+              "unmatched_a_total": sum(r["unmatched_a"] for r in per_image), "per_image": per_image}
+    if full_count:
+        result["full_count_equal_all"] = all(r["a_above_001"] == r["b_above_001"] for r in per_image)
+        result["full_count_note"] = ("at 416 the pre-top-k k equals A; upstream keep_top_k 100 applies across all "
+                                     "80 classes, ours has no cap")
+    return result
+
+
+def _host_dets(run: dict[str, Any]) -> list[tuple[np.ndarray, np.ndarray]]:
+    out = []
+    for boxes, scores in zip(run["boxes"], run["scores"]):
+        keep = nms_numpy(boxes, scores)
+        out.append((boxes[keep], scores[keep]))
+    return out
+
+
+def _sdk_dets(run: dict[str, Any]) -> list[tuple[np.ndarray, np.ndarray]]:
+    out = []
+    for dets, labels in zip(run["dets"], run["labels"]):
+        rows = dets[labels == 0]
+        out.append((rows[:, :4], rows[:, 4]))
+    return out
+
+
+def _class0_evidence(run: dict[str, Any]) -> dict[str, Any]:
+    s80 = run["scores80"]
+    top = s80.max(-1)
+    arg = s80.argmax(-1)
+    cls0 = s80[..., 0]
+    per_image = []
+    for i in range(s80.shape[0]):
+        not0 = arg[i] != 0
+        per_image.append({
+            "argmax_not0_score_ge_001": int((not0 & (top[i] >= SCORE_THR)).sum()),
+            "argmax_not0_score_ge_03": int((not0 & (top[i] >= RTMLIB_THR)).sum()),
+            "argmax_not0_and_class0_ge_001": int((not0 & (cls0[i] >= SCORE_THR)).sum()),
+            "max_score_where_argmax_not0": _f(top[i][not0].max()) if not0.any() else None,
+            "class0_lt_001_but_max_ge_001": int(((cls0[i] < SCORE_THR) & (top[i] >= SCORE_THR)).sum()),
+            "sdk_dets_labels_not0": int((run["labels"][i] != 0).sum()),
+            "sdk_dets_labels_not0_max_score": _f(run["dets"][i][run["labels"][i] != 0, 4].max())
+            if (run["labels"][i] != 0).any() else None,
+            "sdk_dets_total": int(run["labels"][i].size),
+        })
+    return {
+        "source": "onnx_sdk pre-NMS Mul tensor [1, A, 80], TF32 off",
+        "max_score_classes_1_79": _f(s80[..., 1:].max()),
+        "totals": {k: sum(r[k] for r in per_image) for k in (
+            "argmax_not0_score_ge_001", "argmax_not0_score_ge_03", "argmax_not0_and_class0_ge_001",
+            "class0_lt_001_but_max_ge_001", "sdk_dets_labels_not0")},
+        "per_image": per_image,
+    }
+
+
+def _short(cmp: dict[str, Any]) -> dict[str, Any]:
+    keys = ("box_max", "box_p99", "score_max", "score_p99", "bitwise_equal_fraction", "nonfinite")
+    out = {k: cmp[k] for k in keys}
+    out["count_ge_03_equal_all"] = cmp["count_ge_03"]["equal_all"]
+    return out
+
+
+def _parity_size(code: str, zip_path: Path, artifacts_dir: Path, inputs: np.ndarray) -> dict[str, Any]:
+    name, _zip_name, hw, expected = SIZES[code]
+    print(f"== {code} ({name}) {hw}x{hw}", flush=True)
+    zip_sha = _sha256_file(zip_path)
+    if zip_sha != expected:
+        raise SystemExit(f"{zip_path}: SHA-256 {zip_sha} is not the expected {expected}. Stop.")
+    with zipfile.ZipFile(zip_path) as archive:
+        member = next(i.filename for i in archive.infolist() if i.filename.endswith(".onnx"))
+        model_bytes = archive.read(member)
+    sdk_model = onnx.load_from_string(model_bytes)
+    located = _sdk_locate(sdk_model, hw)
+    if located["anchors"] != _anchors(hw):
+        raise SystemExit(f"{code}: anchors {located['anchors']} != {_anchors(hw)}")
+    extended = _sdk_extended(sdk_model, located)
+    record: dict[str, Any] = {
+        "upstream_name": name, "input_hw": [hw, hw], "anchors": located["anchors"],
+        "onnx_sdk": {"zip": str(zip_path), "zip_sha256": zip_sha, "end2end_sha256": _sha256_bytes(model_bytes),
+                     "locator": located},
+    }
+
+    runs: dict[str, dict[str, Any]] = {}
+    sessions_info: dict[str, Any] = {}
+
+    def run_graph(label: str, model: str | bytes, fn) -> None:
+        result = {}
+        for run_name, tf32 in (("on1", True), ("on2", True), ("off", False)):
+            session, info = _cuda_session(model, tf32)
+            sessions_info.setdefault(label, {})[run_name] = info["cuda_provider_options"].get("use_tf32")
+            fn(session)  # warm-up run on the first image block
+            result[run_name] = fn(session)
+            del session
+        runs[label] = result
+
+    t0 = time.time()
+    run_graph("sdk", extended, lambda s: _run_sdk(s, located, inputs))
+    artifacts: dict[str, Any] = {}
+    for precision in PRECISIONS:
+        for batch in BATCHES:
+            path = artifacts_dir / f"yolox-person-{code}_b{batch}_{precision}.onnx"
+            if not path.is_file():
+                raise SystemExit(f"{path} is missing")
+            artifacts[f"{precision}_b{batch}"] = {"path": str(path), "sha256": _sha256_file(path)}
+            run_graph(f"{precision}_b{batch}", str(path), lambda s, b=batch: _run_ours(s, inputs, b))
+    record["artifacts"] = artifacts
+    record["sessions_use_tf32"] = sessions_info
+    record["run_seconds"] = round(time.time() - t0, 1)
+
+    # Noise floor: run to run with TF32 on (two sessions), and TF32 on against TF32 off.
+    noise: dict[str, Any] = {}
+    for label, result in runs.items():
+        noise[label] = {
+            "tf32_on_run1_vs_run2": _short(compare_dense(result["on1"]["boxes"], result["on1"]["scores"],
+                                                         result["on2"]["boxes"], result["on2"]["scores"])),
+            "tf32_on_vs_off": _short(compare_dense(result["on1"]["boxes"], result["on1"]["scores"],
+                                                   result["off"]["boxes"], result["off"]["scores"])),
+        }
+    record["noise_floor"] = noise
+
+    # Parity against onnx_sdk: b1, one image at a time. Gate TF32 off; info TF32 on.
+    parity: dict[str, Any] = {}
+    sdk = runs["sdk"]
+    for precision in PRECISIONS:
+        ours = runs[f"{precision}_b1"]
+        entry: dict[str, Any] = {}
+        for mode, ours_key, sdk_key in (("tf32_off", "off", "off"), ("tf32_on", "on1", "on1")):
+            dense = compare_dense(sdk[sdk_key]["boxes"], sdk[sdk_key]["scores"],
+                                  ours[ours_key]["boxes"], ours[ours_key]["scores"])
+            dense["nms_vs_sdk_labels0"] = compare_dets(_sdk_dets(sdk[sdk_key]), _host_dets(ours[ours_key]),
+                                                      full_count=hw == 416)
+            entry[mode] = dense
+        parity[f"{precision}_b1_vs_sdk"] = entry
+    record["parity_vs_sdk"] = parity
+
+    # Batch independence: b2 and b3 rows against b1 of the same images.
+    batch_ind: dict[str, Any] = {}
+    for precision in PRECISIONS:
+        ref = runs[f"{precision}_b1"]
+        for batch in BATCHES[1:]:
+            cur = runs[f"{precision}_b{batch}"]
+            batch_ind[f"{precision}_b{batch}_vs_b1"] = {
+                mode: _short(compare_dense(ref[k]["boxes"], ref[k]["scores"], cur[k]["boxes"], cur[k]["scores"]))
+                for mode, k in (("tf32_off", "off"), ("tf32_on", "on1"))
+            }
+    record["batch_independence"] = batch_ind
+
+    # fp16 against fp32 at each batch.
+    fp16: dict[str, Any] = {}
+    for batch in BATCHES:
+        a, b = runs[f"fp32_b{batch}"], runs[f"fp16_b{batch}"]
+        entry = {}
+        for mode, k in (("tf32_off", "off"), ("tf32_on", "on1")):
+            dense = compare_dense(a[k]["boxes"], a[k]["scores"], b[k]["boxes"], b[k]["scores"])
+            dense["nms_fp16_vs_fp32"] = compare_dets(_host_dets(a[k]), _host_dets(b[k]), full_count=False)
+            entry[mode] = dense
+        entry["fp16_nonfinite_all_runs"] = {
+            r: {"boxes": _nonfinite(b[r]["boxes"]), "scores": _nonfinite(b[r]["scores"]),
+                "max_abs_box": _f(np.nanmax(np.abs(b[r]["boxes"])))} for r in ("on1", "on2", "off")}
+        fp16[f"b{batch}"] = entry
+    record["fp16_vs_fp32"] = fp16
+
+    record["class0_evidence"] = _class0_evidence(sdk["off"])
+
+    # Weight identity of plan section 6.2 on our published fp32 b1 artifact (the inspect code).
+    print("   weight identity", flush=True)
+    wid = _weight_identity(Graph(sdk_model), Graph(onnx.load(artifacts["fp32_b1"]["path"])))
+    record["weight_identity"] = {k: v for k, v in wid.items() if k != "nearest_unmatched"}
+    record["weight_identity"]["nearest_unmatched"] = {
+        k: v for k, v in wid["nearest_unmatched"].items() if k != "worst_20"}
+    record["weight_identity"]["nearest_unmatched"]["worst_5"] = wid["nearest_unmatched"]["worst_20"][:5]
+    for pairs in record["weight_identity"]["head_convs"].values():
+        pairs["pairs"] = [{k: v for k, v in p.items()} for p in pairs["pairs"]]
+
+    record["plan_proposal_check"] = _proposal_check(record)
+    return record
+
+
+def _proposal_check(record: dict[str, Any]) -> dict[str, Any]:
+    """The measured values against the proposed limits of plan section 6.3 items 6, 6a and 7 (not a gate)."""
+    p = record["parity_vs_sdk"]["fp32_b1_vs_sdk"]["tf32_off"]
+    item6 = {
+        "score_max_le_1e-4": p["score_max"] <= 1e-4 if isinstance(p["score_max"], float) else False,
+        "box_max_le_0.05px": p["box_max"] <= 0.05 if isinstance(p["box_max"], float) else False,
+        "count_ge_03_equal_each_image": p["count_ge_03"]["equal_all"],
+        "nms_labels0_band": p["nms_vs_sdk_labels0"]["all_ok"],
+    }
+    item6a = {k: (v["tf32_off"]["score_max"] <= 1e-5) for k, v in record["batch_independence"].items()}
+    item7 = {}
+    for batch, entry in record["fp16_vs_fp32"].items():
+        off = entry["tf32_off"]
+        item7[batch] = {
+            "count_ge_03_diff_le_1": off["count_ge_03"]["max_abs_diff"] <= 1,
+            "no_inf_nan": all(v["boxes"] == 0 and v["scores"] == 0 for v in entry["fp16_nonfinite_all_runs"].values()),
+        }
+    return {"item6": item6, "item6a_score_le_1e-5": item6a, "item7": item7}
+
+
+def _gpu_name() -> str | None:
+    import subprocess
+
+    try:
+        out = subprocess.run(["nvidia-smi", "--query-gpu=name,driver_version", "--format=csv,noheader"],
+                             capture_output=True, text=True, timeout=30, check=True)
+        return out.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def _fmt(value: Any, digits: int = 2) -> str:
+    if value is None:
+        return "-"
+    if isinstance(value, str):
+        return value
+    if value == 0:
+        return "0"
+    return f"{value:.{digits}e}"
+
+
+def _print_summary(result: dict[str, Any]) -> None:
+    head = (f"{'size':4s} {'cmp':26s} {'mode':8s} {'max|db|':>9s} {'p99|db|':>9s} {'max|ds|':>9s} "
+            f"{'p99|ds|':>9s} {'n>=0.3 eq':>9s} {'NMS ok':>6s} {'maxIoUd':>9s} {'nonfin':>6s}")
+    print(head)
+    print("-" * len(head))
+    for code, rec in result["sizes"].items():
+        rows = []
+        for prec in PRECISIONS:
+            for mode in ("tf32_off", "tf32_on"):
+                rows.append((f"{prec} b1 vs onnx_sdk", mode, rec["parity_vs_sdk"][f"{prec}_b1_vs_sdk"][mode],
+                             rec["parity_vs_sdk"][f"{prec}_b1_vs_sdk"][mode]["nms_vs_sdk_labels0"]))
+        for key, entry in rec["batch_independence"].items():
+            rows.append((key.replace("_", " "), "tf32_off", entry["tf32_off"], None))
+        for batch, entry in rec["fp16_vs_fp32"].items():
+            rows.append((f"fp16 vs fp32 {batch}", "tf32_off", entry["tf32_off"], entry["tf32_off"]["nms_fp16_vs_fp32"]))
+        for label, mode, d, nms in rows:
+            eq = d["count_ge_03"]["equal_all"] if "count_ge_03" in d else d["count_ge_03_equal_all"]
+            nonfin = sum(d["nonfinite"].values())
+            print(f"{code:4s} {label:26s} {mode:8s} {_fmt(d['box_max']):>9s} {_fmt(d['box_p99']):>9s} "
+                  f"{_fmt(d['score_max']):>9s} {_fmt(d['score_p99']):>9s} {str(eq):>9s} "
+                  f"{(str(nms['all_ok']) if nms else '-'):>6s} {(_fmt(nms['max_iou_distance']) if nms else '-'):>9s} "
+                  f"{nonfin:>6d}")
+    print()
+    print("noise floor (max|dbox| px / max|dscore|): TF32-on run1 vs run2 | TF32 on vs off")
+    for code, rec in result["sizes"].items():
+        for label, n in rec["noise_floor"].items():
+            a, b = n["tf32_on_run1_vs_run2"], n["tf32_on_vs_off"]
+            print(f"  {code} {label:8s} {_fmt(a['box_max'])} / {_fmt(a['score_max'])} | "
+                  f"{_fmt(b['box_max'])} / {_fmt(b['score_max'])}")
+    print()
+    print("class-0 evidence (TF32 off, onnx_sdk 80-class tensor) and weight identity:")
+    for code, rec in result["sizes"].items():
+        t = rec["class0_evidence"]["totals"]
+        w = rec["weight_identity"]
+        heads = {k: v["all_equal"] for k, v in w["head_convs"].items()}
+        print(f"  {code}: argmax!=0 at >=0.01 {t['argmax_not0_score_ge_001']}, at >=0.3 "
+              f"{t['argmax_not0_score_ge_03']}, sdk dets label!=0 {t['sdk_dets_labels_not0']}, "
+              f"max cls1-79 {_fmt(rec['class0_evidence']['max_score_classes_1_79'])} | weights exact "
+              f"{w['exact_matched']}/{w['sdk_initializers']}, nearest max|d| "
+              f"{w['nearest_unmatched']['max_abs_diff']}, head equal {heads}")
+
+
+def cmd_parity(args: argparse.Namespace) -> int:
+    import cv2
+    import onnxruntime as ort
+
+    out_dir = _outside_repo(Path(args.out), "--out")
+    work_dir = _outside_repo(Path(args.work_dir) if args.work_dir else out_dir / "work", "--work-dir")
+    out_file = out_dir / "parity.json"
+    if out_file.exists() and not args.force:
+        raise SystemExit(f"{out_file} exists. The script does not overwrite it. Use --force.")
+    codes = [ALIASES[s.strip().lower()] for s in (args.sizes.split(",") if args.sizes else SIZES)]
+    artifacts_dir = Path(args.artifacts_dir).resolve() if args.artifacts_dir else ARTIFACTS_DIR
+    coco_root = Path(args.coco_root).resolve() if args.coco_root else DEFAULT_COCO_ROOT.resolve()
+    images_dir = coco_root / IMAGES_RELATIVE
+    out_dir.mkdir(parents=True, exist_ok=True)
+    zips = _locate_zips(Path(args.zips_dir).resolve() if args.zips_dir else None, work_dir.resolve())
+
+    images = []
+    for name in PARITY_IMAGES:
+        path = images_dir / name
+        images.append({"file_name": name, "sha256": _sha256_file(path), "bgr": _load_bgr(path)})
+
+    started = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    sizes: dict[str, Any] = {}
+    preprocess_records: dict[str, Any] = {}
+    for code in codes:
+        hw = SIZES[code][2]
+        if hw not in preprocess_records:
+            pre = [preprocess(img["bgr"], hw) for img in images]
+            preprocess_records[hw] = {"inputs": np.stack([p[0] for p in pre]), "meta": [p[1] for p in pre]}
+        sizes[code] = _parity_size(code, zips[code], artifacts_dir, preprocess_records[hw]["inputs"])
+
+    result = {
+        "script": "notes/decisions/scripts/yolox_onnx_sdk_parity.py",
+        "script_sha256": _sha256_file(Path(__file__)),
+        "subcommand": "parity",
+        "command": " ".join(["uv run python", "notes/decisions/scripts/yolox_onnx_sdk_parity.py", *sys.argv[1:]]),
+        "argv": sys.argv,
+        "started_utc": started,
+        "finished_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "versions": {"python": sys.version.split()[0], "onnxruntime": ort.__version__, "onnx": onnx.__version__,
+                     "numpy": np.__version__, "opencv": cv2.__version__},
+        "gpu": _gpu_name(),
+        "provider": "CUDAExecutionProvider, onnx_runtime.providers.provider_options('cuda') + use_tf32, "
+                    "ORT_ENABLE_ALL, ort.preload_dlls() first",
+        "runs": "each graph: TF32 on in two sessions (on1, on2), TF32 off in one session (off); one warm-up "
+                "pass before each measured pass. Gate comparisons use off; on1 is recorded as info.",
+        "preprocess": {"rule": "keep-ratio resize with one ratio min(H/h, W/w), cv2.INTER_LINEAR, top-left paste "
+                               "on a 114 canvas, BGR, no mean or std, CHW float32",
+                       "rounding": RESIZE_ROUNDING,
+                       "per_input_size": {str(hw): r["meta"] for hw, r in preprocess_records.items()}},
+        "images": {"coco_split": "val2017", "images_dir": str(images_dir),
+                   "list": [{"file_name": i["file_name"], "sha256": i["sha256"], "hw": list(i["bgr"].shape[:2])}
+                            for i in images],
+                   "batches": {f"b{b}": [list(PARITY_IMAGES[s:s + b]) for s in range(0, len(PARITY_IMAGES), b)]
+                               for b in BATCHES}},
+        "definitions": {
+            "dbox": "per anchor: max over the 4 coordinates of |a - b|, model-input pixels",
+            "dscore": "per anchor: |a - b| of the class-0 score",
+            "count_ge_03": "anchors with score >= 0.3, per image",
+            "nms": "upstream: dets rows with labels == 0; ours: numpy greedy NMS, class 0, score > 0.01, "
+                   "suppress IoU > 0.65, no cap; count: score > 0.3; band: +-1 when a box scores within 1e-3 "
+                   "of 0.3; match: greedy, IoU >= 0.5",
+        },
+        "sizes": sizes,
+    }
+    out_file.write_text(json.dumps(result, indent=1, default=_f) + "\n", encoding="utf-8")
+    print(f"wrote {out_file}")
+    print(f"script sha256 {result['script_sha256']}")
+    _print_summary(result)
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -836,7 +1521,14 @@ def main(argv: list[str] | None = None) -> int:
     p_inspect.add_argument("--out", required=True, help="output folder outside the repository")
     p_inspect.add_argument("--force", action="store_true", help="replace an existing inspect.json")
     p_inspect.set_defaults(func=cmd_inspect)
-    p_parity = sub.add_parser("parity", help="not implemented yet (entry 0059)")
+    p_parity = sub.add_parser("parity", help="the parity check of plan section 6.2 (entry 0059)")
+    p_parity.add_argument("--zips-dir", help="folder with the six onnx_sdk zips (searched recursively)")
+    p_parity.add_argument("--work-dir", help="work folder outside the repository (default <out>/work)")
+    p_parity.add_argument("--artifacts-dir", help=f"our published artifacts (default {ARTIFACTS_DIR})")
+    p_parity.add_argument("--coco-root", help=f"the COCO val2017 root (default {DEFAULT_COCO_ROOT})")
+    p_parity.add_argument("--sizes", help="comma list of size codes (default all six)")
+    p_parity.add_argument("--out", required=True, help="output folder outside the repository")
+    p_parity.add_argument("--force", action="store_true", help="replace an existing parity.json")
     p_parity.set_defaults(func=cmd_parity)
     args = parser.parse_args(argv)
     return args.func(args)

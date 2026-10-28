@@ -109,10 +109,8 @@ weights at run time.
   `rtmpose-{m,x}_simcc-ucoco_…`) are not needed (decision 0032). They are not in the manifest. The
   current `df-dcab32049439` image does not hold them (see the last row of the table below).
 - The manifest also lists the 12 checkpoints of `rtmpose-halpe26` and `dwpose-wholebody133-ubody`,
-  and the 6 checkpoints of `yolox-person`. The published images do not hold them yet. Thus a run that
-  exports one of these families rebuilds and publishes the image (see the next section). A plain
-  `--pose` or `--detectors` run, or a run with no role flag, also does this. Get the approval of the
-  repository owner first, or add `--no-docker-build`.
+  and the 6 checkpoints of `yolox-person`. The image of 2026-10-28 holds them (see the last row of the
+  table below).
 - The backbone files that the rtmpose and dwpose configs name in `init_cfg` are not in the manifest.
   The export checks of decision 0056 pass (interim, batch 1, fp32). The YOLOX configs name no
   checkpoint in `init_cfg`. The probe checks of decision 0058 pass (the n, t and m exports).
@@ -174,6 +172,7 @@ Published images:
 | 2026-10-21 | `df-dcab32049439` | `sha256:fbe2844725c7d8767180323df2559cfa371c3c0f4caaf72d619c2c031d49e03f` | 11 checkpoints (with the 4 backbones, without RTMO), one layer each |
 | 2026-10-21 | `df-dcab32049439` | `sha256:dd6caa8d1b471043ce7e8cced38d161e74d79c073c3c99cf9cd4d8fa87a674c1` | 15 checkpoints (the 4 RTMO checkpoints added) |
 | 2026-10-21 | `df-dcab32049439` (also `latest`) | `sha256:fe297e9fa18dd31738994209217f124f9f27357e89414aa432c607e3f08807bc` | 11 checkpoints (the 4 backbones dropped, 0032). No layer uploaded: every layer already existed. |
+| 2026-10-28 | `df-dcab32049439` (also `latest`) | `sha256:57e012d2575d44134380cfb41e9e367b1d4d74920cc2d6020193c109ef702456` | 29 checkpoints (the 12 `rtmpose-halpe26` and `dwpose-wholebody133-ubody` and the 6 `yolox-person` checkpoints added) |
 
 The layers are reproducible: a rebuild from the same Dockerfile and weights on any machine gives the
 same digest ([0031](notes/decisions/0031-per-checkpoint-layers-evidence.md)).

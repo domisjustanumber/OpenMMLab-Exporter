@@ -61,12 +61,13 @@ superseded rather than rewriting history.
 | [0056](0056-rtmpose-dwpose-export-checks.md) | The 12 new pose checkpoints pass the 0032 checks (strict load, equal graph hashes, no backbone read, no network); interim, batch 1, fp32 only | evidence |
 | [0057](0057-model-selection.md) | `--sizes m` also selects `m-<suffix>`; `--models` takes size ids and `fnmatchcase` patterns, with no role flag; no match exits 2; T17 rename deferred | accepted; extends D17 |
 | [0058](0058-yolox-person-export-only.md) | `yolox-person` (HumanArt YOLOX n to x, `--detectors`) is export only; `nms_cut(score_class=0)` keeps the person score of the 80-class head; `SCORE_CLASS_VERSION`; phase 0 probe passes; the rtmlib and skellytracker `onnx_sdk` files are the same files and the same weights | accepted; extends D6 and D17; supersedes D9 in part |
+| [0059](0059-yolox-person-onnx-sdk-parity.md) | The 36 `yolox-person` artifacts match the rtmlib and skellytracker `onnx_sdk` graphs: fp32 within 6e-6 score and 0.0022 px (TF32 off), equal NMS boxes; fp16 within one anchor per image; class 0 is the top class of every scored anchor | evidence |
 
 ## Open work
 
 The schema-3 migration (decisions D1 to D32 in [migration-decisions.md](migration-decisions.md))
 resolves the ΔAP enforcement, the torch dependency and the cache hygiene items below. It also
-adds RTMO to the export matrix. Its decisions are recorded in 0021 to 0037. New entries start at 0059. Parallel branches hold 0040 to 0051: check every
+adds RTMO to the export matrix. Its decisions are recorded in 0021 to 0037. New entries start at 0060. Parallel branches hold 0040 to 0051: check every
 branch before you take a number.
 
 Still open after the migration:
