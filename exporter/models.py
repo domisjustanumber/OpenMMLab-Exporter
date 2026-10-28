@@ -2,10 +2,10 @@
 
 This module uses ASD-STE100 Simplified Technical English.
 
-The model identities are not here. Each family adapter (``rtmdet_person``, ``rtmw``, ``rtmo``,
-``rtmpose``, ``dwpose``) holds its own identities (decision D3). This module keeps only the constants
-that ``exporter.docker_runner``, the adapters' export code and ``mmdeploy-convert/download_files.py``
-need.
+The model identities are not here. Each family adapter (``rtmdet_person``, ``yolox_person``, ``rtmw``,
+``rtmo``, ``rtmpose``, ``dwpose``) holds its own identities (decision D3). This module keeps only the
+constants that ``exporter.docker_runner``, the adapters' export code and
+``mmdeploy-convert/download_files.py`` need.
 """
 
 from __future__ import annotations

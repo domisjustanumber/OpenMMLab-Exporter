@@ -12,7 +12,8 @@ in `pipeline/accuracy.py` and `pipeline/reports.py`.
 The rules for the two decoders are in [`DECODE_RULES.md`](DECODE_RULES.md).
 The report format is in [`pipeline/REPORT_CONTRACT.md`](../pipeline/REPORT_CONTRACT.md).
 
-Only this family has accuracy passes. `rtmw`, `rtmo`, `rtmpose` and `dwpose` are export only (D6).
+Only this family has accuracy passes. `yolox_person`, `rtmw`, `rtmo`, `rtmpose` and `dwpose` are
+export only (D6, 0058).
 
 ## Passes
 

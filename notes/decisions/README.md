@@ -18,7 +18,7 @@ superseded rather than rewriting history.
 | [0005](0005-dropped-models-unobtainable-weights.md) | X-P6, ConvNeXt-B, Swin-B, Swin-B-P6 dropped: weights 404, `mim` fails silently | accepted |
 | [0006](0006-docker-image-dockerfile-stamp.md) | Exporter image stamped with its Dockerfile hash; stale images rebuilt | accepted; reconciliation table superseded by [0030](0030-published-image-workflow.md), flags by [0026](0026-cli-changes.md) |
 | [0007](0007-upstream-configs-only.md) | Export from upstream configs unchanged; `_no-nms` configs removed | accepted |
-| [0008](0008-cut-nms-tail.md) | Cut mmdeploy's NMS tail off detector graphs (AP parity, up to 5× faster) | accepted |
+| [0008](0008-cut-nms-tail.md) | Cut mmdeploy's NMS tail off detector graphs (AP parity, up to 5× faster) | accepted; scores wording and graph-version rule superseded in part by [0058](0058-yolox-person-export-only.md) |
 | [0009](0009-detector-output-layout-and-decode.md) | RTMDet-person `boxes` + `scores`; sidecar `selection: nms` with upstream `test_cfg`; no `nms_pre` | accepted; matches skellytracker vNEXT spec |
 | [0010](0010-validation-split.md) | PyTorch eval in the container; all ONNX eval on the host GPU from the sidecar | accepted |
 | [0011](0011-ap-only-comparison.md) | Compare by whole-run AP only (fp32 ≤ 0.005, fp16 ≤ 0.01); no per-image matching | accepted; fp16 parent and enforcement superseded by [0024](0024-comparison-gate.md) |
@@ -27,7 +27,7 @@ superseded rather than rewriting history.
 | [0014](0014-dependencies-onnxruntime-gpu-torch.md) | `onnxruntime-gpu` + cu130 torch/torchvision; lock limited to Windows/Linux | accepted; torch, torchvision and pycocotools parts superseded by [0027](0027-one-decoder-no-torch-on-host.md) |
 | [0015](0015-representative-reexport-2026-10-20.md) | Representative re-export through `export_all`: 10 artifacts, all within 0.0003 AP of PyTorch | evidence |
 | [0016](0016-ingraph-nms-at-runtime-thresholds.md) | In-graph NMS at runtime thresholds: +9–11 ms for 80 classes on CUDA, negligible for person or CPU | evidence |
-| [0017](0017-person-detectors-only.md) | Only the person-only RTMDet detectors are exported; COCO-80 `rtmdet` family removed | accepted |
+| [0017](0017-person-detectors-only.md) | Only the person-only RTMDet detectors are exported; COCO-80 `rtmdet` family removed | accepted; detector list superseded in part by [0058](0058-yolox-person-export-only.md) |
 | [0018](0018-end-to-end-fps-with-onnx-nms.md) | FPS is end to end (preprocess + inference + ONNX NMS decode at the sidecar default), comparable with YOLO26 | accepted; report fields and device-mode stage boundaries superseded by [0034](0034-stage-timings-and-dataset.md) |
 | [0019](0019-rtmw-real-export-sidecar-contract.md) | Real RTMW M export confirms the ONNX input/output contract and generated sidecar | evidence; RTMW sidecar name and stem superseded by [0039](0039-keypoint-model-id-format.md) |
 | [0020](0020-rtmo-sidecar-contract.md) | RTMO fits the vNEXT bottom-up contract; sidecar writer emits `fit` | accepted; sidecar-only; family id, sidecar name and folder superseded by [0039](0039-keypoint-model-id-format.md) |
@@ -60,12 +60,13 @@ superseded rather than rewriting history.
 | [0055](0055-dwpose-wholebody133-ubody-export-only.md) | `dwpose-wholebody133-ubody` (5 sizes, `--pose`) is export only; no sidecar; display name `DWPose WholeBody` | accepted; extends D6 |
 | [0056](0056-rtmpose-dwpose-export-checks.md) | The 12 new pose checkpoints pass the 0032 checks (strict load, equal graph hashes, no backbone read, no network); interim, batch 1, fp32 only | evidence |
 | [0057](0057-model-selection.md) | `--sizes m` also selects `m-<suffix>`; `--models` takes size ids and `fnmatchcase` patterns, with no role flag; no match exits 2; T17 rename deferred | accepted; extends D17 |
+| [0058](0058-yolox-person-export-only.md) | `yolox-person` (HumanArt YOLOX n to x, `--detectors`) is export only; `nms_cut(score_class=0)` keeps the person score of the 80-class head; `SCORE_CLASS_VERSION`; phase 0 probe passes; the rtmlib and skellytracker `onnx_sdk` files are the same files and the same weights | accepted; extends D6 and D17; supersedes D9 in part |
 
 ## Open work
 
 The schema-3 migration (decisions D1 to D32 in [migration-decisions.md](migration-decisions.md))
 resolves the ΔAP enforcement, the torch dependency and the cache hygiene items below. It also
-adds RTMO to the export matrix. Its decisions are recorded in 0021 to 0037. New entries start at 0058. Parallel branches hold 0040 to 0051: check every
+adds RTMO to the export matrix. Its decisions are recorded in 0021 to 0037. New entries start at 0059. Parallel branches hold 0040 to 0051: check every
 branch before you take a number.
 
 Still open after the migration:

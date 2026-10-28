@@ -57,11 +57,11 @@ def test_load_adapters_gives_the_weights_provider_and_skips_missing_packages(mon
     assert adapter is not module.ADAPTER and adapter.image_weights is provider
 
 
-def test_the_real_rtmdet_adapter_is_loaded_with_the_provider() -> None:
+def test_the_real_detector_adapters_are_loaded_with_the_provider() -> None:
     provider = ImageWeights({"x.pth": "0" * 64})
     adapters = export_all.load_adapters(["detectors"], image_weights=provider)
-    assert [adapter.family for adapter in adapters] == ["rtmdet-person"]
-    assert adapters[0]._image_weights is provider
+    assert [adapter.family for adapter in adapters] == ["rtmdet-person", "yolox-person"]
+    assert all(adapter._image_weights is provider for adapter in adapters)
 
 
 # --------------------------------------------------------------------------- model selection (extends D17)
@@ -180,6 +180,13 @@ def test_models_needs_no_role_flag() -> None:
 # --------------------------------------------------------------------------- registered families
 
 
+def test_the_detectors_role_has_the_two_detector_families() -> None:
+    """Decision 0058 extends D17: ``--detectors`` also selects ``yolox-person``."""
+    assert export_all.FAMILY_PACKAGES["detectors"] == ("rtmdet_person", "yolox_person")
+    assert [adapter.family for adapter in export_all.load_adapters(["detectors"])] == [
+        "rtmdet-person", "yolox-person"]
+
+
 def test_the_pose_role_has_the_four_pose_families() -> None:
     assert export_all.FAMILY_PACKAGES["pose"] == ("rtmw", "rtmo", "rtmpose", "dwpose")
     assert [adapter.family for adapter in export_all.load_adapters(["pose"])] == [
@@ -204,13 +211,33 @@ def test_size_and_model_selection_on_the_registered_families() -> None:
         return [identity.model_id for _adapter, identity in pairs]
 
     m_sizes = ids(export_all.select_identities(adapters, ["m"]))
-    assert m_sizes == ["rtmw-wholebody133-m", "rtmo-coco17-body7-m", "rtmpose-halpe26-m-256",
+    assert m_sizes == ["yolox-person-m", "rtmw-wholebody133-m", "rtmo-coco17-body7-m", "rtmpose-halpe26-m-256",
                        "rtmpose-halpe26-m-384", "dwpose-wholebody133-ubody-m"]
     assert ids(export_all.select_identities(adapters, ["l"])) == [
-        "rtmw-wholebody133-l-256", "rtmw-wholebody133-l-384", "rtmo-coco17-body7-l", "rtmpose-halpe26-l-256",
-        "rtmpose-halpe26-l-384", "dwpose-wholebody133-ubody-l-256", "dwpose-wholebody133-ubody-l-384"]
+        "yolox-person-l", "rtmw-wholebody133-l-256", "rtmw-wholebody133-l-384", "rtmo-coco17-body7-l",
+        "rtmpose-halpe26-l-256", "rtmpose-halpe26-l-384", "dwpose-wholebody133-ubody-l-256",
+        "dwpose-wholebody133-ubody-l-384"]
     assert ids(export_all.select_identities(adapters, ["medium"])) == ["rtmdet-person-medium"]
+    assert ids(export_all.select_identities(adapters, ["t"])) == [
+        "yolox-person-t", "rtmo-coco17-body7-t", "rtmpose-halpe26-t", "dwpose-wholebody133-ubody-t"]
+    # T17 for rtmdet-person is deferred (0057): ``n`` does not select ``nano``.
+    assert ids(export_all.select_identities(adapters, ["n"])) == ["yolox-person-n"]
     assert ids(export_all.select_models(adapters, ["rtmpose-halpe26-m-256"])) == ["rtmpose-halpe26-m-256"]
     assert ids(export_all.select_models(adapters, ["*-m", "*-m-*"])) == m_sizes
     assert ids(export_all.select_models(adapters, ["dwpose-*"])) == [
         identity.model_id for identity in adapters[-1].identities()]
+
+
+def test_the_yolox_models_at_three_batches_give_36_specs() -> None:
+    """``--models "yolox-person-*" --batch 1,2,3``: 6 sizes x 3 batches x 2 precisions (fp16 implies fp32)."""
+    args = export_all.parse_args(["--models", "yolox-person-*", "--batch", "1,2,3"])
+    adapters = export_all.load_adapters(args.roles)
+    pairs = export_all.select_models(adapters, args.model_patterns)
+    assert [identity.model_id for _adapter, identity in pairs] == [
+        f"yolox-person-{size}" for size in ("n", "t", "s", "m", "l", "x")]
+    specs = export_all.build_matrix(pairs, args.batch_sizes, args.precisions)
+    assert len(specs) == 36
+    assert {(spec.identity.size_key, spec.batch, spec.precision) for spec in specs} == {
+        (size, batch, precision)
+        for size in ("n", "t", "s", "m", "l", "x") for batch in (1, 2, 3) for precision in ("fp32", "fp16")}
+    assert {spec.adapter.family for spec in specs} == {"yolox-person"}

@@ -54,6 +54,12 @@ CHECKPOINTS = {
     "rtmpose-m_simcc-ucoco_dw-ucoco_270e-256x192-c8b76419_20230728.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-m_simcc-ucoco_dw-ucoco_270e-256x192-c8b76419_20230728.pth",
     "rtmpose-l_simcc-ucoco_dw-ucoco_270e-256x192-4d6dfc62_20230728.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-l_simcc-ucoco_dw-ucoco_270e-256x192-4d6dfc62_20230728.pth",
     "rtmpose-l_simcc-ucoco_dw-ucoco_270e-384x288-2438fd99_20230728.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/rtmpose-l_simcc-ucoco_dw-ucoco_270e-384x288-2438fd99_20230728.pth",
+    "yolox_nano_8xb8-300e_humanart-40f6f0d0.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/yolox_nano_8xb8-300e_humanart-40f6f0d0.pth",
+    "yolox_tiny_8xb8-300e_humanart-6f3252f9.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/yolox_tiny_8xb8-300e_humanart-6f3252f9.pth",
+    "yolox_s_8xb8-300e_humanart-3ef259a7.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/yolox_s_8xb8-300e_humanart-3ef259a7.pth",
+    "yolox_m_8xb8-300e_humanart-c2c7a14a.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/yolox_m_8xb8-300e_humanart-c2c7a14a.pth",
+    "yolox_l_8xb8-300e_humanart-ce1d7a62.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/yolox_l_8xb8-300e_humanart-ce1d7a62.pth",
+    "yolox_x_8xb8-300e_humanart-a39d44ed.pth": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/yolox_x_8xb8-300e_humanart-a39d44ed.pth",
 }
 
 
@@ -125,11 +131,13 @@ def identity_weights() -> set[str]:
     from rtmo.identity import IDENTITIES as RTMO_IDENTITIES
     from rtmpose.identity import IDENTITIES as RTMPOSE_IDENTITIES
     from rtmw.identity import IDENTITIES as RTMW_IDENTITIES
+    from yolox_person.identity import IDENTITIES as YOLOX_IDENTITIES
 
     return {
         name
         for identity in (
-            *RTMDET_IDENTITIES, *RTMW_IDENTITIES, *RTMO_IDENTITIES, *RTMPOSE_IDENTITIES, *DWPOSE_IDENTITIES
+            *RTMDET_IDENTITIES, *YOLOX_IDENTITIES, *RTMW_IDENTITIES, *RTMO_IDENTITIES, *RTMPOSE_IDENTITIES,
+            *DWPOSE_IDENTITIES,
         )
         for name in identity.all_weights
     }

@@ -23,7 +23,8 @@ This module uses ASD-STE100 Simplified Technical English.
     blocked lineages.
 11. Render the pages and the run summary. Exit 1 when a comparison failed.
 
-Export-only families (``capabilities`` both False, D6) skip steps 7 to 9. The run summary tells why.
+Export-only families (``capabilities`` both False) skip steps 7 to 9 (D6, 0058).
+The run summary tells why.
 A family with ``sidecar`` False gets no sidecar. The run summary tells why.
 :func:`describe_plan` does steps 1, 3 and 4 as read-only checks for ``--dry-run``.
 """
@@ -77,7 +78,7 @@ from .sidecar import write_family_sidecar
 LOGGER = logging.getLogger("openmmlab_exporter")
 
 EXPORT_ONLY_REASON = (
-    "{family}: export only. Accuracy and performance are not implemented for this family (D6), "
+    "{family}: export only. Accuracy and performance are not implemented for this family (D6, 0058), "
     "so the run writes no accuracy, performance or model reports for it."
 )
 NO_SIDECAR_REASON = (

@@ -1,0 +1,513 @@
+"""Hermetic tests for the yolox_person adapter (family ``yolox-person``, decision 0058).
+
+No test runs Docker. The container worker is replaced with a fake that writes the ONNX and JSON
+files a real worker would write. The graphs are synthetic (``tests/_graphs.py``).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from pathlib import Path
+
+import onnx
+import pytest
+from onnx import helper, numpy_helper
+
+from exporter import docker_runner
+from onnx_convert import nms_cut
+from pipeline.family import check_adapter
+from pipeline.orchestrator import has
+from report_core.hashing import sha256_file
+from tests._graphs import make_yolox_test_model
+from yolox_person import ADAPTER, YoloxPersonAdapter, contract, export
+from yolox_person.identity import (
+    BY_SIZE,
+    IDENTITIES,
+    MODEL_CFG_DIR,
+    NUM_HEAD_CLASSES,
+    SCORE_CLASS,
+    STRIDES,
+    TEST_CFG,
+)
+
+REPO = Path(__file__).resolve().parent.parent
+N = BY_SIZE["n"]
+T = BY_SIZE["t"]
+S = BY_SIZE["s"]
+M = BY_SIZE["m"]
+X = BY_SIZE["x"]
+WEIGHTS = {identity.weights: f"{index}" * 64 for index, identity in enumerate(IDENTITIES)}
+RTMPOSEV1 = "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/"
+CONFIG_BASE = "https://github.com/open-mmlab/mmpose/blob/v1.3.2/projects/rtmpose/yolox/humanart/"
+FIXTURE_SIDE = 8  # make_yolox_test_model: an 8 x 8 input gives 64 anchors
+
+# (config, checkpoint) pairs of mmpose v1.3.2 projects/rtmpose/README.md (the YOLOX HumanArt table).
+UPSTREAM_PAIRS = {
+    "yolox_nano_8xb8-300e_humanart.py": "yolox_nano_8xb8-300e_humanart-40f6f0d0.pth",
+    "yolox_tiny_8xb8-300e_humanart.py": "yolox_tiny_8xb8-300e_humanart-6f3252f9.pth",
+    "yolox_s_8xb8-300e_humanart.py": "yolox_s_8xb8-300e_humanart-3ef259a7.pth",
+    "yolox_m_8xb8-300e_humanart.py": "yolox_m_8xb8-300e_humanart-c2c7a14a.pth",
+    "yolox_l_8xb8-300e_humanart.py": "yolox_l_8xb8-300e_humanart-ce1d7a62.pth",
+    "yolox_x_8xb8-300e_humanart.py": "yolox_x_8xb8-300e_humanart-a39d44ed.pth",
+}
+
+# SHA-256 of each upstream config file at mmpose v1.3.2. The phase 0 probe (decision 0058) found the
+# same values in the image clone of mmpose. The copies are byte copies (decision 0007).
+UPSTREAM_SHA256 = {
+    "yolox_nano_8xb8-300e_humanart.py": "ed6248fe642b8b97661978f8372f14982327d298c2ce0e3f74c3645ca1a5f8e9",
+    "yolox_tiny_8xb8-300e_humanart.py": "cbe11af8a12d4d1858150b0008ee751e28e04ecedaa247748989a4ba76bf59ac",
+    "yolox_s_8xb8-300e_humanart.py": "743c35f51fbf26f6f27734084a635dc065aae047070a71c2e61a9cacadbcbebf",
+    "yolox_m_8xb8-300e_humanart.py": "f706b0efdcb0bdf08af1d48167b9fc6ff87c85f60f809181fa34a82552aabb64",
+    "yolox_l_8xb8-300e_humanart.py": "f5d5a477f69247457ecb532e5a13ce077506ec22917156812a3ee6b2d856cbd8",
+    "yolox_x_8xb8-300e_humanart.py": "b6ff2acbd0376fed479ae6654c61f33a90cba85cd21fcb5be36deb313157ea7b",
+}
+
+
+@pytest.fixture
+def adapter():
+    return YoloxPersonAdapter(image_weights=lambda: WEIGHTS)
+
+
+def _local_base_chain(cfg_name: str) -> tuple[str, ...]:
+    """Return the local ``_base_`` chain of a config, nearest first.
+
+    The parser reads the first ``_base_`` string of each file, as ``_local_channel_order`` of
+    ``tests/test_identities.py`` does. The chain stops at an ``mmdet::`` entry.
+    """
+    chain: list[str] = []
+    name = cfg_name
+    while True:
+        text = (MODEL_CFG_DIR / name).read_text(encoding="utf-8")
+        base = re.search(r"_base_\s*=\s*\[?\s*'([^']+)'", text)
+        if base is None or base.group(1).startswith("mmdet::"):
+            return tuple(chain)
+        name = base.group(1).rsplit("/", 1)[-1]
+        chain.append(name)
+
+
+def _chain_texts(identity) -> list[str]:
+    return [path.read_text(encoding="utf-8") for path in (identity.model_cfg_path, *identity.base_cfg_paths)]
+
+
+def _test_resize_wh(identity) -> tuple[int, int]:
+    """Return the (w, h) of the ``Resize`` in the nearest ``test_pipeline`` of the chain."""
+    for text in _chain_texts(identity):
+        block = re.search(r"^test_pipeline = \[(.*?)^\]", text, re.MULTILINE | re.DOTALL)
+        if block is None:
+            continue
+        scale = re.search(r"type='Resize',\s*scale=([^,]+?|\(\d+,\s*\d+\)),\s*keep_ratio=True", block.group(1))
+        assert scale, identity.model_cfg
+        value = scale.group(1)
+        if value == "img_scale":
+            value = re.search(r"^img_scale = (\(\d+, \d+\))", text, re.MULTILINE).group(1)
+        width, height = (int(part) for part in re.findall(r"\d+", value))
+        assert "pad_to_square=True" in block.group(1)
+        assert "pad_val=dict(img=(114.0, 114.0, 114.0))" in block.group(1)
+        return width, height
+    raise AssertionError(f"no test_pipeline in the chain of {identity.model_cfg}")
+
+
+# --------------------------------------------------------------------------- interface and identity
+
+
+def test_adapter_satisfies_the_family_interface() -> None:
+    assert check_adapter(ADAPTER) == []
+    assert ADAPTER.family == "yolox-person"
+    assert ADAPTER.capabilities == {"accuracy": False, "performance": False, "sidecar": False}
+    assert ADAPTER.precisions == ("fp32", "fp16")
+
+
+def test_writes_no_sidecar_while_the_spec_is_pending() -> None:
+    """Decision 0050 item 7: a new family whose sidecar spec is pending sets ``sidecar`` to False explicitly."""
+    assert "sidecar" in ADAPTER.capabilities  # the default of a missing key is True
+    assert ADAPTER.capabilities["sidecar"] is False
+    assert has(ADAPTER, "sidecar") is False
+    assert has(ADAPTER, "accuracy") is False and has(ADAPTER, "performance") is False
+    assert ADAPTER.sidecar_filename() == "yolox-person.yaml"
+
+
+def test_identities() -> None:
+    assert [i.size_key for i in ADAPTER.identities()] == ["n", "t", "s", "m", "l", "x"]
+    assert [ADAPTER.size_rank(i) for i in IDENTITIES] == list(range(6))
+    for identity in IDENTITIES:
+        assert identity.family == "yolox-person"
+        assert identity.channel_order == "bgr"
+        assert identity.model_id == f"yolox-person-{identity.size_key}"
+        assert identity.all_weights == (identity.weights,)
+        assert identity.model_cfg_path.is_file() and identity.deploy_cfg_path.is_file()
+        assert (identity.num_head_classes, identity.score_class) == (80, 0)
+        assert 0 < identity.published_ap_humanart < 1
+    assert [i.published_ap_humanart for i in IDENTITIES] == [0.389, 0.477, 0.546, 0.591, 0.602, 0.613]
+    assert (N.display_name, T.display_name, M.display_name) == (
+        "YOLOX Person Nano", "YOLOX Person Tiny", "YOLOX Person M")
+
+
+def test_input_sizes_and_anchors() -> None:
+    """n and t are 416, not the 640 of the upstream README. A is 3549 at 416 and 8400 at 640."""
+    assert STRIDES == (8, 16, 32)
+    for identity in IDENTITIES:
+        side = 416 if identity.size_key in ("n", "t") else 640
+        assert (identity.input_height, identity.input_width) == (side, side)
+        assert identity.anchors == {416: 3549, 640: 8400}[side]
+        assert identity.deploy_cfg == f"detection_onnxruntime_dynamic-{side}x{side}.py"
+
+
+@pytest.mark.parametrize("identity", IDENTITIES, ids=lambda i: i.model_id)
+def test_identity_matches_its_config(identity) -> None:
+    """The test pipeline of the chain gives the input size. The head has 80 classes, with no mean and no std."""
+    assert _test_resize_wh(identity) == (identity.input_width, identity.input_height)
+    texts = _chain_texts(identity)
+    assert re.findall(r"num_classes=(\d+)", "\n".join(texts)) == [str(NUM_HEAD_CLASSES)]
+    assert not any(re.search(r"\b(mean|std)\s*=", text) for text in texts)
+    assert not any("bgr_to_rgb" in text for text in texts)
+    assert re.search(r"test_cfg=dict\(score_thr=0\.01, nms=dict\(type='nms', iou_threshold=0\.65\)\)",
+                     texts[-1] if identity.base_cfgs else texts[0])
+    assert TEST_CFG == {"score_thr": 0.01, "nms": {"type": "nms", "iou_threshold": 0.65}}
+
+
+@pytest.mark.parametrize("identity", IDENTITIES, ids=lambda i: i.model_id)
+def test_base_cfgs_are_the_local_base_chain(identity) -> None:
+    assert identity.base_cfgs == _local_base_chain(identity.model_cfg)
+    assert identity.base_cfg_paths == tuple(MODEL_CFG_DIR / name for name in identity.base_cfgs)
+
+
+def test_base_chains() -> None:
+    s_cfg = "yolox_s_8xb8-300e_humanart.py"
+    assert S.base_cfgs == ()
+    assert N.base_cfgs == ("yolox_tiny_8xb8-300e_humanart.py", s_cfg)
+    for size in ("t", "m", "l", "x"):
+        assert BY_SIZE[size].base_cfgs == (s_cfg,)
+    first = S.model_cfg_path.read_text(encoding="utf-8").split("]", 1)[0]
+    assert re.findall(r"'([^']+)'", first) == [
+        "mmdet::_base_/schedules/schedule_1x.py", "mmdet::_base_/default_runtime.py", "mmdet::yolox/yolox_tta.py"]
+
+
+def test_model_configs_are_byte_copies_of_upstream() -> None:
+    """Decision 0007: each file is the upstream file, byte for byte, with the upstream name."""
+    assert {identity.model_cfg for identity in IDENTITIES} == set(UPSTREAM_SHA256)
+    for name, sha256 in UPSTREAM_SHA256.items():
+        assert hashlib.sha256((MODEL_CFG_DIR / name).read_bytes()).hexdigest() == sha256, name
+
+
+def test_each_checkpoint_uses_its_upstream_config() -> None:
+    assert {identity.model_cfg: identity.weights for identity in IDENTITIES} == UPSTREAM_PAIRS
+
+
+def test_layout_and_stems(tmp_path: Path) -> None:
+    assert ADAPTER.family_dir(tmp_path) == tmp_path / "detectors" / "object_detectors" / "yolox-person"
+    assert ADAPTER.artifact_stem(T, 3, "fp32") == "yolox-person-t_b3_fp32"
+    assert ADAPTER.artifact_stem(X, 1, "fp16") == "yolox-person-x_b1_fp16"
+    assert all(identity.model_id == f"{ADAPTER.family}-{identity.size_key}" for identity in IDENTITIES)
+    assert ADAPTER.sidecar_filename() == f"{ADAPTER.family}.yaml"
+
+
+def test_config_urls_are_listed_in_config_sources() -> None:
+    sources = (REPO / "mmdeploy-convert" / "CONFIG_SOURCES.md").read_text(encoding="utf-8")
+    for identity in IDENTITIES:
+        assert identity.config_url == CONFIG_BASE + identity.model_cfg
+        assert identity.config_url in sources
+        assert identity.deploy_cfg in sources
+    line = next(line for line in sources.splitlines() if "detection_onnxruntime_dynamic-416x416.py" in line)
+    assert "local only" in line
+
+
+# --------------------------------------------------------------------------- manifest
+
+
+def test_manifest_entries_match_the_upstream_urls() -> None:
+    manifest = docker_runner.manifest_checkpoints()
+    for identity in IDENTITIES:
+        assert manifest[identity.weights] == RTMPOSEV1 + identity.weights
+        # D30: the filename has a sha256 prefix, so a download is checked against it.
+        prefix = docker_runner.embedded_hash_prefix(identity.weights)
+        assert prefix is not None and identity.weights.endswith(f"-{prefix}.pth")
+
+
+def test_checkpoint_record(adapter) -> None:
+    record = adapter.checkpoint(T, WEIGHTS)
+    assert record["url"] == RTMPOSEV1 + T.weights
+    assert (record["filename"], record["sha256"], record["md5"]) == (T.weights, WEIGHTS[T.weights], None)
+    assert record["config_sidecar"] == {"url": T.config_url, "sha256": sha256_file(T.model_cfg_path)}
+    with pytest.raises(RuntimeError):
+        adapter.checkpoint(T, {})
+
+
+# --------------------------------------------------------------------------- export
+
+
+def test_graph_version_matches_the_cut_module() -> None:
+    assert export.GRAPH_VERSION == f"{nms_cut.DETECTOR_GRAPH_VERSION}-{nms_cut.SCORE_CLASS_VERSION}"
+    assert export.GRAPH_VERSION == "nmscut1-class1"
+
+
+def test_export_raw_rejects_another_cut_version(adapter, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list = []
+    monkeypatch.setattr(docker_runner, "run_worker", lambda *args, **kwargs: calls.append(args))
+    monkeypatch.setattr(nms_cut, "SCORE_CLASS_VERSION", "class2")
+    with pytest.raises(RuntimeError, match="GRAPH_VERSION does not match"):
+        adapter.export_raw(M, 1, tmp_path)
+    monkeypatch.setattr(nms_cut, "SCORE_CLASS_VERSION", "class1")
+    monkeypatch.setattr(nms_cut, "DETECTOR_GRAPH_VERSION", "nmscut2")
+    with pytest.raises(RuntimeError, match="GRAPH_VERSION does not match"):
+        adapter.export_raw(M, 1, tmp_path)
+    assert calls == []
+
+
+def test_export_key_covers_every_input(adapter, monkeypatch: pytest.MonkeyPatch) -> None:
+    base = adapter.export_key(M, 3)
+    assert (base["family"], base["model_id"]) == ("yolox-person", "yolox-person-m")
+    assert base["checkpoint_sha256"] == WEIGHTS[M.weights]
+    assert base["model_cfg_sha256"] == sha256_file(M.model_cfg_path)
+    assert base["base_cfg_sha256"] == [sha256_file(S.model_cfg_path)]
+    assert base["deploy_cfg_sha256"] == sha256_file(M.deploy_cfg_path)
+    assert base["export_worker_sha256"] == sha256_file(export.EXPORT_WORKER)
+    assert base["graph_version"] == "nmscut1-class1"
+    assert base["score_class"] == SCORE_CLASS == 0
+    assert base["onnx_version"] == onnx.__version__
+    assert (base["input_size"], base["batch"]) == ([640, 640], 3)
+    assert adapter.export_key(N, 3)["base_cfg_sha256"] == [sha256_file(path) for path in N.base_cfg_paths]
+    assert adapter.export_key(S, 3)["base_cfg_sha256"] == []
+    assert base == adapter.export_key(M, 3)
+    assert adapter.export_key(M, 2) != base
+    assert adapter.export_key(M, 1) != base
+    assert adapter.export_key(X, 3) != base
+    monkeypatch.setattr(export, "GRAPH_VERSION", "nmscut1-class2")
+    assert adapter.export_key(M, 3) != base
+    monkeypatch.undo()
+    monkeypatch.setattr(export, "SCORE_CLASS", 1)
+    assert adapter.export_key(M, 3) != base
+    monkeypatch.undo()
+    monkeypatch.setattr(onnx, "__version__", "0.0.1")
+    assert adapter.export_key(M, 3) != base
+    monkeypatch.undo()
+    monkeypatch.setattr(docker_runner, "dockerfile_sha256", lambda: "d" * 64)
+    assert adapter.export_key(M, 3) != base
+    monkeypatch.undo()
+    changed = {**WEIGHTS, M.weights: "f" * 64}
+    assert YoloxPersonAdapter(image_weights=lambda: changed).export_key(M, 3) != base
+
+
+def test_a_change_to_the_s_config_changes_the_keys_that_inherit_from_it(
+    adapter, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D10: t, m, l, x and n inherit from the s config, so an edit of s changes their keys."""
+    before = {identity.size_key: adapter.export_key(identity, 3) for identity in IDENTITIES}
+    real = export.sha256_file
+
+    def edited(path):
+        return "e" * 64 if Path(path) == S.model_cfg_path else real(path)
+
+    monkeypatch.setattr(export, "sha256_file", edited)
+    after = {identity.size_key: adapter.export_key(identity, 3) for identity in IDENTITIES}
+    for size in ("n", "t", "s", "m", "l", "x"):
+        assert after[size] != before[size], size
+    assert after["t"]["model_cfg_sha256"] == before["t"]["model_cfg_sha256"]
+    assert after["t"]["base_cfg_sha256"] == ["e" * 64]
+
+
+def _fake_export_worker(calls: list):
+    def fake(script, args, **kwargs):
+        calls.append((script, args, kwargs))
+        options = dict(zip(args[::2], args[1::2]))
+        make_yolox_test_model(Path(options["--out"]), classes=NUM_HEAD_CLASSES, anchors_side=FIXTURE_SIDE)
+        Path(options["--env-out"]).write_text(json.dumps({"packages": {"mmdeploy": "1.3.1"}}), encoding="utf-8")
+
+    return fake
+
+
+@pytest.mark.parametrize("batch", [1, 2, 3])
+def test_export_raw_runs_the_worker_cuts_class_0_and_specializes(
+    adapter, batch: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list = []
+    monkeypatch.setattr(docker_runner, "run_worker", _fake_export_worker(calls))
+    result = adapter.export_raw(T, batch, tmp_path)
+
+    assert result["path"] == tmp_path / "raw" / f"yolox-person-t_b{batch}_fp32.onnx"
+    ((script, args, _),) = calls
+    options = dict(zip(args[::2], args[1::2]))
+    assert script == "export_fp32.py"
+    assert options["--model-cfg"] == f"/repo/mmdeploy-convert/model_cfgs/{T.model_cfg}"
+    assert options["--deploy-cfg"] == "/repo/mmdeploy-convert/deploy_cfgs/detection_onnxruntime_dynamic-416x416.py"
+    assert options["--weights"] == f"/data/pth/{T.weights}"
+    assert (options["--img-h"], options["--img-w"]) == ("416", "416")
+
+    model = onnx.load(str(result["path"]))
+    onnx.checker.check_model(model, full_check=True)
+    anchors = FIXTURE_SIDE * FIXTURE_SIDE
+    shapes = {o.name: [d.dim_value for d in o.type.tensor_type.shape.dim] for o in model.graph.output}
+    assert shapes == {"boxes": [batch, anchors, 4], "scores": [batch, anchors]}
+    assert [o.name for o in model.graph.output] == ["boxes", "scores"]
+    assert model.graph.input[0].type.tensor_type.shape.dim[0].dim_value == batch
+    assert not {"TopK", "NonMaxSuppression"} & {n.op_type for n in model.graph.node}
+    initializers = {i.name: numpy_helper.to_array(i) for i in model.graph.initializer}
+    assert int(initializers["score_class_index"]) == 0
+
+    dynamic, cut, specialize = result["steps"]
+    assert [s["step"] for s in result["steps"]] == ["mmdeploy_export", "nms_cut", "specialize_batch"]
+    assert (dynamic["tool"], dynamic["version"]) == ("mmdeploy", "1.3.1")
+    assert dynamic["settings"]["image"] == docker_runner.image_ref()
+    assert dynamic["settings"]["checkpoint"] == T.weights
+    assert dynamic["settings"]["base_cfgs"] == list(T.base_cfgs)
+    assert dynamic["settings"]["base_cfg_sha256"] == [sha256_file(S.model_cfg_path)]
+    assert dynamic["settings"]["dynamic_batch"] is True
+    assert dynamic["input_sha256"] == WEIGHTS[T.weights]
+    assert cut["version"] == "nmscut1+class1"
+    assert cut["settings"] == {
+        "outputs": {"boxes": ["batch_size", anchors, 4], "scores": ["batch_size", anchors]},
+        "onnx_version": onnx.__version__,
+        "score_class": 0,
+        "head_classes": 80,
+    }
+    assert specialize["settings"] == {"batch_size": batch}
+    # the steps link: each input is the output of the step before
+    assert cut["input_sha256"] == dynamic["output_sha256"]
+    assert specialize["input_sha256"] == cut["output_sha256"]
+    assert specialize["output_sha256"] == sha256_file(result["path"])
+    # the large intermediates are gone
+    assert not list((tmp_path / "raw" / "work").rglob("*.onnx"))
+
+
+def test_export_raw_rejects_a_head_with_another_class_count(
+    adapter, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fake(script, args, **kwargs):
+        options = dict(zip(args[::2], args[1::2]))
+        make_yolox_test_model(Path(options["--out"]), classes=3)
+
+    monkeypatch.setattr(docker_runner, "run_worker", fake)
+    with pytest.raises(nms_cut.NmsCutError, match="has 3 classes, expected 80"):
+        adapter.export_raw(M, 1, tmp_path)
+
+
+def test_export_raw_needs_the_checkpoint_in_the_image(tmp_path: Path) -> None:
+    with pytest.raises(RuntimeError, match="does not hold"):
+        YoloxPersonAdapter(image_weights=dict).export_raw(T, 1, tmp_path)
+
+
+# --------------------------------------------------------------------------- contract
+
+
+def _artifact_graph(batch, identity=M, *, in_type=onnx.TensorProto.FLOAT, extra_nodes=(), outputs=None):
+    rows = identity.anchors
+    out_names = outputs or ["boxes", "scores"]
+    shapes = {"boxes": [batch, rows, 4], "scores": [batch, rows], "class_logits": [batch, rows, 80]}
+    in_dims = [batch, 3, identity.input_height, identity.input_width]
+    infos = [helper.make_tensor_value_info(name, in_type, shapes[name]) for name in out_names]
+    nodes = [
+        helper.make_node(
+            "ConstantOfShape", [f"{name}_shape"], [name], value=helper.make_tensor("v", in_type, [1], [0.0])
+        )
+        for name in out_names
+    ]
+    inits = [
+        helper.make_tensor(f"{name}_shape", onnx.TensorProto.INT64, [len(shapes[name])], shapes[name])
+        for name in out_names
+    ]
+    graph = helper.make_graph(
+        [*nodes, *extra_nodes], "artifact",
+        [helper.make_tensor_value_info("input", in_type, in_dims)], infos, inits,
+    )
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)])
+    model.ir_version = 10
+    return model
+
+
+def test_contract_accepts_a_valid_artifact(adapter) -> None:
+    for identity in IDENTITIES:
+        for batch in (1, 2, 3):
+            assert adapter.validate_artifact(_artifact_graph(batch, identity), identity, batch) == []
+    assert adapter.output_names(T) == ["boxes", "scores"] == contract.OUTPUT_NAMES
+
+
+def test_contract_rejects_wrong_names_and_class_logits(adapter) -> None:
+    problems = adapter.validate_artifact(_artifact_graph(1, outputs=["boxes", "class_logits"]), M, 1)
+    assert any("outputs are" in p for p in problems)
+    problems = adapter.validate_artifact(_artifact_graph(1, outputs=["boxes", "scores", "class_logits"]), M, 1)
+    assert any("outputs are" in p for p in problems)
+    problems = adapter.validate_artifact(_artifact_graph(1, outputs=["scores", "boxes"]), M, 1)
+    assert any("outputs are" in p for p in problems)
+    model = _artifact_graph(1)
+    model.graph.input[0].name = "images"
+    assert any("inputs are" in p for p in adapter.validate_artifact(model, M, 1))
+
+
+def test_contract_rejects_a_dynamic_dim(adapter) -> None:
+    model = _artifact_graph(1)
+    model.graph.input[0].type.tensor_type.shape.dim[0].dim_param = "batch"
+    assert any("input" in p and "static" in p for p in adapter.validate_artifact(model, M, 1))
+    model = _artifact_graph(1)
+    model.graph.output[1].type.tensor_type.shape.dim[1].dim_param = "anchors"
+    assert any("'scores'" in p and "static" in p for p in adapter.validate_artifact(model, M, 1))
+
+
+def test_contract_rejects_wrong_size_batch_and_types(adapter) -> None:
+    assert any("[2, 3, 640, 640]" in p for p in adapter.validate_artifact(_artifact_graph(2), M, 3))
+    assert adapter.validate_artifact(_artifact_graph(1, M), T, 1)  # 640 graph against a 416 identity
+    half = _artifact_graph(1, in_type=onnx.TensorProto.FLOAT16)
+    assert any("not FLOAT" in p for p in adapter.validate_artifact(half, M, 1))
+
+
+def test_contract_rejects_nms_nodes(adapter) -> None:
+    extra = [helper.make_node("TopK", ["scores", "k"], ["tv", "ti"]),
+             helper.make_node("NonMaxSuppression", ["boxes", "scores3"], ["selected"])]
+    model = _artifact_graph(1, extra_nodes=extra)
+    model.graph.initializer.append(helper.make_tensor("k", onnx.TensorProto.INT64, [1], [1]))
+    problems = adapter.validate_artifact(model, M, 1)
+    assert any("TopK" in p and "NonMaxSuppression" in p for p in problems)
+
+
+# --------------------------------------------------------------------------- accuracy methods and reports
+
+
+def test_accuracy_methods_follow_d6(adapter, tmp_path: Path) -> None:
+    calls = (
+        lambda: adapter.run_source_validation(T, 1, [1], tmp_path, tmp_path),
+        lambda: adapter.source_key(T, 1, {}),
+        lambda: adapter.evaluation(T),
+        lambda: adapter.dataset(T),
+        lambda: adapter.onnx_decode(T),
+        adapter.category_map,
+    )
+    for call in calls:
+        with pytest.raises(NotImplementedError, match=r"yolox-person is an export-only family \(D6, 0058\)"):
+            call()
+    with pytest.raises(NotImplementedError, match="0050"):
+        adapter.sidecar([])
+    assert adapter.reference_ap(M) is None
+    assert adapter.thresholds("fp32") == {"warn_ap": 0.005, "fail_ap": 0.005}
+    assert adapter.thresholds("fp16") == {"warn_ap": 0.01, "fail_ap": 0.01}
+
+
+def test_onnx_input_declares_the_upstream_test_pipeline(adapter) -> None:
+    assert adapter.onnx_input(T) == {
+        "height": 416,
+        "width": 416,
+        "resize": {"method": "letterbox", "pad_position": "top_left", "rounding": "half_up", "pad_value": 114,
+                   "interpolation": "linear"},
+        "normalization": "none",
+        "color_format": "bgr",
+    }
+    first = adapter.onnx_input(M)
+    assert (first["height"], first["width"]) == (640, 640)
+    first["resize"]["pad_value"] = 0
+    assert adapter.onnx_input(M)["resize"]["pad_value"] == 114  # a new dictionary at each call
+
+
+def test_report_blocks(adapter) -> None:
+    subject = adapter.subject_block(M, 3, "fp16")
+    assert subject["subject_id"] == adapter.artifact_stem(M, 3, "fp16") == "yolox-person-m_b3_fp16"
+    assert subject["input"] == {"width": 640, "height": 640}
+    assert adapter.subject_block(T, None, None)["subject_id"] == "yolox-person-t_source"
+    block = adapter.model_block(N, 2, "fp32")
+    assert block["task"] == "object-detection"
+    assert block["variant"] == {"family": "yolox-person", "size": "n", "size_rank": 0, "precision": "fp32",
+                                "batch_size": 2}
+    assert [output["shape"] for output in block["outputs"]] == [[2, 3549, 4], [2, 3549]]
+    assert "decode" not in block
+    assert block["upstream_test_cfg"] == {"score_thr": 0.01, "nms": {"type": "nms", "iou_threshold": 0.65},
+                                          "head_classes": 80, "score_class": 0}
+    assert adapter.model_block(X, None, None)["outputs"] == []
+    assert adapter.notes(T, "fp32") == {"accuracy_notes": None, "performance_notes": None}

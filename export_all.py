@@ -6,8 +6,9 @@ The CLI only parses the arguments, makes the family adapters, builds the size x 
 matrix and calls :func:`pipeline.execute`. ``--dry-run`` and ``--render-reports`` run before the
 pipeline. All export, accuracy, benchmark and report behavior is in the packages.
 
-Families: ``--detectors`` selects ``rtmdet_person``. ``--pose`` selects ``rtmw``, ``rtmo``, ``rtmpose``
-and ``dwpose`` when their packages exist. Without either flag, the CLI selects all families (D17).
+Families: ``--detectors`` selects ``rtmdet_person`` and ``yolox_person`` (decision 0058). ``--pose`` selects
+``rtmw``, ``rtmo``, ``rtmpose`` and ``dwpose`` when their packages exist. Without either flag, the CLI
+selects all families (D17).
 
 Sizes: a size key selects that size and each size ``<key>-<suffix>`` in every selected family (this
 extends D17). ``--sizes m`` selects ``m``, ``m-256`` and ``m-384``. A full key such as ``m-256`` selects
@@ -52,7 +53,7 @@ DEFAULT_PRECISIONS: tuple[str, ...] = ("fp16",)
 PRECISIONS: tuple[str, ...] = ("fp32", "fp16")
 
 FAMILY_PACKAGES: dict[str, tuple[str, ...]] = {
-    "detectors": ("rtmdet_person",),
+    "detectors": ("rtmdet_person", "yolox_person"),
     "pose": ("rtmw", "rtmo", "rtmpose", "dwpose"),
 }
 """The adapter packages of each role (D17). A missing package is skipped."""
@@ -167,7 +168,8 @@ def build_parser() -> argparse.ArgumentParser:
         description="Export OpenMMLab models to ONNX (fp32/fp16, static batches) with COCO val2017 validation.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
-    parser.add_argument("--detectors", action="store_true", help="select the detector families (rtmdet-person)")
+    parser.add_argument("--detectors", action="store_true",
+                        help="select the detector families (rtmdet-person, yolox-person)")
     parser.add_argument("--pose", action="store_true",
                         help="select the pose families (rtmw, rtmo, rtmpose, dwpose)")
     parser.add_argument("--sizes", default="",

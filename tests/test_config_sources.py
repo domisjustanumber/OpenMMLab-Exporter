@@ -12,6 +12,7 @@ from rtmdet_person.identity import IDENTITIES as RTMDET_IDENTITIES
 from rtmo.identity import IDENTITIES as RTMO_IDENTITIES
 from rtmpose.identity import IDENTITIES as RTMPOSE_IDENTITIES
 from rtmw.identity import IDENTITIES as RTMW_IDENTITIES
+from yolox_person.identity import IDENTITIES as YOLOX_IDENTITIES
 
 DOC = models.MMDEPLOY_DIR / "CONFIG_SOURCES.md"
 
@@ -19,7 +20,8 @@ DOC = models.MMDEPLOY_DIR / "CONFIG_SOURCES.md"
 def _referenced() -> tuple[set[str], set[str]]:
     model_cfgs: set[str] = set()
     deploy_cfgs: set[str] = set()
-    for identity in (*RTMDET_IDENTITIES, *RTMW_IDENTITIES, *RTMO_IDENTITIES, *RTMPOSE_IDENTITIES, *DWPOSE_IDENTITIES):
+    for identity in (*RTMDET_IDENTITIES, *YOLOX_IDENTITIES, *RTMW_IDENTITIES, *RTMO_IDENTITIES, *RTMPOSE_IDENTITIES,
+                     *DWPOSE_IDENTITIES):
         model_cfgs.add(identity.model_cfg)
         deploy_cfgs.add(identity.deploy_cfg)
     return model_cfgs, deploy_cfgs
@@ -60,6 +62,7 @@ def test_config_sources_marks_locally_authored_configs():
     text = DOC.read_text(encoding="utf-8")
     assert "local only" in text
     for name in (
+        "detection_onnxruntime_dynamic-416x416.py",
         "detection_onnxruntime_dynamic-640x640.py",
         "pose-detection_onnxruntime_dynamic-256x192.py",
         "pose-detection_rtmo_onnxruntime_dynamic-640x640.py",

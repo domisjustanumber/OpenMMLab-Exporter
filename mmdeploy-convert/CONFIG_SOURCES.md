@@ -7,8 +7,8 @@ re-fetched. Do not rename them.
 Where a file is marked **local only** there is no upstream counterpart: it cannot
 be re-fetched and must not be deleted as "unused". `tests/test_config_sources.py`
 enforces that every config here is referenced by an identity in
-`rtmdet_person/identity.py`, `rtmw/identity.py`, `rtmo/identity.py`, `rtmpose/identity.py` or
-`dwpose/identity.py`, and that every config an identity references exists.
+`rtmdet_person/identity.py`, `yolox_person/identity.py`, `rtmw/identity.py`, `rtmo/identity.py`,
+`rtmpose/identity.py` or `dwpose/identity.py`, and that every config an identity references exists.
 
 Upstream refs match the pins in `Dockerfile.exporter`: mmdetection `v3.3.0`,
 mmpose `v1.3.2`, and mmpretrain `1.2.0`. mmdeploy comes from the base image
@@ -41,6 +41,12 @@ mmpose `v1.3.2`, and mmpretrain `1.2.0`. mmdeploy comes from the base image
 | `rtmpose-m_8xb64-270e_coco-ubody-wholebody-256x192.py` | Copy of the mmpose DWPose student config (COCO-WholeBody and UBody, family `dwpose-wholebody133-ubody`). Only line 1 differs: `_base_` is `mmpose::_base_/default_runtime.py` instead of the relative path `../../../_base_/default_runtime.py`, which does not resolve outside the mmpose tree (as in the RTMO configs). The val image prefix and the backbone `init_cfg` URL are unchanged. Original: `https://github.com/open-mmlab/mmpose/blob/v1.3.2/configs/wholebody_2d_keypoint/rtmpose/ubody/rtmpose-m_8xb64-270e_coco-ubody-wholebody-256x192.py` |
 | `rtmpose-l_8xb64-270e_coco-ubody-wholebody-256x192.py` | Copy of the mmpose DWPose student config (COCO-WholeBody and UBody, family `dwpose-wholebody133-ubody`). Only line 1 differs: `_base_` is `mmpose::_base_/default_runtime.py` instead of the relative path `../../../_base_/default_runtime.py`, which does not resolve outside the mmpose tree (as in the RTMO configs). The val image prefix and the backbone `init_cfg` URL are unchanged. Original: `https://github.com/open-mmlab/mmpose/blob/v1.3.2/configs/wholebody_2d_keypoint/rtmpose/ubody/rtmpose-l_8xb64-270e_coco-ubody-wholebody-256x192.py` |
 | `rtmpose-l_8xb32-270e_coco-ubody-wholebody-384x288.py` | Copy of the mmpose DWPose student config (COCO-WholeBody and UBody, family `dwpose-wholebody133-ubody`). Only line 1 differs: `_base_` is `mmpose::_base_/default_runtime.py` instead of the relative path `../../../_base_/default_runtime.py`, which does not resolve outside the mmpose tree (as in the RTMO configs). The val image prefix and the backbone `init_cfg` URL are unchanged. Original: `https://github.com/open-mmlab/mmpose/blob/v1.3.2/configs/wholebody_2d_keypoint/rtmpose/ubody/rtmpose-l_8xb32-270e_coco-ubody-wholebody-384x288.py` |
+| `yolox_nano_8xb8-300e_humanart.py` | Byte copy of the mmpose RTMPose YOLOX HumanArt config (family `yolox-person`, size `n`). Do not change it. Its `_base_` is the sibling `./yolox_tiny_8xb8-300e_humanart.py`, so the file keeps its upstream name. The test pipeline resizes to 416x416. Original: `https://github.com/open-mmlab/mmpose/blob/v1.3.2/projects/rtmpose/yolox/humanart/yolox_nano_8xb8-300e_humanart.py` |
+| `yolox_tiny_8xb8-300e_humanart.py` | Byte copy of the mmpose RTMPose YOLOX HumanArt config (family `yolox-person`, size `t`). Do not change it. Its `_base_` is the sibling `./yolox_s_8xb8-300e_humanart.py`. The test pipeline resizes to 416x416, not to the 640x640 of the upstream README. Original: `https://github.com/open-mmlab/mmpose/blob/v1.3.2/projects/rtmpose/yolox/humanart/yolox_tiny_8xb8-300e_humanart.py` |
+| `yolox_s_8xb8-300e_humanart.py` | Byte copy of the mmpose RTMPose YOLOX HumanArt config (family `yolox-person`, size `s`). Do not change it. Its `_base_` list has only `mmdet::` entries. The t, m, l and x configs inherit from it, and n inherits from it through t. An edit changes the export keys of all six sizes (decision 0058). Original: `https://github.com/open-mmlab/mmpose/blob/v1.3.2/projects/rtmpose/yolox/humanart/yolox_s_8xb8-300e_humanart.py` |
+| `yolox_m_8xb8-300e_humanart.py` | Byte copy of the mmpose RTMPose YOLOX HumanArt config (family `yolox-person`, size `m`). Do not change it. Its `_base_` is the sibling `./yolox_s_8xb8-300e_humanart.py`. Original: `https://github.com/open-mmlab/mmpose/blob/v1.3.2/projects/rtmpose/yolox/humanart/yolox_m_8xb8-300e_humanart.py` |
+| `yolox_l_8xb8-300e_humanart.py` | Byte copy of the mmpose RTMPose YOLOX HumanArt config (family `yolox-person`, size `l`). Do not change it. Its `_base_` is the sibling `./yolox_s_8xb8-300e_humanart.py`. Original: `https://github.com/open-mmlab/mmpose/blob/v1.3.2/projects/rtmpose/yolox/humanart/yolox_l_8xb8-300e_humanart.py` |
+| `yolox_x_8xb8-300e_humanart.py` | Byte copy of the mmpose RTMPose YOLOX HumanArt config (family `yolox-person`, size `x`). Do not change it. Its `_base_` is the sibling `./yolox_s_8xb8-300e_humanart.py`. Original: `https://github.com/open-mmlab/mmpose/blob/v1.3.2/projects/rtmpose/yolox/humanart/yolox_x_8xb8-300e_humanart.py` |
 
 `rtmdet_m_640-8xb32_coco-person.py` inherits MMDetection's built-in full RTMDet-M
 config through the `mmdet::` config registry (resolved from the pinned mmdet install).
@@ -50,6 +56,7 @@ config through the `mmdet::` config registry (resolved from the pinned mmdet ins
 | File | Origin |
 |---|---|
 | `detection_onnxruntime_dynamic-320x320.py` | **local only.** `_base_` = mmdeploy `configs/mmdet/_base_/base_static.py`, a fixed `input_shape`, and a dynamic `batch_size` axis. Derived from mmdeploy's `configs/mmdet/detection/detection_onnxruntime_dynamic.py`, which carries no shape suffix. |
+| `detection_onnxruntime_dynamic-416x416.py` | **local only.** As above, at 416x416. The YOLOX n and t sizes use it (decision 0058). |
 | `detection_onnxruntime_dynamic-640x640.py` | **local only.** As above, at 640x640. |
 | `pose-detection_onnxruntime_dynamic-256x192.py` | **local only.** 11 lines: `_base_` = mmdeploy `configs/mmpose/pose-detection_static.py` plus `input_shape`, `output_names=['simcc_x', 'simcc_y']` and a dynamic batch axis. |
 | `pose-detection_onnxruntime_dynamic-384x288.py` | **local only.** As above, at 384x288. |

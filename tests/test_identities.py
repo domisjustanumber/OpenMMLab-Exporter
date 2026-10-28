@@ -13,14 +13,17 @@ from rtmdet_person.identity import IDENTITIES as RTMDET_IDENTITIES
 from rtmo.identity import IDENTITIES as RTMO_IDENTITIES
 from rtmpose.identity import IDENTITIES as RTMPOSE_IDENTITIES
 from rtmw.identity import IDENTITIES as RTMW_IDENTITIES
+from yolox_person.identity import IDENTITIES as YOLOX_IDENTITIES
 
 TOP_DOWN_IDENTITIES = (*RTMW_IDENTITIES, *RTMPOSE_IDENTITIES, *DWPOSE_IDENTITIES)
 POSE_IDENTITIES = (*TOP_DOWN_IDENTITIES, *RTMO_IDENTITIES)
-ALL_IDENTITIES = (*RTMDET_IDENTITIES, *POSE_IDENTITIES)
+DETECTOR_IDENTITIES = (*RTMDET_IDENTITIES, *YOLOX_IDENTITIES)
+ALL_IDENTITIES = (*DETECTOR_IDENTITIES, *POSE_IDENTITIES)
 
 
 def test_family_counts_and_keys() -> None:
     assert [i.size_key for i in RTMDET_IDENTITIES] == ["nano", "medium"]
+    assert [i.size_key for i in YOLOX_IDENTITIES] == ["n", "t", "s", "m", "l", "x"]
     assert [i.size_key for i in RTMW_IDENTITIES] == ["m", "l-256", "x-256", "l-384", "x-384"]
     assert [i.size_key for i in RTMO_IDENTITIES] == ["t", "s", "m", "l"]
     assert [i.size_key for i in RTMPOSE_IDENTITIES] == ["t", "s", "m-256", "l-256", "m-384", "l-384", "x"]
@@ -91,6 +94,7 @@ def test_channel_order_matches_configs(identity) -> None:
 
 def test_channel_order_per_family() -> None:
     assert {i.channel_order for i in RTMDET_IDENTITIES} == {"bgr"}
+    assert {i.channel_order for i in YOLOX_IDENTITIES} == {"bgr"}
     assert {i.channel_order for i in RTMW_IDENTITIES} == {"rgb"}
     assert {i.channel_order for i in RTMO_IDENTITIES} == {"bgr"}
     assert {i.channel_order for i in RTMPOSE_IDENTITIES} == {"rgb"}

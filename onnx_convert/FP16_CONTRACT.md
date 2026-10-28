@@ -79,4 +79,4 @@ Use a graph shape that can trigger the repair.
 `onnx_convert/batch.py` fixes the batch dimension of a dynamic graph.
 It does not change any other dimension.
 It writes the file atomically and runs `onnx.checker.check_model` on the temporary file.
-Run it on the raw export, before the fp32 artifact exists. For `rtmdet-person`, it runs after the NMS cut.
+Run it on the raw export, before the fp32 artifact exists. For the detector families (`rtmdet-person`, `yolox-person`), it runs after the NMS cut.

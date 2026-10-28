@@ -59,6 +59,66 @@ def make_detector_test_model(path: Path, classes: int, anchors_side: int = 8, ba
     return path
 
 
+def make_yolox_test_model(path: Path, classes: int, anchors_side: int = 8, batch_dim="batch_size") -> Path:
+    """Tiny graph with the mmdeploy YOLOX ``multiclass_nms`` tail structure.
+
+    A conv head gives ``head_bboxes`` [N, A, 4], class logits [N, A, C] and objectness logits [N, A].
+    The scores are ``head_scores = Sigmoid(cls) * Unsqueeze(Sigmoid(obj), axes=[-1])``, a Mul output
+    as in the mmdeploy YOLOX head. The tail is the same as in :func:`make_detector_test_model`:
+    ReduceMax over the classes, TopK (pre_top_k) and NonMaxSuppression.
+    """
+    side = anchors_side
+    anchors = side * side
+    channels = 4 + classes + 1
+    weight = helper.make_tensor(
+        "w", onnx.TensorProto.FLOAT, [channels, 3, 1, 1],
+        [0.1 * ((i % 7) - 3) for i in range(channels * 3)],
+    )
+    consts = [
+        helper.make_tensor("flat", onnx.TensorProto.INT64, [3], [0, channels, anchors]),
+        helper.make_tensor("s0", onnx.TensorProto.INT64, [1], [0]),
+        helper.make_tensor("s4", onnx.TensorProto.INT64, [1], [4]),
+        helper.make_tensor("scls", onnx.TensorProto.INT64, [1], [4 + classes]),
+        helper.make_tensor("send", onnx.TensorProto.INT64, [1], [channels]),
+        helper.make_tensor("axis2", onnx.TensorProto.INT64, [1], [2]),
+        helper.make_tensor("last", onnx.TensorProto.INT64, [1], [-1]),
+        helper.make_tensor("k", onnx.TensorProto.INT64, [1], [anchors // 2]),
+        helper.make_tensor("max_out", onnx.TensorProto.INT64, [1], [200]),
+        helper.make_tensor("iou", onnx.TensorProto.FLOAT, [1], [1.0]),
+        helper.make_tensor("score_thr", onnx.TensorProto.FLOAT, [1], [0.0]),
+    ]
+    nodes = [
+        helper.make_node("Conv", ["input", "w"], ["feat"]),
+        helper.make_node("Reshape", ["feat", "flat"], ["feat_flat"]),
+        helper.make_node("Transpose", ["feat_flat"], ["rows"], perm=[0, 2, 1]),
+        helper.make_node("Slice", ["rows", "s0", "s4", "axis2"], ["head_bboxes"]),
+        helper.make_node("Slice", ["rows", "s4", "scls", "axis2"], ["cls_logits"]),
+        helper.make_node("Slice", ["rows", "scls", "send", "axis2"], ["obj_logits3"]),
+        helper.make_node("Squeeze", ["obj_logits3", "axis2"], ["obj_logits"]),
+        helper.make_node("Sigmoid", ["cls_logits"], ["cls_scores"]),
+        helper.make_node("Sigmoid", ["obj_logits"], ["obj_scores"]),
+        helper.make_node("Unsqueeze", ["obj_scores", "last"], ["obj_scores3"]),
+        helper.make_node("Mul", ["cls_scores", "obj_scores3"], ["head_scores"]),
+        helper.make_node("ReduceMax", ["head_scores"], ["max_scores"], axes=[2], keepdims=0),
+        helper.make_node("TopK", ["max_scores", "k"], ["dets", "topk_idx"]),
+        helper.make_node("Transpose", ["head_scores"], ["scores_t"], perm=[0, 2, 1]),
+        helper.make_node("NonMaxSuppression", ["head_bboxes", "scores_t", "max_out", "iou", "score_thr"], ["labels"]),
+    ]
+    graph = helper.make_graph(
+        nodes, "mmdeploy_yolox_like",
+        [helper.make_tensor_value_info("input", onnx.TensorProto.FLOAT, [batch_dim, 3, side, side])],
+        [
+            helper.make_tensor_value_info("dets", onnx.TensorProto.FLOAT, None),
+            helper.make_tensor_value_info("labels", onnx.TensorProto.INT64, None),
+        ],
+        [weight, *consts],
+    )
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)])
+    model.ir_version = 10
+    onnx.save(model, str(path))
+    return path
+
+
 def det_graph(
     path, batch="N", h=320, w=320, classes=80, box_coordinates=4, score_rows=None
 ):

@@ -10,13 +10,15 @@ No family writes a sidecar for now, because each sidecar spec is pending (decisi
 | Family | Models | What the exporter does |
 |---|---|---|
 | `rtmdet-person` | nano (320x320), medium (640x640) | Export, accuracy on COCO val2017, performance, model reports |
+| `yolox-person` | n, t (416x416), s, m, l, x (640x640) | Export only |
 | `rtmw-wholebody133` | m, l-256, x-256 (256x192), l-384, x-384 (384x288) | Export only |
 | `rtmo-coco17-body7` | t (416x416), s, m, l (640x640) | Export only |
 | `rtmpose-halpe26` | t, s, m-256, l-256 (256x192), m-384, l-384, x (384x288) | Export only |
 | `dwpose-wholebody133-ubody` | t, s, m, l-256 (256x192), l-384 (384x288) | Export only |
 
 Pose families are export only until skellybench supports pose scoring (decision D6).
-They get artifacts only (decision 0050).
+`yolox-person` is the second person detector family. It is also export only (decisions D6 and 0058).
+The export-only families get artifacts only (decision 0050).
 They get no accuracy report, no performance report and no model report. The run summary tells why.
 
 > **Legacy reports.** `exports/` still holds reports and artifacts from before schema 3.
@@ -45,8 +47,8 @@ and 197. The time is end to end (see [Performance](#performance)).
 
 - `export_all.py` is the thin CLI.
 - `pipeline/` runs the export, accuracy, benchmark, report and sidecar flow. It has no family rules.
-- `rtmdet_person/`, `rtmw/`, `rtmo/`, `rtmpose/` and `dwpose/` are the family adapters: identity, export,
-  artifact contract, preprocessing, sidecar and report data.
+- `rtmdet_person/`, `yolox_person/`, `rtmw/`, `rtmo/`, `rtmpose/` and `dwpose/` are the family
+  adapters: identity, export, artifact contract, preprocessing, sidecar and report data.
 - `onnx_runtime/` has ONNX Runtime sessions, providers, preprocessing, inference, decode and throughput.
 - `onnx_convert/` has the NMS cut, batch specialization and fp16 conversion.
 - `report_core/` has atomic I/O, hashing, timestamps and formatting.
@@ -106,11 +108,14 @@ weights at run time.
 - The checkpoints that the configs name in `init_cfg` (the backbone files `cspnext-m_…` and
   `rtmpose-{m,x}_simcc-ucoco_…`) are not needed (decision 0032). They are not in the manifest. The
   current `df-dcab32049439` image does not hold them (see the last row of the table below).
-- The manifest also lists the 12 checkpoints of `rtmpose-halpe26` and `dwpose-wholebody133-ubody`.
-  The published images do not hold them yet. Thus a run that exports one of these families rebuilds
-  and publishes the image (see the next section). Get the approval of the repository owner first, or
-  add `--no-docker-build`. The backbone files that their configs name in `init_cfg` are not in the
-  manifest. The export checks of decision 0056 pass (interim, batch 1, fp32).
+- The manifest also lists the 12 checkpoints of `rtmpose-halpe26` and `dwpose-wholebody133-ubody`,
+  and the 6 checkpoints of `yolox-person`. The published images do not hold them yet. Thus a run that
+  exports one of these families rebuilds and publishes the image (see the next section). A plain
+  `--pose` or `--detectors` run, or a run with no role flag, also does this. Get the approval of the
+  repository owner first, or add `--no-docker-build`.
+- The backbone files that the rtmpose and dwpose configs name in `init_cfg` are not in the manifest.
+  The export checks of decision 0056 pass (interim, batch 1, fp32). The YOLOX configs name no
+  checkpoint in `init_cfg`. The probe checks of decision 0058 pass (the n, t and m exports).
 
 A machine that only runs exports needs no setup. The run pulls the tag of its own `Dockerfile.exporter`.
 
@@ -202,8 +207,12 @@ uv run python export_all.py --detectors --sizes nano --dry-run
 # Export only, no accuracy
 uv run python export_all.py --detectors --sizes nano --batch 1 --fp32 --skip-validation
 
-# Export, accuracy and model reports for the person detectors (default: batch 3, fp16 and fp32)
+# The person detectors (default: batch 3, fp16 and fp32). rtmdet-person gets export, accuracy and
+# model reports. yolox-person gets export only.
 uv run python export_all.py --detectors
+
+# Export the YOLOX person detectors at batch 1, 2 and 3 (export only)
+uv run python export_all.py --models "yolox-person-*" --batch 1,2,3
 
 # Export the pose families (export only)
 uv run python export_all.py --pose
@@ -214,18 +223,18 @@ uv run python export_all.py --models rtmpose-halpe26-m-256
 # Export the m size of RTMW and RTMO. Quote a list with *: Git Bash expands an unquoted *.
 uv run python export_all.py --models "rtmw-*-m,rtmo-*-m"
 
-# The full person matrix
+# The full person matrix: rtmdet-person and yolox-person at batch 1, 2 and 3
 uv run python export_all.py --detectors --batch 1,2,3 --fp32 --fp16
 
-# Add benchmark reports
-uv run --group benchmark python export_all.py --detectors --benchmark-providers all
+# Add benchmark reports. Only rtmdet-person has performance passes.
+uv run --group benchmark python export_all.py --models "rtmdet-person-*" --benchmark-providers all
 ```
 
 ### Flags
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `--detectors`, `--pose` | both | Select the roles. `--detectors` is `rtmdet-person`. `--pose` is `rtmw-wholebody133`, `rtmo-coco17-body7`, `rtmpose-halpe26` and `dwpose-wholebody133-ubody`. |
+| `--detectors`, `--pose` | both | Select the roles. `--detectors` is `rtmdet-person` and `yolox-person`. `--pose` is `rtmw-wholebody133`, `rtmo-coco17-body7`, `rtmpose-halpe26` and `dwpose-wholebody133-ubody`. |
 | `--sizes` | all | Comma-separated size keys. A key selects that size and each size `<key>-<suffix>` in every selected family. |
 | `--models` | all | Comma-separated size ids (`<model_id>-<size>`) or patterns with `*` and `?`. The match is case-sensitive. A `*` also matches `-`. Quote the list. It cannot combine with `--sizes`, `--detectors` or `--pose`. |
 | `--batch`, `--batches` | `3` | Comma-separated static batch sizes (at least 1) |
@@ -259,12 +268,17 @@ Rules:
 - The default batch is 3.
 - A size key selects that size and each size `<key>-<suffix>` in every selected family.
   `--pose --sizes m` selects RTMW `m`, RTMO `m`, Halpe26 `m-256` and `m-384`, and DWPose `m`.
-  `--sizes l` selects RTMO `l` and each `l-256` and `l-384` size. A full key such as `m-256` selects
-  only that size. `m` does not select `medium`, because the next character must be `-`. The sizes
-  are: `rtmdet-person` `nano`, `medium`; `rtmw-wholebody133` `m`, `l-256`, `x-256`, `l-384`, `x-384`;
-  `rtmo-coco17-body7` `t`, `s`, `m`, `l`; `rtmpose-halpe26` `t`, `s`, `m-256`, `l-256`, `m-384`,
-  `l-384`, `x`; `dwpose-wholebody133-ubody` `t`, `s`, `m`, `l-256`, `l-384`. A key that no selected
-  family has exits with 2.
+  `--sizes l` selects RTMO `l`, YOLOX `l` and each `l-256` and `l-384` size. A full key such as
+  `m-256` selects only that size. `m` does not select `medium`, because the next character must be
+  `-`. The sizes are: `rtmdet-person` `nano`, `medium`; `yolox-person` `n`, `t`, `s`, `m`, `l`, `x`;
+  `rtmw-wholebody133` `m`, `l-256`, `x-256`, `l-384`, `x-384`; `rtmo-coco17-body7` `t`, `s`, `m`,
+  `l`; `rtmpose-halpe26` `t`, `s`, `m-256`, `l-256`, `m-384`, `l-384`, `x`;
+  `dwpose-wholebody133-ubody` `t`, `s`, `m`, `l-256`, `l-384`. A key that no selected family has
+  exits with 2.
+- `yolox-person` uses the size codes `n` (nano) and `t` (tiny). The upstream file names keep `nano`
+  and `tiny` (decision 0058). Thus `--sizes t`, `s`, `m`, `l` and `x` select sizes in more than one
+  family. `--sizes n` selects only `yolox-person-n`. `--sizes nano` selects only `rtmdet-person-nano`.
+  `--sizes tiny` matches no size and exits with 2 (D17).
 - `--models` selects models by size id. A size id is `<model_id>-<size>`, for example
   `rtmpose-halpe26-m-256`: the artifact stem without `_b<batch>_<precision>`. An item can also be a
   pattern with `*` and `?`. The match is case-sensitive, also on Windows. A `*` also matches `-`, so
@@ -301,6 +315,7 @@ exports/
 │   │   ├── <subject>.accuracy.cuda.<run_id>.predictions.json
 │   │   └── <subject>.performance.<slug>.<run_id>.json/.html
 │   └── superseded/<created_run_id>/                (only after --force)
+├── detectors/object_detectors/yolox-person/        ONNX files only (no sidecar for now, decision 0050)
 ├── detectors/keypoint_detectors/rtmw/wholebody133/ ONNX files only (no sidecar for now, decision 0050)
 ├── detectors/keypoint_detectors/rtmo/coco17/       ONNX files only (no sidecar for now, decision 0050)
 ├── detectors/keypoint_detectors/rtmpose/halpe26/   ONNX files only (no sidecar for now, decision 0050)
@@ -324,7 +339,8 @@ build/                                              disposable
 - `skellybench` writes and renders all reports. The JSON reports are write-once. HTML pages are
   rendered from the JSON. The run summary and the family overview are HTML only.
 - Every path in a JSON report is relative to the family directory.
-- Pose families get no benchmark reports, no model reports and no overview.
+- Export-only families (the pose families and `yolox-person`) get no benchmark reports, no model
+  reports and no overview.
 - `rm -rf build/` is always safe. It costs one new export for each model.
 
 The report data format is in the skellybench report contract. The pipeline rules are in
@@ -364,17 +380,18 @@ creating `exports/runs/<run_id>.html`. A claimed ID stops the run. A failed run 
 The raw export is made in the container with mmdeploy from the upstream OpenMMLab configs, unchanged
 (decision 0007). The host then does these steps:
 
-1. For `rtmdet-person`: cut the NMS tail of the mmdeploy graph (decision 0008). The graph outputs
-   `boxes` and `scores`. RTMO keeps its in-graph NMS (decision 0020). RTMW, RTMPose Halpe26 and DWPose
-   have no NMS.
+1. For `rtmdet-person` and `yolox-person`: cut the NMS tail of the mmdeploy graph (decisions 0008
+   and 0058). The graph outputs `boxes` and `scores`. The YOLOX head has 80 classes. The cut keeps
+   only the class-0 (person) score of each anchor (decision 0058). RTMO keeps its in-graph NMS
+   (decision 0020). RTMW, RTMPose Halpe26 and DWPose have no NMS.
 2. Fix the batch dimension (`specialize_batch`).
 3. Write the result to `build/raw/<stem>.onnx` with a creation record.
 4. Publish fp32 as a byte-identical copy of the raw file.
 5. Convert fp16 from the published fp32 file, with float32 inputs and outputs.
 
 Each family checks every new and reused artifact against its artifact contract. See the module
-docstrings of `rtmdet_person/contract.py`, `rtmw/contract.py`, `rtmo/contract.py`, `rtmpose/contract.py`
-and `dwpose/contract.py`, and
+docstrings of `rtmdet_person/contract.py`, `yolox_person/contract.py`, `rtmw/contract.py`,
+`rtmo/contract.py`, `rtmpose/contract.py` and `dwpose/contract.py`, and
 [`onnx_convert/FP16_CONTRACT.md`](onnx_convert/FP16_CONTRACT.md).
 
 ### Reuse (D10, D11)
@@ -470,7 +487,7 @@ lists only the valid artifacts. It leaves out an artifact whose accuracy compari
 artifact made from it. Do not edit a sidecar by hand.
 
 A family can set `capabilities["sidecar"]` to False while its sidecar spec is pending. Then the run
-writes no sidecar for it, and the run summary tells why. All three families do this for now (decision
+writes no sidecar for it, and the run summary tells why. Every family does this for now (decision
 [0050](notes/decisions/0050-no-sidecar-while-spec-pending.md)). A family writes its sidecar again when
 its sidecar intake has the verdict `describes`. The items below describe the content that each
 `sidecar.py` builds for that later round.
@@ -486,7 +503,7 @@ output, so it is `rtmw-wholebody133` in `rtmw/wholebody133/`. RTMO body7 is `rtm
 accepted this format.
 
 A family shares one input contract. The channel order is a property of the family (decision 0004):
-`rtmdet-person` BGR, `rtmw-wholebody133` RGB, `rtmo-coco17-body7` BGR.
+`rtmdet-person` BGR, `yolox-person` BGR, `rtmw-wholebody133` RGB, `rtmo-coco17-body7` BGR.
 
 - **`rtmdet-person.yaml`** (`role: [object_detector]`) declares the NMS-free outputs `boxes`
   (`[-1, -1, 4]`, xyxy in model-input pixels) and `scores` (`[-1, -1]`, sigmoid). `decode` declares
@@ -532,12 +549,17 @@ The legacy code is removed. The cutover (plan P8) is done
   [`onnx_convert/FP16_CONTRACT.md`](onnx_convert/FP16_CONTRACT.md),
   [`rtmdet_person/ACCURACY_CONTRACT.md`](rtmdet_person/ACCURACY_CONTRACT.md),
   [`rtmdet_person/DECODE_RULES.md`](rtmdet_person/DECODE_RULES.md).
-- Family notes: [`rtmw/README.md`](rtmw/README.md), [`rtmo/README.md`](rtmo/README.md).
+- Family notes: [`yolox_person/README.md`](yolox_person/README.md), [`rtmw/README.md`](rtmw/README.md),
+  [`rtmo/README.md`](rtmo/README.md), [`rtmpose/README.md`](rtmpose/README.md),
+  [`dwpose/README.md`](dwpose/README.md).
 - [`notes/rtm-export-overview.md`](notes/rtm-export-overview.md) describes the code before schema 3.
 
 ## Source checkpoints
 
-The person detectors are the person-only RTMDet nano and medium. The COCO 80-class RTMDet models are not
-exported ([0017](notes/decisions/0017-person-detectors-only.md)). Checkpoints come from the OpenMMLab
+The person detectors are the person-only RTMDet nano and medium, and the six mmpose HumanArt YOLOX
+sizes `n` to `x` ([0058](notes/decisions/0058-yolox-person-export-only.md)). The COCO 80-class RTMDet
+models are not exported ([0017](notes/decisions/0017-person-detectors-only.md)). The YOLOX head has 80
+classes, but only class 0 (person) is trained. The export keeps only the class-0 score. Checkpoints
+come from the OpenMMLab
 model zoo at the URLs in `mmdeploy-convert/download_files.py`. The configs and their sources are in
 `mmdeploy-convert/CONFIG_SOURCES.md`.

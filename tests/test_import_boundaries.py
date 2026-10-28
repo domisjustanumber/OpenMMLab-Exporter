@@ -11,8 +11,8 @@ import pytest
 REPO = Path(__file__).resolve().parent.parent
 GENERIC_PACKAGES = ("report_core", "onnx_runtime", "onnx_convert")
 BANNED_IN_GENERIC = {"skellybench", "torch", "torchvision", "exporter", "rtmdet_person", "rtmw", "rtmo", "rtmpose",
-                     "dwpose"}
-ADAPTER_PACKAGES = ("rtmdet_person", "rtmw", "rtmo", "rtmpose", "dwpose")
+                     "dwpose", "yolox_person"}
+ADAPTER_PACKAGES = ("rtmdet_person", "rtmw", "rtmo", "rtmpose", "dwpose", "yolox_person")
 BANNED_IN_ADAPTER = {"pipeline", "onnx_runtime", "onnxruntime", "skellybench", "torch", "torchvision", "faster_coco_eval"}
 HOST_TORCH_FREE = ("pipeline", "report_core", "onnx_runtime", "onnx_convert", *ADAPTER_PACKAGES)
 SKIPPED_DIRS = {".venv", ".git", "build", "exports", "plans", "__pycache__", ".claude", "node_modules"}

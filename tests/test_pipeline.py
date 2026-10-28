@@ -25,6 +25,7 @@ import pipeline.benchmark as benchmark_module
 import pipeline.coco_dataset as coco_dataset_module
 import pipeline.devices as devices_module
 from pipeline import ImageWeights
+from pipeline.orchestrator import EXPORT_ONLY_REASON
 from skellybench import read_json, validate_benchmark_report, validate_model_report
 from skellybench.render import read_run_state
 from skellybench.schema import reject_local_paths
@@ -569,6 +570,11 @@ def test_export_only_family_gets_a_sidecar_and_no_reports(world: World) -> None:
     assert not list(pose_dir.glob("*.model.json"))
     assert any("fake-pose: export only" in warning for warning in world.summary()["warnings"])
     assert world.reports("model_report")  # the accuracy family still has its reports
+
+
+def test_export_only_reason_cites_d6_and_0058() -> None:
+    assert "(D6, 0058)" in EXPORT_ONLY_REASON
+    assert "fake-pose: export only" in EXPORT_ONLY_REASON.format(family="fake-pose")
 
 
 def test_export_only_family_alone_needs_no_dataset(world: World, tmp_path: Path) -> None:

@@ -21,6 +21,8 @@ Each `.zip` contains an extracted `.onnx` file and optional config. Downloaded v
 | `rtmw-x-l_256x192` | `https://download.openmmlab.com/mmpose/v1/projects/rtmw/onnx_sdk/rtmw-dw-x-l_simcc-cocktail14_270e-256x192_20231122.zip` |
 | `rtmw-x-l_384x288` | `https://download.openmmlab.com/mmpose/v1/projects/rtmw/onnx_sdk/rtmw-dw-x-l_simcc-cocktail14_270e-384x288_20231122.zip` |
 
+The skellytracker keys `yolox-tiny` and `yolox-m` are the `onnx_sdk` graphs of the exporter sizes `yolox-person-t` and `yolox-person-m` (decision 0058). The exporter artifacts are not direct replacements: the output names differ, the batch is static, and the graph has no NMS. See `yolox_person/README.md`.
+
 ## Direct `.onnx` files
 
 Downloaded directly (no zip extraction) via `_resolve_from_url()`.

@@ -2,9 +2,9 @@
 
 This module uses ASD-STE100 Simplified Technical English.
 
-The pipeline is generic. It has no model-family branches. Each family (``rtmdet_person``, ``rtmw``,
-``rtmo``, ``rtmpose``, ``dwpose``) supplies one adapter object that satisfies :class:`FamilyAdapter`.
-``export_all.py`` makes the adapters and gives them to the pipeline.
+The pipeline is generic. It has no model-family branches. Each family (``rtmdet_person``,
+``yolox_person``, ``rtmw``, ``rtmo``, ``rtmpose``, ``dwpose``) supplies one adapter object that
+satisfies :class:`FamilyAdapter`. ``export_all.py`` makes the adapters and gives them to the pipeline.
 
 Adapters do not import this module. An import of ``pipeline`` would also import ``onnx_runtime`` and
 ``skellybench``, and the package rules forbid that for an adapter. The interface is structural: an

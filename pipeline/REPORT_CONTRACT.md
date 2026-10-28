@@ -134,7 +134,7 @@ version 0.4.0). Decision 0034 records the stage timings and the dataset blocks.
   missing model report.
 - Before a new model report, move the old one to `superseded/<created_run_id>/`.
 
-## Export-only families (D6)
+## Export-only families (D6, 0058)
 
 - A family with `capabilities` `{"accuracy": False, "performance": False}` gets exports and a sidecar
   only. A family that also sets `"sidecar": False` gets exports only (decision 0050). The run writes

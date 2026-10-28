@@ -1,6 +1,8 @@
 # 0008 — Cut mmdeploy's NMS tail off detector graphs
 
-**Status:** accepted, 2026-10-20 · **Code:** `exporter/nms_cut.py`, called from `export_onnx.export_dynamic_fp32`
+**Status:** accepted, 2026-10-20 · **Code:** `exporter/nms_cut.py`, called from `export_onnx.export_dynamic_fp32`.
+The words "sigmoid class scores" (Decision, line 8) and the version rule "Bump it when the surgery
+changes" (lines 19-20) are superseded in part by [0058](0058-yolox-person-export-only.md), 2026-10-28.
 
 ## Decision
 

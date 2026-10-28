@@ -17,7 +17,8 @@ The Readme sections "Docker image", "Dataset", "Usage" and "Output layout" have 
 
 ## Commands
 
-- Person detectors, export and accuracy: `uv run python export_all.py --detectors`
+- Person detectors: `uv run python export_all.py --detectors`. `rtmdet-person` gets export and
+  accuracy. `yolox-person` gets export only.
 - Pose families, export only: `uv run python export_all.py --pose`
 - Sizes: `--sizes m` selects `m` and each `m-<suffix>` size (`m-256`, `m-384`) in every selected
   family. It does not select `medium`. A full key such as `m-256` selects only that size.
@@ -28,7 +29,7 @@ The Readme sections "Docker image", "Dataset", "Usage" and "Output layout" have 
 - Export only: add `--skip-validation`.
 - Debug sample: add `--limit N`. It writes no model report.
 - Fresh work: add `--force`. It supersedes the old model reports.
-- Benchmarks: `uv run --group benchmark python export_all.py --detectors --benchmark-providers cuda`
+- Benchmarks: `uv run --group benchmark python export_all.py --models "rtmdet-person-*" --benchmark-providers cuda`
 - Benchmarks on existing artifacts: add `--benchmark-only`.
 - Pages from JSON: `uv run python export_all.py --render-reports`
 
@@ -38,10 +39,10 @@ The Readme sections "Docker image", "Dataset", "Usage" and "Output layout" have 
 - The image workflow runs only when the container is needed. A run rebuilds the image when it needs a
   manifest checkpoint that the image lacks.
 - Use `--no-docker-build` to stop where a build would start.
-- The published image does not hold the checkpoints of `rtmpose-halpe26` and
-  `dwpose-wholebody133-ubody` yet. A run that exports these families rebuilds and publishes the
-  image. A plain `--pose` run or a run without a role flag also does. Get the approval of the user
-  first, or add `--no-docker-build`.
+- The published image does not hold the checkpoints of `rtmpose-halpe26`,
+  `dwpose-wholebody133-ubody` and `yolox-person`. A run that exports one of them rebuilds and
+  publishes the image: a plain `--pose` or `--detectors` run, or a run with no role flag. Get the
+  approval of the user first, or add `--no-docker-build`.
 - Use `--rebuild-docker` only when you want a rebuild and a publish. Publish only with the approval of
   the user.
 
