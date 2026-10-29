@@ -8,8 +8,8 @@ A raw export has three steps. Each step is a creation step in the report:
    dynamic-batch graph from the upstream configs and the checkpoint. The graph keeps the
    ``NonMaxSuppression`` of mmdeploy and has the outputs ``dets`` and ``keypoints`` (decision 0020).
 2. ``masked_score``: the host puts the masked score of each row in the score column of ``dets``
-   (``onnx_convert.masked_score``). The rows of one image are then the same at every batch size, and
-   the pad row scores 0 (decision 0060).
+   (``onnx_convert.masked_score``). The rows of one image then do not depend on the other batch
+   items, and the pad row scores 0 (decision 0060).
 3. ``specialize_batch``: the host fixes the batch axis (``onnx_convert.batch``).
 
 There is no NMS cut for this family (decisions 0020 and 0060). The result is

@@ -166,6 +166,22 @@ Run: 2026-10-29, onnxruntime 1.31.0, 5000 images in fp32 and 300 images in fp16,
   in the orig and new graphs. The script finds the pad row by its new score 0, because a kept row
   scores 0.1 or more.
 
+### The published artifacts (2026-10-29, run `20261029T185740Z`)
+
+The export run made the 24 RTMO artifacts again (t, s, m, l; batch 1, 2, 3; fp32 and fp16).
+`rtmo.contract.validate` accepts all 24. The raw records list the steps `mmdeploy_export`,
+`masked_score` and `specialize_batch`. A scratch spot check used the six images of the batch defect
+above:
+
+- On `CPUExecutionProvider`, batch 2 and 3 give the rows of batch 1 bit for bit, for each size and
+  precision.
+- On `CUDAExecutionProvider`, the batch-1 rows also differ from the CPU rows on the same three crowded
+  images (`000000028809.jpg`, `000000074733.jpg`, `000000158660.jpg`). Each changed row has a
+  partner at IoU 0.72 to 0.96 in the other graph, near the IoU limit 0.65 of the NMS. Small numeric
+  differences (TF32, fp16, other kernels for each batch size) change which of the two boxes the NMS
+  keeps. So on CUDA the batch graphs are not bit for bit equal, but no row is a copy from another
+  batch item. `000000010583.jpg` has no changed row in any graph.
+
 ### Run time of the ported step (`scripts/rtmo_masked_score_bench.py`)
 
 Run: 2026-10-29, onnxruntime 1.31.0, RTX 3070 (driver 610.88), CUDA. The time is the median of 6

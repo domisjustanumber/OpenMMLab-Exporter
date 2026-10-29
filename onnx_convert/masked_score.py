@@ -18,8 +18,9 @@ the unmasked candidates with the TopK indices, and it does not use the TopK valu
 The surgery keeps every node. It renames the ``dets`` tensor to ``<dets>__rows``, so the keypoint
 decode still reads the box columns of those rows. A new ``dets`` is the concatenation of the box
 columns of ``<dets>__rows`` and the unused TopK values (the masked score). The masked rows then score
-0, and a score threshold above 0 removes them. The rows of one image are the same at every batch
-size (decision 0060).
+0, and a score threshold above 0 removes them. On the CPU, the rows of one image are the same at
+every batch size. On CUDA, small numeric differences can change which of two overlapping boxes the
+NMS keeps, also at batch 1 (decision 0060).
 
 The surgery finds the TopK by the graph structure, not by the node name. It is the one TopK that:
 

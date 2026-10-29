@@ -23,7 +23,9 @@ The mmdeploy graph gives wrong rows at batch > 1: each row of another batch item
 anchor 0 with its real score. It also gives the pad row a real score at every batch size. The raw export
 has a host step for this: `onnx_convert.masked_score.fix_masked_score` puts the masked score of each row
 in the score column of `dets`. Those rows then score 0, and the score threshold of the decode removes
-them. The rows of one image are the same at batch 1, 2 and 3. The step does not change the run time.
+them. On the CPU, the rows of one image are the same at batch 1, 2 and 3. On CUDA, small numeric
+differences can change which of two overlapping boxes the NMS keeps, also at batch 1. The step does
+not change the run time.
 The contract needs the node `/masked_score/Concat`.
 
 The steps of a raw export are `mmdeploy_export`, `masked_score` and `specialize_batch`.
