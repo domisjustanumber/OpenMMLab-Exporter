@@ -10,7 +10,8 @@ name, the data types and the output shapes.
 The sidecar declares a bottom-up one-stage model: roles ``object_detector`` and ``pose_estimator``,
 the full-frame ``fit`` resize, raw BGR input, the in-graph NMS (``decode.selection: none``) and
 the ``dets`` and ``keypoints`` outputs. The row axis ``Q`` is dynamic, so the sidecar declares no
-``max_detections`` (decision 0020).
+``max_detections`` (decision 0020). A masked row of the NMS tail has score 0 (decision 0060), so the
+score threshold of the decode removes it.
 """
 
 from __future__ import annotations
@@ -140,7 +141,11 @@ def _output_blocks(contracts: Mapping[str, Mapping[str, Any]], names: Sequence[s
 
 
 def decode_params() -> dict[str, Any]:
-    """The sidecar ``decode`` block. The NMS is in the graph, so the rows are final candidates."""
+    """The sidecar ``decode`` block. The NMS is in the graph, so the rows are final candidates.
+
+    A masked row (another batch item, the pad row) has score 0 (decision 0060). The default threshold
+    removes it.
+    """
     return {
         "selection": "none",
         "box_format": "xyxy",

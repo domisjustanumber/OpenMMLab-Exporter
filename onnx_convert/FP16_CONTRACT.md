@@ -80,3 +80,7 @@ Use a graph shape that can trigger the repair.
 It does not change any other dimension.
 It writes the file atomically and runs `onnx.checker.check_model` on the temporary file.
 Run it on the raw export, before the fp32 artifact exists. For the detector families (`rtmdet-person`, `yolox-person`), it runs after the NMS cut.
+For `rtmo-coco17-body7`, it runs after the masked-score step (`onnx_convert/masked_score.py`, decision 0060).
+The fp16 RTMO graph keeps its `NonMaxSuppression`, and its IoU and score thresholds become float16 constants.
+The decode threshold is 0.1, so the float16 score constant has no effect.
+The float16 IoU constant (0.64990234375) can change only a pair with an IoU in that gap (decision 0060).

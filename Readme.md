@@ -382,7 +382,9 @@ The raw export is made in the container with mmdeploy from the upstream OpenMMLa
 1. For `rtmdet-person` and `yolox-person`: cut the NMS tail of the mmdeploy graph (decisions 0008
    and 0058). The graph outputs `boxes` and `scores`. The YOLOX head has 80 classes. The cut keeps
    only the class-0 (person) score of each anchor (decision 0058). RTMO keeps its in-graph NMS
-   (decision 0020). RTMW, RTMPose Halpe26 and DWPose have no NMS.
+   (decision 0020). For RTMO, put the masked score of each row in `dets`
+   (`onnx_convert.masked_score`, decision 0060). Without this step, the rows are wrong at batch > 1.
+   RTMW, RTMPose Halpe26 and DWPose have no NMS.
 2. Fix the batch dimension (`specialize_batch`).
 3. Write the result to `build/raw/<stem>.onnx` with a creation record.
 4. Publish fp32 as a byte-identical copy of the raw file.
@@ -515,8 +517,10 @@ A family shares one input contract. The channel order is a property of the famil
   [0019](notes/decisions/0019-rtmw-real-export-sidecar-contract.md).
 - **`rtmo-coco17-body7.yaml`** (`role: [object_detector, pose_estimator]`) declares `dets`
   (`[-1, -1, 5]`) and `keypoints` (`[-1, -1, 17, 3]`). The NMS is in the graph (`selection: none`).
-  The input uses `fit`, `normalization: none` and BGR. The row axis is dynamic. See
-  [0020](notes/decisions/0020-rtmo-sidecar-contract.md).
+  The input uses `fit`, `normalization: none` and BGR. The row axis is dynamic. A row with score 0 is
+  a masked row, and the score threshold removes it. See
+  [0020](notes/decisions/0020-rtmo-sidecar-contract.md) and
+  [0060](notes/decisions/0060-rtmo-masked-score.md).
 - `input` carries a map of the dtype for each precision and a named `normalization`. The shape and
   `resize.target_size` of each size are under `sizes.<size>.input`.
   `sizes.<size>.onnx.batch_artifacts.<batch>.precision_artifacts.<precision>.filename` names each

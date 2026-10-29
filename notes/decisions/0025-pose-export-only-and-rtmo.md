@@ -4,6 +4,8 @@
 (`adapter.py`, `contract.py`, `export.py`, `identity.py`, `sidecar.py`), `pipeline/orchestrator.py`.
 Extends [0020](0020-rtmo-sidecar-contract.md): RTMO is no longer a sidecar-only family.
 See also [`rtmw/README.md`](../../rtmw/README.md) and [`rtmo/README.md`](../../rtmo/README.md).
+The open items 1 (NMS caps) and 3 (fp16) are answered by [0060](0060-rtmo-masked-score.md), 2026-10-29.
+The in-graph NMS stays, and a host step fixes the rows at batch > 1.
 
 ## Decision
 

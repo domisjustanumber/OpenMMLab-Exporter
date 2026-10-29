@@ -24,6 +24,7 @@ from rtmo import preprocess as adapter_preprocess
 from rtmo.identity import BY_SIZE, IDENTITIES
 from rtmo.keypoints import COCO17_EDGES, COCO17_TRACKED_POINTS
 from tests._graphs import bottom_up_pose_graph as _bottom_up_pose_graph
+from tests._graphs import make_masked_score_test_model
 
 REPO = Path(__file__).resolve().parent.parent
 UPSTREAM_YAML = REPO / "notes" / "decisions" / "rtmo-coco17-body7.yaml"
@@ -187,12 +188,12 @@ def test_export_key_covers_every_input(adapter, monkeypatch: pytest.MonkeyPatch)
     base = adapter.export_key(T, 3)
     assert base["checkpoint_sha256"] == WEIGHTS[T.weights]
     assert base["batch"] == 3 and base["input_size"] == [416, 416]
-    assert base["graph_version"] == export.GRAPH_VERSION == "rtmo1"
+    assert base["graph_version"] == export.GRAPH_VERSION == "rtmo2-mscore1"
     assert base["onnx_version"] == onnx.__version__
     assert base == adapter.export_key(T, 3)
     assert adapter.export_key(T, 2) != base
     assert adapter.export_key(M, 3) != base
-    monkeypatch.setattr(export, "GRAPH_VERSION", "rtmo2")
+    monkeypatch.setattr(export, "GRAPH_VERSION", "rtmo3")
     assert adapter.export_key(T, 3) != base
     monkeypatch.undo()
     monkeypatch.setattr(onnx, "__version__", "0.0.1")
@@ -205,33 +206,13 @@ def test_export_key_covers_every_input(adapter, monkeypatch: pytest.MonkeyPatch)
 
 
 def _dynamic_rtmo_graph(path: Path, identity) -> Path:
-    """A tiny graph with the outputs a real RTMO export has: dynamic batch and dynamic rows."""
-    size = [identity.input_height, identity.input_width]
-    graph = helper.make_graph(
-        [
-            helper.make_node("ConstantOfShape", ["dets_shape"], ["dets"],
-                             value=helper.make_tensor("v", onnx.TensorProto.FLOAT, [1], [0.0])),
-            helper.make_node("ConstantOfShape", ["kpt_shape"], ["keypoints"],
-                             value=helper.make_tensor("v", onnx.TensorProto.FLOAT, [1], [0.0])),
-        ],
-        "rtmo",
-        [helper.make_tensor_value_info("input", onnx.TensorProto.FLOAT, ["batch", 3, *size])],
-        [
-            helper.make_tensor_value_info("dets", onnx.TensorProto.FLOAT, ["batch", "Q", 5]),
-            helper.make_tensor_value_info("keypoints", onnx.TensorProto.FLOAT, ["batch", "Q", 17, 3]),
-        ],
-        [
-            helper.make_tensor("dets_shape", onnx.TensorProto.INT64, [3], [1, 2, 5]),
-            helper.make_tensor("kpt_shape", onnx.TensorProto.INT64, [4], [1, 2, 17, 3]),
-        ],
+    """A tiny graph with the NMS tail structure and the outputs of a real RTMO export (opset 11)."""
+    return make_masked_score_test_model(
+        path, height=identity.input_height, width=identity.input_width, stride=52, keypoint_count=17, opset=11
     )
-    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)])
-    model.ir_version = 10
-    onnx.save(model, str(path))
-    return path
 
 
-def test_export_raw_runs_the_worker_and_specializes_without_a_cut(adapter, tmp_path: Path, monkeypatch) -> None:
+def test_export_raw_runs_the_worker_adds_the_masked_score_and_specializes(adapter, tmp_path: Path, monkeypatch) -> None:
     calls: list = []
 
     def fake(script, args, **kwargs):
@@ -254,16 +235,18 @@ def test_export_raw_runs_the_worker_and_specializes_without_a_cut(adapter, tmp_p
     model = onnx.load(str(result["path"]))
     assert [o.name for o in model.graph.output] == ["dets", "keypoints"]
     assert model.graph.input[0].type.tensor_type.shape.dim[0].dim_value == 3
-    # the fake graph has constant outputs of batch 1, so only the checker may complain here
-    assert [p for p in adapter.validate_artifact(model, T, 3) if "full_check" not in p] == []
+    assert adapter.validate_artifact(model, T, 3) == []
 
-    dynamic, batch = result["steps"]
-    assert [s["step"] for s in result["steps"]] == ["mmdeploy_export", "specialize_batch"]
+    dynamic, masked, batch = result["steps"]
+    assert [s["step"] for s in result["steps"]] == ["mmdeploy_export", "masked_score", "specialize_batch"]
     assert (dynamic["tool"], dynamic["version"]) == ("mmdeploy", "1.3.1")
     assert dynamic["settings"]["checkpoint_sha256"] == WEIGHTS[T.weights]
     assert dynamic["input_sha256"] == WEIGHTS[T.weights]
+    assert (masked["tool"], masked["version"]) == ("onnx_convert.masked_score", "mscore1")
+    assert masked["settings"]["onnx_version"] == onnx.__version__
+    assert masked["input_sha256"] == dynamic["output_sha256"]
     assert batch["settings"] == {"batch_size": 3}
-    assert batch["input_sha256"] == dynamic["output_sha256"]
+    assert batch["input_sha256"] == masked["output_sha256"]
     assert batch["output_sha256"] == sha256_file(result["path"])
     assert not list((tmp_path / "raw" / "work").rglob("*.onnx"))
 
@@ -273,12 +256,23 @@ def test_export_raw_needs_the_checkpoint_in_the_image(tmp_path: Path) -> None:
         RtmoAdapter(image_weights=lambda: {}).export_raw(T, 1, tmp_path)
 
 
+def test_export_raw_checks_the_masked_score_version(adapter, tmp_path: Path, monkeypatch) -> None:
+    from onnx_convert import masked_score
+
+    monkeypatch.setattr(masked_score, "MASKED_SCORE_VERSION", "mscore2")
+    with pytest.raises(RuntimeError, match="does not match onnx_convert.masked_score"):
+        adapter.export_raw(T, 1, tmp_path)
+
+
 # --------------------------------------------------------------------------- contract
 
 
 def _artifact(batch, identity=T, *, dets=None, keypoints=None, in_type=onnx.TensorProto.FLOAT,
-              outputs=("dets", "keypoints"), in_batch=None, in_size=None):
-    """A valid-by-the-checker graph; the shapes in the value infos are the ones under test."""
+              outputs=("dets", "keypoints"), in_batch=None, in_size=None, masked=True):
+    """A valid-by-the-checker graph; the shapes in the value infos are the ones under test.
+
+    *masked* adds a ``Concat`` node with the name of the masked-score step (decision 0060).
+    """
     dets = dets if dets is not None else [batch, "Q", 5]
     keypoints = keypoints if keypoints is not None else [batch, "Q", 17, 3]
     shapes = {"dets": dets, "keypoints": keypoints}
@@ -290,6 +284,9 @@ def _artifact(batch, identity=T, *, dets=None, keypoints=None, in_type=onnx.Tens
         inits.append(helper.make_tensor(f"{name}_s", onnx.TensorProto.INT64, [len(concrete)], concrete))
         nodes.append(helper.make_node("ConstantOfShape", [f"{name}_s"], [name],
                                       value=helper.make_tensor("v", in_type, [1], [0.0])))
+    if masked:
+        inits.append(helper.make_tensor("m_s", onnx.TensorProto.INT64, [1], [1]))
+        nodes.append(helper.make_node("Concat", ["m_s", "m_s"], ["m_c"], name=contract.MASKED_SCORE_NODE, axis=0))
     in_shape = [in_batch if in_batch is not None else batch, 3, *(in_size or (identity.input_height, identity.input_width))]
     graph = helper.make_graph(nodes, "a", [helper.make_tensor_value_info("input", in_type, in_shape)], infos, inits)
     model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)])
@@ -344,6 +341,14 @@ def test_contract_keeps_the_nms_node_legal(adapter) -> None:
 def test_contract_rejects_invalid_artifacts(adapter, kwargs, batch, fragment) -> None:
     problems = adapter.validate_artifact(_artifact(batch, **kwargs), T, batch)
     assert any(fragment in p for p in problems), problems
+
+
+def test_contract_needs_the_masked_score_node(adapter) -> None:
+    from onnx_convert import masked_score
+
+    assert contract.MASKED_SCORE_NODE == masked_score.CONCAT_NODE
+    problems = adapter.validate_artifact(_artifact(1, masked=False), T, 1)
+    assert any("masked-score step is missing" in p for p in problems), problems
 
 
 def test_contract_rejects_dynamic_input_batch(adapter) -> None:

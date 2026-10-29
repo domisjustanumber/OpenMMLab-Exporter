@@ -17,20 +17,30 @@ body7 models need the training token. The sidecar folder is
 The contract is in decision 0020 and in plan sections 7 and 8. The in-graph NMS stays in the graph.
 There is no NMS cut.
 
+## The masked score (decision 0060)
+
+The mmdeploy graph gives wrong rows at batch > 1: each row of another batch item becomes a copy of
+anchor 0 with its real score. It also gives the pad row a real score at every batch size. The raw export
+has a host step for this: `onnx_convert.masked_score.fix_masked_score` puts the masked score of each row
+in the score column of `dets`. Those rows then score 0, and the score threshold of the decode removes
+them. The rows of one image are the same at batch 1, 2 and 3. The step does not change the run time.
+The contract needs the node `/masked_score/Concat`.
+
+The steps of a raw export are `mmdeploy_export`, `masked_score` and `specialize_batch`.
+
 ## Items for the full RTMO implementation
 
 These items are open. This package does not solve them.
 
-1. **NMS caps.** The in-graph NMS uses the settings of mmdeploy. Decision 0007 found that
-   `base_static.py` sets defaults (`pre_top_k=5000`, `max_output_boxes_per_class=200`). The deploy
-   config of mmdeploy for RTMO sets `pre_top_k=2000` and `keep_top_k=50`, and the deploy configs here
-   inherit them. Decision 0008 measured -0.011 AP from such caps on RTMDet-person-medium. Check the
-   caps on the RTMO graph before the first accuracy pass. Decide again between the in-graph NMS and a
-   cut.
+1. **NMS caps.** The in-graph NMS keeps at most 50 rows for each image (`keep_top_k=50`) and 200
+   boxes (`max_output_boxes_per_class=200`). The caps do not change the top 20 rows, so they do not
+   change COCO keypoint AP. They drop rows only on crowded images: 4 (t) and 2 (m) images of 500 had
+   more than 50 rows (decision 0060). A host change of the caps for crowded scenes is not made.
 2. **Dynamic rows.** The row axis `Q` is dynamic. This conflicts with the rule of static shapes. The
    contract in `contract.py` allows it for this family only. The skellybench predictions format and
    the throughput timing must handle a variable row count.
-3. **fp16.** fp16 conversion of a graph with an in-graph `NonMaxSuppression` node is not tested.
+3. **fp16.** The fp16 graph keeps the `NonMaxSuppression`, with float16 thresholds. Decision 0060
+   checked the rows of fp16 batch 2 and 3 against fp16 batch 1.
 4. **The `fit` text of the spec.** The detailed `input.resize` section of the skellytracker spec does
    not describe `fit` yet (decision 0020, Open). The sidecar declares `fit` as 0020 measured it.
 5. **Pose scoring.** OKS AP on COCO-17 keypoints in skellybench, and a source tool
@@ -42,4 +52,5 @@ Other open points:
   checkpoint in the manifest.
 - Decision 0020 exported only RTMO-M at 640. The four RTMO checkpoints are now in the published image
   `df-dcab32049439` (decision 0025). The P8 re-export of 2026-10-21 exported all four sizes (t, s, m and
-  l) at batch 1, 2 and 3, in fp32 and fp16 (decision 0035).
+  l) at batch 1, 2 and 3, in fp32 and fp16 (decision 0035), without the masked-score step. The next run
+  exports them again, because the export key changed (decisions 0039 and 0060).

@@ -1,4 +1,4 @@
-"""The artifact contract of RTMO body7 (plan section 7, decision 0020).
+"""The artifact contract of RTMO body7 (plan section 7, decisions 0020 and 0060).
 
 This module uses ASD-STE100 Simplified Technical English.
 
@@ -14,10 +14,15 @@ contract holds for every fp32 and fp16 artifact, new or reused:
   the keypoint axis may be unknown in a graph that comes from the exporter (decision 0020 measured
   ``[1, -1, -1]``). When they are known, they must be 5 and 17. The last axis of ``keypoints``
   must be 3.
+- The graph has the ``Concat`` node ``/masked_score/Concat`` of ``onnx_convert.masked_score``. That
+  node makes ``dets`` with the masked score of each row (decision 0060). fp16 conversion keeps the
+  node name.
 - ``onnx.checker`` with ``full_check`` accepts the model. An fp16 artifact keeps float32 input and
   output, so this one check covers it.
 
-The graph keeps its ``NonMaxSuppression`` node (decision 0020). The contract does not forbid it.
+The graph keeps its ``NonMaxSuppression`` node (decision 0020). The contract does not forbid it. A
+graph from before decision 0060 has no masked-score node. At batch > 1 its rows are wrong. Make it
+again with ``--force``.
 """
 
 from __future__ import annotations
@@ -32,6 +37,8 @@ from .keypoints import KEYPOINT_COUNT
 INPUT_NAME = "input"
 OUTPUT_NAMES = ["dets", "keypoints"]
 DETECTION_FIELDS = ("x1", "y1", "x2", "y2", "score")
+MASKED_SCORE_NODE = "/masked_score/Concat"
+"""``onnx_convert.masked_score.CONCAT_NODE``. A test compares them; this module does not import it."""
 
 
 def _dims(value_info: Any) -> list[int | None] | None:
@@ -97,6 +104,9 @@ def validate(model: onnx.ModelProto, identity: RtmoIdentity, batch: int) -> list
             problems, outputs[1], batch, 4, {2: identity.keypoint_count, 3: 3}, optional=(2,)
         )
 
+    if not any(node.name == MASKED_SCORE_NODE and node.op_type == "Concat" for node in graph.node):
+        problems.append(f"the graph has no {MASKED_SCORE_NODE!r} node; the masked-score step is missing")
+
     try:
         onnx.checker.check_model(model, full_check=True)
     except Exception as error:  # onnx raises several error types
@@ -104,4 +114,4 @@ def validate(model: onnx.ModelProto, identity: RtmoIdentity, batch: int) -> list
     return problems
 
 
-__all__ = ["DETECTION_FIELDS", "INPUT_NAME", "KEYPOINT_COUNT", "OUTPUT_NAMES", "validate"]
+__all__ = ["DETECTION_FIELDS", "INPUT_NAME", "KEYPOINT_COUNT", "MASKED_SCORE_NODE", "OUTPUT_NAMES", "validate"]

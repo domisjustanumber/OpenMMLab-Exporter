@@ -35,7 +35,7 @@ superseded rather than rewriting history.
 | [0022](0022-skellybench-exporter-split.md) | skellybench probes and scores the ONNX side; the exporter validates the source model and collects the container environment | accepted |
 | [0023](0023-source-pass-and-notes.md) | The source model is scored with the source library's own tool (`tools/test.py`); model reports carry `accuracy_notes` and `performance_notes` | accepted; extends [0010](0010-validation-split.md) |
 | [0024](0024-comparison-gate.md) | Comparison gate: fp32 against the source (0.005), fp16 against its fp32 parent (0.01), no warn band, failure blocks the sidecar | accepted; supersedes parts of [0011](0011-ap-only-comparison.md) |
-| [0025](0025-pose-export-only-and-rtmo.md) | RTMW and RTMO are export only; RTMO joins the matrix with a dynamic-row contract | accepted; extends [0020](0020-rtmo-sidecar-contract.md); RTMW and RTMO family ids superseded by [0039](0039-keypoint-model-id-format.md); the RTMO sidecar superseded by [0040](0040-rtmo-model-only-sidecar-switch.md) |
+| [0025](0025-pose-export-only-and-rtmo.md) | RTMW and RTMO are export only; RTMO joins the matrix with a dynamic-row contract | accepted; extends [0020](0020-rtmo-sidecar-contract.md); RTMW and RTMO family ids superseded by [0039](0039-keypoint-model-id-format.md); the RTMO sidecar superseded by [0040](0040-rtmo-model-only-sidecar-switch.md); open items 1 and 3 answered by [0060](0060-rtmo-masked-score.md) |
 | [0026](0026-cli-changes.md) | CLI: batch 3, fp16 default, size keys across families, Docker flags `--rebuild-docker` and `--no-docker-build`, `--force` meaning | accepted |
 | [0027](0027-one-decoder-no-torch-on-host.md) | One ONNX `NonMaxSuppression` decoder; no torch, torchvision or pycocotools on the host; `preload_dlls()` before every session | accepted; supersedes parts of [0014](0014-dependencies-onnxruntime-gpu-torch.md) |
 | [0028](0028-raw-export-and-source-pass-reuse.md) | Raw exports and source passes are reused by key (`build/raw/<stem>.creation.json`, `protocol.params.source_key`); the AP gate also checks a reused pass | accepted; amends [0002](0002-published-ap-gate.md); published-artifact reuse rule superseded by [0035](0035-published-artifact-reuse-and-p8-reexport.md) |
@@ -62,19 +62,21 @@ superseded rather than rewriting history.
 | [0057](0057-model-selection.md) | `--sizes m` also selects `m-<suffix>`; `--models` takes size ids and `fnmatchcase` patterns, with no role flag; no match exits 2; T17 rename deferred | accepted; extends D17 |
 | [0058](0058-yolox-person-export-only.md) | `yolox-person` (HumanArt YOLOX n to x, `--detectors`) is export only; `nms_cut(score_class=0)` keeps the person score of the 80-class head; `SCORE_CLASS_VERSION`; phase 0 probe passes; the rtmlib and skellytracker `onnx_sdk` files are the same files and the same weights | accepted; extends D6 and D17; supersedes D9 in part |
 | [0059](0059-yolox-person-onnx-sdk-parity.md) | The 36 `yolox-person` artifacts match the rtmlib and skellytracker `onnx_sdk` graphs: fp32 within 6e-6 score and 0.0022 px (TF32 off), equal NMS boxes; fp16 within one anchor per image; class 0 is the top class of every scored anchor | evidence |
+| [0060](0060-rtmo-masked-score.md) | RTMO keeps the in-graph NMS; the host step `onnx_convert.masked_score` puts the masked `/TopK_1` score in `dets`, which fixes the rows at batch > 1 and the pad row; the host NMS cut (1.9 to 3.9 times slower) and a capped cut (loses rows) are rejected; the mmdeploy caps do not change the top 20 rows | accepted; extends [0020](0020-rtmo-sidecar-contract.md), [0025](0025-pose-export-only-and-rtmo.md) and D9 |
 
 ## Open work
 
 The schema-3 migration (decisions D1 to D32 in [migration-decisions.md](migration-decisions.md))
 resolves the ΔAP enforcement, the torch dependency and the cache hygiene items below. It also
-adds RTMO to the export matrix. Its decisions are recorded in 0021 to 0037. New entries start at 0060. Parallel branches hold 0040 to 0051: check every
+adds RTMO to the export matrix. Its decisions are recorded in 0021 to 0037. New entries start at 0061. Parallel branches hold 0040 to 0051: check every
 branch before you take a number.
 
 Still open after the migration:
 
 - **Pose accuracy:** skellybench needs a keypoint predictions format and OKS AP. Then RTMW
-  (COCO-WholeBody vs COCO-17, person-box source) and RTMO (NMS caps, dynamic rows, fp16 with
-  in-graph NMS, the spec's `fit` text) ([0025](0025-pose-export-only-and-rtmo.md)).
+  (COCO-WholeBody vs COCO-17, person-box source) and RTMO (dynamic rows, the spec's `fit` text,
+  [0025](0025-pose-export-only-and-rtmo.md); the caps for crowded scenes, the upstream
+  `RTMOHead.predict`, [0060](0060-rtmo-masked-score.md)).
 
 The bullets below were written before the migration. Several are resolved: the ΔAP limits are
 enforced (D5), torch left the host (D13), `exporter/sidecar.py` and `models.FAMILY_NMS` no longer

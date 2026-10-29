@@ -105,7 +105,10 @@ class RtmoAdapter:
         return export.export_key(identity, batch, self._checkpoint_sha256(identity))
 
     def export_raw(self, identity: RtmoIdentity, batch: int, build_root: Path) -> dict[str, Any]:
-        """Export in the container and fix the batch. Write ``build/raw/<stem>.onnx``. No NMS cut."""
+        """Export in the container, add the masked score (0060), fix the batch. Write ``build/raw/<stem>.onnx``.
+
+        There is no NMS cut.
+        """
         return export.export_raw(identity, batch, build_root, weights_index=self._weights())
 
     def output_names(self, identity: RtmoIdentity) -> list[str]:

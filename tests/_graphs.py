@@ -119,6 +119,90 @@ def make_yolox_test_model(path: Path, classes: int, anchors_side: int = 8, batch
     return path
 
 
+def make_masked_score_test_model(
+    path: Path,
+    *,
+    height: int = 4,
+    width: int = 4,
+    stride: int = 1,
+    keypoint_count: int = 2,
+    opset: int = 17,
+    batch_dim="batch",
+) -> Path:
+    """Tiny graph with the mmdeploy ``multiclass_nms(output_index=True)`` tail of the RTMO head.
+
+    A strided 1x1 conv gives the candidate rows ``cand`` [N, A, 5]: four box columns and a sigmoid
+    score. ``/TopK`` (the ``pre_top_k`` of mmdeploy) sorts them to ``sorted``; its values are not used.
+    ``mask`` [1, A, 1] sets every second row to 0, as ``_select_nms_index`` does for the rows of another
+    batch item. ``/TopK_1`` on the masked score column gives the row order of all A rows; its values are
+    not used either. GatherElements takes the rows again from the unmasked ``sorted``: ``dets``
+    [N, A, 5]. ``keypoints`` [N, A, keypoint_count, 3] reads the first box column of ``dets``, as the
+    keypoint decode of the RTMO head reads the boxes.
+    """
+    anchors = (height // stride) * (width // stride)
+    mask = [float(i % 2 == 0) for i in range(anchors)]
+    inits = [
+        helper.make_tensor("w", onnx.TensorProto.FLOAT, [5, 3, 1, 1], [0.1 * ((i % 7) - 3) for i in range(15)]),
+        helper.make_tensor("flat", onnx.TensorProto.INT64, [3], [0, 5, anchors]),
+        helper.make_tensor("c0", onnx.TensorProto.INT64, [1], [0]),
+        helper.make_tensor("c2", onnx.TensorProto.INT64, [1], [2]),
+        helper.make_tensor("c4", onnx.TensorProto.INT64, [1], [4]),
+        helper.make_tensor("c5", onnx.TensorProto.INT64, [1], [5]),
+        helper.make_tensor("score_col", onnx.TensorProto.INT64, [], [4]),
+        helper.make_tensor("mask", onnx.TensorProto.FLOAT, [1, anchors, 1], mask),
+        helper.make_tensor("k", onnx.TensorProto.INT64, [1], [anchors]),
+        helper.make_tensor("row_dims", onnx.TensorProto.INT64, [3], [1, 1, 5]),
+        helper.make_tensor("c1", onnx.TensorProto.INT64, [1], [1]),
+        helper.make_tensor("c3", onnx.TensorProto.INT64, [1], [3]),
+        helper.make_tensor("kpt_dims", onnx.TensorProto.INT64, [4], [1, 1, keypoint_count, 3]),
+        helper.make_tensor("two", onnx.TensorProto.FLOAT, [], [2.0]),
+    ]
+    def unsqueeze(source: str, target: str, axis: int) -> onnx.NodeProto:
+        if opset >= 13:
+            return helper.make_node("Unsqueeze", [source, f"c{axis}"], [target])
+        return helper.make_node("Unsqueeze", [source], [target], axes=[axis])
+
+    nodes = [
+        helper.make_node("Conv", ["input", "w"], ["feat"], strides=[stride, stride]),
+        helper.make_node("Reshape", ["feat", "flat"], ["feat_flat"]),
+        helper.make_node("Transpose", ["feat_flat"], ["raw_rows"], perm=[0, 2, 1]),
+        helper.make_node("Slice", ["raw_rows", "c0", "c4", "c2"], ["cand_boxes"]),
+        helper.make_node("Slice", ["raw_rows", "c4", "c5", "c2"], ["cand_logit"]),
+        helper.make_node("Sigmoid", ["cand_logit"], ["cand_score"]),
+        helper.make_node("Concat", ["cand_boxes", "cand_score"], ["cand"], axis=2),
+        helper.make_node("Gather", ["cand", "score_col"], ["cand_scores"], axis=2),
+        helper.make_node("TopK", ["cand_scores", "k"], ["pre_values", "pre_idx"], name="/TopK", axis=1),
+        unsqueeze("pre_idx", "pre_idx3", 2),
+        helper.make_node("Expand", ["pre_idx3", "row_dims"], ["pre_row_idx"]),
+        helper.make_node("GatherElements", ["cand", "pre_row_idx"], ["sorted"], axis=1),
+        helper.make_node("Mul", ["sorted", "mask"], ["masked"]),
+        helper.make_node("Gather", ["masked", "score_col"], ["masked_scores"], axis=2),
+        helper.make_node("TopK", ["masked_scores", "k"], ["topk_values", "topk_idx"], name="/TopK_1", axis=1),
+        unsqueeze("topk_idx", "topk_idx3", 2),
+        helper.make_node("Expand", ["topk_idx3", "row_dims"], ["row_idx"]),
+        helper.make_node("GatherElements", ["sorted", "row_idx"], ["dets"], axis=1),
+        helper.make_node("Slice", ["dets", "c0", "c1", "c2"], ["kpt_x"]),
+        unsqueeze("kpt_x", "kpt_x4", 3),
+        helper.make_node("Mul", ["kpt_x4", "two"], ["kpt_scaled"]),
+        helper.make_node("Expand", ["kpt_scaled", "kpt_dims"], ["keypoints"]),
+    ]
+    graph = helper.make_graph(
+        nodes, "mmdeploy_output_index_like",
+        [helper.make_tensor_value_info("input", onnx.TensorProto.FLOAT, [batch_dim, 3, height, width])],
+        [
+            helper.make_tensor_value_info("dets", onnx.TensorProto.FLOAT, [batch_dim, "Q", 5]),
+            helper.make_tensor_value_info(
+                "keypoints", onnx.TensorProto.FLOAT, [batch_dim, "Q", keypoint_count, 3]
+            ),
+        ],
+        inits,
+    )
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", opset)])
+    model.ir_version = 10 if opset >= 13 else 6
+    onnx.save(model, str(path))
+    return path
+
+
 def det_graph(
     path, batch="N", h=320, w=320, classes=80, box_coordinates=4, score_rows=None
 ):

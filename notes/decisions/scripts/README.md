@@ -72,6 +72,8 @@ host pipeline itself has no torch (D13): never add the `evidence` group to a pip
 | `pose_decode_flip_test_parity.py`, `pose_decode_flip_test_parity_worker.py` | Parity of `pose-decode-flip-test`: chunked dumps, merge, evaluate, score, report ([0053](../0053-pose-sidecar-parity-runs.md)) | host GPU; workers in the containers |
 | `heatmap_decode_refinement_parity.py`, `heatmap_decode_refinement_parity_scorer.py` | Parity of `heatmap-decode-refinement`: the selection pass, gated runs, repeats, AP ([0053](../0053-pose-sidecar-parity-runs.md)) | host GPU; ViTAE worker in the scratch image |
 | `rtmo_sidecar_probe.py` | RTMO graph shapes, candidate-sidecar checks and `BottomupResize` vs spec letterbox/`fit` ([0020](../0020-rtmo-sidecar-contract.md)) | in the container, repo at `/repo`, COCO images mounted |
+| `rtmo_masked_score_check.py` | The RTMO export steps with and without `onnx_convert.masked_score` from the cached raw exports; the contract, batch 2 and 3 against batch 1, the pad row and the batch defect on COCO val2017 ([0060](../0060-rtmo-masked-score.md)) | host CPU, `uv run python` from the repo root, writes to `--work` only |
+| `rtmo_masked_score_bench.py` | The run time of the RTMO graphs with and without the masked-score step ([0060](../0060-rtmo-masked-score.md)) | host GPU, `uv run python` from the repo root, writes to `--work` only |
 
 Command-line arguments are documented in each script's docstring. Paths passed at the time
 pointed at a temporary scratch directory, and the dense scripts expect the prototype's output

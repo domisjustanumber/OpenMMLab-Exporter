@@ -2,15 +2,19 @@
 
 This module uses ASD-STE100 Simplified Technical English.
 
-A raw export has two steps. Each step is a creation step in the report:
+A raw export has three steps. Each step is a creation step in the report:
 
 1. ``mmdeploy_export``: the container runs ``exporter/worker/export_fp32.py``. It writes the
    dynamic-batch graph from the upstream configs and the checkpoint. The graph keeps the
    ``NonMaxSuppression`` of mmdeploy and has the outputs ``dets`` and ``keypoints`` (decision 0020).
-2. ``specialize_batch``: the host fixes the batch axis (``onnx_convert.batch``).
+2. ``masked_score``: the host puts the masked score of each row in the score column of ``dets``
+   (``onnx_convert.masked_score``). The rows of one image are then the same at every batch size, and
+   the pad row scores 0 (decision 0060).
+3. ``specialize_batch``: the host fixes the batch axis (``onnx_convert.batch``).
 
-There is no NMS cut for this family (decision 0020). The result is ``build/raw/<stem>.onnx``. The
-dynamic graph stays in ``build/raw/work/<stem>/`` only until the export succeeds.
+There is no NMS cut for this family (decisions 0020 and 0060). The result is
+``build/raw/<stem>.onnx``. The two intermediate graphs stay in ``build/raw/work/<stem>/`` only until
+the export succeeds.
 """
 
 from __future__ import annotations
@@ -27,8 +31,9 @@ from report_core.hashing import sha256_file
 
 from .identity import RtmoIdentity, artifact_stem
 
-# Part of the raw-export key. Change it when the export steps after the container change.
-GRAPH_VERSION = "rtmo1"
+# Part of the raw-export key. Change it when the export steps after the container change. The
+# "mscore1" part is onnx_convert.masked_score.MASKED_SCORE_VERSION; export_raw compares them.
+GRAPH_VERSION = "rtmo2-mscore1"
 
 EXPORT_WORKER = models.REPO_ROOT / "exporter" / "worker" / "export_fp32.py"
 
@@ -74,9 +79,14 @@ def export_raw(
 
     *weights_index* is the weights label of the image: ``{filename: sha256}``. The container reads
     only the weights of the image. Raises ``RuntimeError`` when the image does not hold the
-    checkpoint or when a step fails.
+    checkpoint, when ``GRAPH_VERSION`` does not match ``onnx_convert.masked_score`` or when a step
+    fails.
     """
     from onnx_convert import batch as batch_module
+    from onnx_convert import masked_score
+
+    if GRAPH_VERSION != f"rtmo2-{masked_score.MASKED_SCORE_VERSION}":
+        raise RuntimeError("rtmo.export.GRAPH_VERSION does not match onnx_convert.masked_score")
 
     checkpoint_sha256 = weights_index.get(identity.weights)
     if checkpoint_sha256 is None:
@@ -88,6 +98,7 @@ def export_raw(
     dynamic = work / "mmdeploy.onnx"
     pipeline_json = work / "pipeline.json"
     env_json = work / "env.json"
+    masked = work / "masked_score.onnx"
     destination = raw_path(build_root, identity, batch)
 
     source = docker_runner.WeightsSource(None, dict(weights_index), {}, False)
@@ -110,10 +121,14 @@ def export_raw(
     mmdeploy_version = (environment.get("packages") or {}).get("mmdeploy")
     dynamic_sha256 = sha256_file(dynamic)
 
-    batch_module.specialize_batch(dynamic, destination, batch)
+    row_topk = masked_score.fix_masked_score(dynamic, masked)
+    masked_sha256 = sha256_file(masked)
+
+    batch_module.specialize_batch(masked, destination, batch)
     raw_sha256 = sha256_file(destination)
 
     dynamic.unlink(missing_ok=True)
+    masked.unlink(missing_ok=True)
 
     steps = [
         {
@@ -136,11 +151,19 @@ def export_raw(
             "output_sha256": dynamic_sha256,
         },
         {
+            "step": "masked_score",
+            "tool": "onnx_convert.masked_score",
+            "version": masked_score.MASKED_SCORE_VERSION,
+            "settings": {"row_topk": row_topk, "onnx_version": onnx.__version__},
+            "input_sha256": dynamic_sha256,
+            "output_sha256": masked_sha256,
+        },
+        {
             "step": "specialize_batch",
             "tool": "onnx_convert.batch",
             "version": onnx.__version__,
             "settings": {"batch_size": batch},
-            "input_sha256": dynamic_sha256,
+            "input_sha256": masked_sha256,
             "output_sha256": raw_sha256,
         },
     ]

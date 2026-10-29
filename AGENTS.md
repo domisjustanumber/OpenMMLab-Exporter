@@ -99,7 +99,7 @@ are independent copies of the letterbox. If you change one, change the other in 
   overview are HTML only.
 - Export from the upstream OpenMMLab configs unchanged (decision 0007).
 - Cut the NMS tail of detector graphs on the host (`onnx_convert/nms_cut.py`). RTMO keeps its in-graph
-  NMS (0020).
+  NMS (0020). Its rows get the masked score on the host (`onnx_convert/masked_score.py`, 0060).
 - The default batch is 3. The default precision is fp16. fp16 also exports fp32 (D15).
 - Score the source model with `tools/test.py` in the container (D4).
 - The source AP must match the published model-zoo AP within 0.01.
