@@ -40,6 +40,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from google.protobuf.message import DecodeError
+
+from onnx_convert import FP16_CONVERSION_VERSION, read_fp16_conversion_version
 from report_core import sha256_file
 from skellybench.render import claim_run, render_family, write_run_summary
 
@@ -249,12 +252,25 @@ def _published_is_stale(spec: ArtifactSpec, plan: RunPlan, *, exports_root: Path
 
     A published fp32 is a byte copy of a raw export. Its creation record (``build/raw``) holds the
     export key of that raw export. A different key means that the export inputs changed. An fp16
-    artifact is stale when its fp32 parent is stale. Without a creation record, or without the
-    checkpoint in the image weights label, the run cannot check the inputs: it reuses the artifact
-    and warns. The hash check of the published fp32 (``check_published_fp32``) applies in all cases.
+    artifact is stale when its fp32 parent is stale, or when its metadata does not have the current
+    ``FP16_CONVERSION_VERSION`` (an fp16 of version 1 has no version). Without a creation record, or
+    without the checkpoint in the image weights label, the run cannot check the inputs: it reuses the
+    artifact and warns. The hash check of the published fp32 (``check_published_fp32``) applies in all
+    cases.
     """
     if spec.precision != "fp32":
-        return "its fp32 parent is made again" if spec.sibling("fp32").key in plan.stale else None
+        if spec.sibling("fp32").key in plan.stale:
+            return "its fp32 parent is made again"
+        try:
+            recorded = read_fp16_conversion_version(spec.path(exports_root))
+        except (DecodeError, OSError):
+            return None  # the contract check of the reused file reports a damaged file
+        except ValueError as error:
+            return f"its {error}, not {FP16_CONVERSION_VERSION}"
+        if recorded != FP16_CONVERSION_VERSION:
+            return (f"its fp16 conversion version is {recorded if recorded is not None else 1}, "
+                    f"not {FP16_CONVERSION_VERSION}")
+        return None
     if _identity_key(spec.adapter, spec.identity) not in checkpoints:
         plan.warnings.append(
             f"{spec.stem}: its checkpoint is not in the image weights label, so the run cannot compute "
@@ -309,8 +325,12 @@ def plan_run(
                     plan.stale.add(child.key)
                     plan.exports[child.key] = "convert again from the new fp32"
         if spec.precision == "fp16":
-            again = spec.key in plan.stale
-            plan.exports[spec.key] = "convert again from the new fp32" if again else "convert from the published fp32"
+            if spec.key not in plan.stale:
+                plan.exports[spec.key] = "convert from the published fp32"
+            elif spec.sibling("fp32").key in plan.stale:
+                plan.exports[spec.key] = "convert again from the new fp32"
+            else:
+                plan.exports[spec.key] = "convert again (fp16 conversion version changed)"
             continue
         if identity_key not in checkpoints:
             plan.exports[spec.key] = "export (checkpoint not in the image label)"

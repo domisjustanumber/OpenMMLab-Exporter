@@ -30,6 +30,9 @@ Run the repair steps after conversion, on the main graph and on every subgraph:
 3. Align Cast output types.
 4. Sort the graph nodes (topological sort; it fails on a cycle).
 
+Then remove `value_info` ([Value info](#value-info)) and write the conversion version
+([Conversion version](#conversion-version)).
+
 ### Cast output types
 
 A `Cast` node can keep `to=FLOAT` while its declared output is float16.
@@ -57,6 +60,39 @@ W has inconsistent type tensor(float16)
 `_repair_input_consumers` adds a new float16 `Cast` for each direct consumer of a retained float32 graph input.
 It does this only when the consumer declares float16 outputs.
 
+## Value info
+
+Decision [ADR-36VX](../decisions/entries/36VX-fp16-no-value-info.md) sets these rules.
+
+- After the repair steps, remove every `value_info` entry of the main graph and of every subgraph.
+  This is the last change to the graph.
+- Do not remove `value_info` before the repairs. The repairs read the declared types.
+- Do not change `graph.input` and `graph.output`.
+
+Reason: the converter runs shape inference and writes the shape of each intermediate tensor.
+Some entries are 1-D shape vectors of length 3.
+The skellytracker batch conversion (`static-batch-v1`) changes dim 0 of such a vector from 3 to N.
+Its strict shape check then fails.
+Without `value_info`, a runtime infers the shapes again.
+
+The removal does not change the computation.
+The nodes, the initializers and the graph I/O stay the same.
+The outputs are bitwise equal on CPU and CUDA.
+
+## Conversion version
+
+- `FP16_CONVERSION_VERSION` is the version of the conversion steps. It is 2.
+  Version 1 had no number and kept `value_info`.
+- The conversion writes the version into `metadata_props` with the key
+  `openmmlab_exporter.fp16_conversion_version` (`FP16_VERSION_METADATA_KEY`).
+  `FP16_CONVERSION_PARAMS` records it as `conversion_version`.
+- `read_fp16_conversion_version` reads it. It returns `None` for a file of version 1. It raises
+  `ValueError` when the value is not an integer.
+- A run that requests the fp16 converts it again when its version is not the current version or
+  is not valid (`_published_is_stale` in `pipeline/orchestrator.py`). The fp32 parent does not
+  change. An fp32-only run does not convert it.
+- Increase the version in the same change when a step changes the bytes of the fp16 file.
+
 ## Validation
 
 Run this check after every conversion:
@@ -73,6 +109,8 @@ Do not weaken `_assert_float32_io`.
 Run `tests/test_onnx_convert.py` after a conversion or repair change.
 Keep a regression test for every repair step.
 Use a graph shape that can trigger the repair.
+Keep the tests of the `value_info` removal: no `value_info`, the same graph I/O, and bitwise-equal
+CPU outputs against a conversion that keeps `value_info`.
 
 ## Batch specialization
 

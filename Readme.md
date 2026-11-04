@@ -313,6 +313,10 @@ Rules:
 fp16 again. It moves the old model reports to `superseded/<created_run_id>/`. It never overwrites a
 report. `--force` on fp32 also makes again the fp16 child that is on disk.
 
+Without `--force`, a run converts a published fp16 again when it has an old fp16 conversion version.
+The fp32 file stays. Version 2 removes `value_info`, so each fp16 file of version 1 is converted again
+on its next fp16 run ([ADR-36VX](decisions/entries/36VX-fp16-no-value-info.md)).
+
 ## Output layout
 
 ```text

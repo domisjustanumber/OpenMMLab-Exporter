@@ -72,6 +72,11 @@ does not contain family rules.
 - `--force` makes a fresh raw export, publishes again, converts fp16 again and supersedes the old
   model reports (D27).
 - `--force` on fp32 also makes again the fp16 child that is on disk.
+- When the `metadata_props` of a published fp16 do not hold the current `FP16_CONVERSION_VERSION`,
+  a run that requests the fp16 converts it again from the published fp32 and warns. The fp32
+  stays. An fp32-only run does not convert it
+  ([Conversion version](../onnx_convert/FP16_CONTRACT.md#conversion-version),
+  [ADR-36VX](../decisions/entries/36VX-fp16-no-value-info.md)).
 - When the model report of a reused fp16 artifact names another fp32 SHA-256, stop the run.
 - When the checkpoint in the image differs from its source model report, stop the run.
   `--force` then supersedes the source report and every report of that model.

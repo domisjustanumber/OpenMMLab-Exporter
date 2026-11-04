@@ -3,6 +3,8 @@
 The converter keeps float32 graph inputs and outputs (``keep_io_types=True``).
 Repair steps then fix the graph problems the converter can leave. The steps are: output
 consumers, input consumers, Cast output types and a topological sort of the nodes.
+The last step removes every ``value_info`` entry and writes the conversion version
+(``FP16_CONVERSION_VERSION``) into the model metadata.
 The result must pass ``onnx.checker.check_model(..., full_check=True)``.
 The caller can pass the expected output names. The conversion then fails if they differ.
 Counts of repairs return as plain data. This module imports no report code.
@@ -234,12 +236,63 @@ def _assert_float32_io(model: onnx.ModelProto) -> None:
                 )
 
 
+FP16_CONVERSION_VERSION = 2
+"""The version of the conversion steps. Increase it when a step changes the fp16 bytes.
+
+Version 1 had no number and kept ``value_info``. Version 2 removes ``value_info``.
+A published fp16 with another version is stale: the pipeline converts it again.
+"""
+
+FP16_VERSION_METADATA_KEY = "openmmlab_exporter.fp16_conversion_version"
+"""The ``metadata_props`` key that holds ``FP16_CONVERSION_VERSION`` in each fp16 artifact."""
+
 FP16_CONVERSION_PARAMS: dict[str, object] = {
     "function": "onnxconverter_common.float16.convert_float_to_float16",
     "keep_io_types": True,
+    "value_info": "removed",
+    "conversion_version": FP16_CONVERSION_VERSION,
     "checker": "onnx.checker.check_model(full_check=True)",
 }
 """The conversion settings, as plain data for a model report."""
+
+
+def _remove_value_info(model: onnx.ModelProto) -> int:
+    """Remove every ``value_info`` entry of each graph. Return the number of removed entries.
+
+    The converter runs shape inference and records the shape of each intermediate tensor. A batch
+    conversion of the artifact (skellytracker ``static-batch-v1``) then changes the first dim of a
+    1-D shape vector of length 3, and the strict shape check fails. Without ``value_info``, a
+    runtime infers the shapes again. The graph inputs and outputs do not change.
+    """
+    removed = 0
+    for graph in _iter_graphs(model):
+        removed += len(graph.value_info)
+        del graph.value_info[:]
+    return removed
+
+
+def _write_version(model: onnx.ModelProto) -> None:
+    for index in reversed(range(len(model.metadata_props))):
+        if model.metadata_props[index].key == FP16_VERSION_METADATA_KEY:
+            del model.metadata_props[index]
+    model.metadata_props.add(key=FP16_VERSION_METADATA_KEY, value=str(FP16_CONVERSION_VERSION))
+
+
+def read_fp16_conversion_version(model: onnx.ModelProto | str | Path) -> int | None:
+    """Return the conversion version of an fp16 artifact, or ``None`` when it has no version.
+
+    An fp16 artifact of version 1 has no version in its metadata. A value that is not an integer
+    raises ``ValueError``.
+    """
+    if not isinstance(model, onnx.ModelProto):
+        model = onnx.load(str(model), load_external_data=False)
+    for prop in model.metadata_props:
+        if prop.key == FP16_VERSION_METADATA_KEY:
+            try:
+                return int(prop.value)
+            except ValueError:
+                raise ValueError(f"fp16 conversion version {prop.value!r} is not an integer") from None
+    return None
 
 
 def _assert_output_names(model: onnx.ModelProto, expected: Sequence[str]) -> None:
@@ -268,6 +321,9 @@ def convert_fp16_model_with_record(
         repairs["input_consumers"] += _repair_input_consumers(graph)
         repairs["cast_output_types"] += _align_cast_output_types(graph)
         _sort_graph_nodes(graph)
+    # The repairs read value_info. Remove it only after them, as the last graph change.
+    _remove_value_info(converted)
+    _write_version(converted)
     onnx.checker.check_model(converted, full_check=True)
     _assert_float32_io(converted)
     if output_names is not None:
@@ -308,9 +364,12 @@ def export_fp16(
 
 __all__ = [
     "FP16_CONVERSION_PARAMS",
+    "FP16_CONVERSION_VERSION",
+    "FP16_VERSION_METADATA_KEY",
     "atomic_save",
     "convert_fp16_model",
     "convert_fp16_model_with_record",
     "export_fp16",
     "export_fp16_with_record",
+    "read_fp16_conversion_version",
 ]

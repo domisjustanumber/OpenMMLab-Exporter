@@ -25,6 +25,8 @@ import pipeline.benchmark as benchmark_module
 import pipeline.coco_dataset as coco_dataset_module
 import pipeline.devices as devices_module
 import pipeline.sidecar as sidecar_module
+from onnx_convert import FP16_CONVERSION_VERSION, read_fp16_conversion_version
+from onnx_convert.fp16 import FP16_VERSION_METADATA_KEY
 from pipeline import ImageWeights
 from pipeline.orchestrator import EXPORT_ONLY_REASON
 from pipeline.sidecar import SCHEMA_VERSION
@@ -113,6 +115,8 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
         converted.append(Path(fp32_path))
         model = onnx.load(str(fp32_path))
         model.doc_string += "-fp16"
+        # Like the real conversion: the current version in the metadata (else the fp16 is stale).
+        model.metadata_props.add(key=FP16_VERSION_METADATA_KEY, value=str(FP16_CONVERSION_VERSION))
         onnx.save(model, str(out_path))
         return Path(out_path), {"output_consumers": 0, "input_consumers": 0, "cast_output_types": 0}
 
@@ -716,6 +720,54 @@ def test_changed_export_inputs_make_the_published_artifacts_again(world: World) 
     assert len(world.settings.exports) == exports + 1
     assert fp32.read_bytes() != before[0] and fp16.read_bytes() != before[1]
     assert any("export inputs changed" in warning for warning in world.summary()["warnings"])
+
+
+def test_an_fp16_of_an_old_conversion_version_is_converted_again(world: World) -> None:
+    """An fp16 without the current FP16_CONVERSION_VERSION is stale. The fp32 parent stays."""
+    adapters = [world.pose]
+    assert world.run("--sizes", "nano", "--skip-validation", adapters=adapters) == 0
+    fp32 = world.family(world.pose) / "fake-pose-nano_b3_fp32.onnx"
+    fp16 = world.family(world.pose) / "fake-pose-nano_b3_fp16.onnx"
+    current = (fp32.read_bytes(), fp16.read_bytes())
+
+    # Make the fp16 of version 1: the same graph with no version in its metadata.
+    model = onnx.load(str(fp16))
+    kept = [prop for prop in model.metadata_props if prop.key != FP16_VERSION_METADATA_KEY]
+    del model.metadata_props[:]
+    model.metadata_props.extend(kept)
+    onnx.save(model, str(fp16))
+    assert read_fp16_conversion_version(fp16) is None
+    exports = len(world.settings.exports)
+
+    assert world.run("--sizes", "nano", "--skip-validation", adapters=adapters) == 0
+    assert len(world.settings.exports) == exports  # no new raw export
+    assert fp32.read_bytes() == current[0]
+    assert fp16.read_bytes() == current[1]  # the current conversion of the same fp32
+    assert any("fp16 conversion version is 1, not 2" in warning for warning in world.summary()["warnings"])
+
+    # The current version is reused.
+    assert world.run("--sizes", "nano", "--skip-validation", adapters=adapters) == 0
+    assert fp16.read_bytes() == current[1]
+    assert not any("conversion version" in warning for warning in world.summary()["warnings"])
+
+
+def test_an_fp16_with_a_version_that_is_not_valid_is_converted_again(world: World) -> None:
+    """A version value that is not an integer is stale, and the warning names the value."""
+    adapters = [world.pose]
+    assert world.run("--sizes", "nano", "--skip-validation", adapters=adapters) == 0
+    fp16 = world.family(world.pose) / "fake-pose-nano_b3_fp16.onnx"
+    current = fp16.read_bytes()
+    model = onnx.load(str(fp16))
+    for prop in model.metadata_props:
+        if prop.key == FP16_VERSION_METADATA_KEY:
+            prop.value = "abc"
+    onnx.save(model, str(fp16))
+
+    assert world.run("--sizes", "nano", "--skip-validation", adapters=adapters) == 0
+    assert fp16.read_bytes() == current
+    warnings = world.summary()["warnings"]
+    assert any("fp16 conversion version 'abc' is not an integer, not 2" in warning for warning in warnings)
+    assert not any("version is 1" in warning for warning in warnings)
 
 
 def test_published_artifact_without_a_creation_record_is_reused_with_a_warning(world: World) -> None:

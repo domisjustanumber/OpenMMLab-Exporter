@@ -56,6 +56,7 @@ These entries are `accepted` or `evidence`.
 | [CT0V](entries/CT0V-detector-output-and-decode.md) | Consolidation: `rtmdet-person` `boxes` + `scores` outputs, the sidecar input and decode block, the NMS decode semantics, no `nms_pre`, the letterbox | accepted |
 | [9JQK](entries/9JQK-sidecar-spec-2-0-0-writers.md) | Spec 2.0.0 sidecar writers for `yolox-person` and `rtmw-wholebody133` (`sidecar_writer`); b3 only, with `batch_conversion`; four draft writers; 0042 rules kept | accepted |
 | [3Y2Y](entries/3Y2Y-verification-batches-and-handover.md) | Verification batches b1 to b4 in the family folder; `--handover` writes `plans/handover/`; pack in skellytracker `intakes/` only for yolox and rtmw | accepted |
+| [36VX](entries/36VX-fp16-no-value-info.md) | fp16 conversion removes `value_info` as its last step; `FP16_CONVERSION_VERSION` 2 in `metadata_props`; an older fp16 is converted again | accepted |
 
 ### Proposed
 

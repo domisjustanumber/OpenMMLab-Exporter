@@ -12,11 +12,13 @@ from onnx import TensorProto, helper, numpy_helper
 
 from onnx_convert import (
     FP16_CONVERSION_PARAMS,
+    FP16_CONVERSION_VERSION,
     atomic_save,
     convert_fp16_model,
     convert_fp16_model_with_record,
     export_fp16,
     export_fp16_with_record,
+    read_fp16_conversion_version,
     specialize_batch,
 )
 from onnx_convert import fp16
@@ -105,6 +107,82 @@ def test_output_names_are_a_parameter() -> None:
     convert_fp16_model(_graph(), output_names=["scores", "copy"])
     with pytest.raises(RuntimeError, match="expected"):
         convert_fp16_model(_graph(), output_names=["dets", "labels"])
+
+
+# --------------------------------------------------------------------------- value_info removal
+
+
+def _keeping_value_info(model: onnx.ModelProto, monkeypatch: pytest.MonkeyPatch) -> onnx.ModelProto:
+    """Return the conversion without the value_info removal (the conversion of version 1)."""
+    with monkeypatch.context() as patch:
+        patch.setattr(fp16, "_remove_value_info", lambda model: 0)
+        return convert_fp16_model(model)
+
+
+def _io(model: onnx.ModelProto) -> list[tuple[str, int, list[int]]]:
+    return [
+        (value_info.name, value_info.type.tensor_type.elem_type,
+         [dim.dim_value for dim in value_info.type.tensor_type.shape.dim])
+        for value_info in (*model.graph.input, *model.graph.output)
+    ]
+
+
+def _cpu_outputs(model: onnx.ModelProto) -> list[np.ndarray]:
+    ort.preload_dlls()
+    session = ort.InferenceSession(model.SerializeToString(), providers=["CPUExecutionProvider"])
+    feed = np.random.default_rng(7).random((BATCH, CHANNELS, HEIGHT, WIDTH), dtype=np.float32)
+    return session.run(None, {session.get_inputs()[0].name: feed})
+
+
+@pytest.mark.parametrize("variant", [{}, {"intermediate_output": True}, {"identity_input_cast": True}])
+def test_conversion_removes_value_info_and_keeps_the_graph_io(variant: dict[str, bool],
+                                                              monkeypatch: pytest.MonkeyPatch) -> None:
+    kept = _keeping_value_info(_graph(**variant), monkeypatch)
+    assert len(kept.graph.value_info) > 0  # the converter writes value_info; the test has a target
+    converted = convert_fp16_model(_graph(**variant))
+    assert len(converted.graph.value_info) == 0
+    assert _io(converted) == _io(kept) == _io(_graph(**variant))
+    onnx.checker.check_model(converted, full_check=True)
+
+
+@pytest.mark.parametrize("variant", [{}, {"intermediate_output": True}, {"identity_input_cast": True}])
+def test_value_info_removal_does_not_change_the_cpu_outputs(variant: dict[str, bool],
+                                                            monkeypatch: pytest.MonkeyPatch) -> None:
+    kept = _cpu_outputs(_keeping_value_info(_graph(**variant), monkeypatch))
+    removed = _cpu_outputs(convert_fp16_model(_graph(**variant)))
+    assert len(kept) == len(removed) == 2
+    for before, after in zip(kept, removed, strict=True):
+        assert before.dtype == after.dtype and before.shape == after.shape
+        assert before.tobytes() == after.tobytes()  # bitwise equal
+
+
+def test_value_info_removal_runs_after_the_repairs(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The input-consumer repair reads and writes value_info. The removal must come after it."""
+    order: list[str] = []
+    repair, remove = fp16._repair_input_consumers, fp16._remove_value_info
+    monkeypatch.setattr(fp16, "_repair_input_consumers", lambda graph: order.append("repair") or repair(graph))
+    monkeypatch.setattr(fp16, "_remove_value_info", lambda model: order.append("remove") or remove(model))
+    convert_fp16_model(_graph(identity_input_cast=True))
+    assert order == ["repair", "remove"]
+
+
+def test_conversion_records_its_version(tmp_path: Path) -> None:
+    assert FP16_CONVERSION_PARAMS["conversion_version"] == FP16_CONVERSION_VERSION == 2
+    assert FP16_CONVERSION_PARAMS["value_info"] == "removed"
+    converted = convert_fp16_model(_graph())
+    assert read_fp16_conversion_version(converted) == FP16_CONVERSION_VERSION
+    keys = [prop.key for prop in converted.metadata_props]
+    assert keys.count(fp16.FP16_VERSION_METADATA_KEY) == 1
+    path = export_fp16(_save(_graph(), tmp_path / "fp32.onnx"), tmp_path / "fp16.onnx")
+    assert read_fp16_conversion_version(path) == FP16_CONVERSION_VERSION
+    assert read_fp16_conversion_version(_graph()) is None  # version 1 has no version
+
+
+def test_a_version_that_is_not_an_integer_raises() -> None:
+    model = _graph()
+    model.metadata_props.add(key=fp16.FP16_VERSION_METADATA_KEY, value="abc")
+    with pytest.raises(ValueError, match="'abc' is not an integer"):
+        read_fp16_conversion_version(model)
 
 
 # --------------------------------------------------------------------------- repair steps
