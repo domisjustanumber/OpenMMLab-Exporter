@@ -239,7 +239,7 @@ do **not** carry mAP; metrics live only in the report JSONs.
 - `Readme.md`: flags, output layout, precision mechanics, validation report contents, the
   sidecar contract.
 - `CLAUDE.md`: an agent entry point that defers to the decision log.
-- `notes/decisions/`: the decision log and the scripts behind its evidence.
+- `decisions/`: the decision log and the scripts behind its evidence.
 - `docs/quant-comparison.md`: a precision explainer.
 - `docs/RTMDet_readme.md`, `docs/RTMPose_readme.md`: trimmed upstream model-zoo readmes.
 - `docs/Skellycam ONNX_MODEL_SOURCES.md`: the ONNX URLs skellytracker downloads.

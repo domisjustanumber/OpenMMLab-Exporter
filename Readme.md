@@ -71,7 +71,7 @@ Requirements:
 Install the project and run the tests:
 
 ```bash
-uv sync --extra dev
+uv sync
 uv run pytest
 ```
 
@@ -84,7 +84,7 @@ Dependency groups:
 
 ```bash
 uv sync --group benchmark   # OpenVINO and TensorRT RTX execution providers, for --benchmark-providers
-uv sync --group evidence    # torch, torchvision, pycocotools, for notes/decisions/scripts/ only
+uv sync --group evidence    # torch, torchvision, pycocotools, for decisions/scripts/ only
 ```
 
 Run a command with a group through `uv run --group benchmark python export_all.py ...`.
@@ -544,7 +544,7 @@ The legacy code is removed. The cutover (plan P8) is done
 
 ## Decision log and contracts
 
-- [`notes/decisions/README.md`](notes/decisions/README.md) records each decision with its evidence.
+- [`decisions/README.md`](decisions/README.md) records each decision with its evidence.
   Read it before you change export, accuracy, sidecar or Docker code.
 - [`AGENTS.md`](AGENTS.md) is the entry point for coding agents.
 - Contracts: [`pipeline/ARTIFACT_CONTRACT.md`](pipeline/ARTIFACT_CONTRACT.md),

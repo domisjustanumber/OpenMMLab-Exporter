@@ -7,7 +7,7 @@ it exports fp32 and fp16 artifacts. It has no accuracy pass and no performance p
 model only: the pipeline writes no sidecar for it (decision 0050). `capabilities` is
 `{"accuracy": False, "performance": False, "sidecar": False}`. `sidecar.py` still builds the sidecar
 content for a later round. The model report uses its `decode_params`, and `tests/test_rtmo.py` checks
-it against `notes/decisions/rtmo-coco17-body7.yaml`.
+it against `decisions/rtmo-coco17-body7.yaml`.
 
 The id has the form `{family}-{keypoints}-{training}` (decision 0039): family `rtmo`, keypoint output
 `coco17`, training dataset `body7`. The COCO-only RTMO model is the default model of `coco17`, so the
