@@ -33,7 +33,6 @@ task. Delete an item when its work is done. The commit that closes an item recor
   MediaPipe hand re-crop. skellytracker has not accepted the format
   ([ADR-0039](entries/0039-keypoint-model-id-format.md)). The T17 rename of `rtmdet-person` stays
   deferred ([ADR-M4HF](entries/M4HF-cli-and-model-selection.md)).
-
 - **Before the repository becomes public.** Scan all of the history with
   `gitleaks git --log-opts="--all" --redact .`. Older commits hold a user-folder path in
   `notes/ultralytics-export-overview.md` and the author email of the user. Then turn on secret
