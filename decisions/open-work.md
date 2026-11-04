@@ -18,7 +18,7 @@ task. Delete an item when its work is done. The commit that closes an item recor
   constants in the adapters that a test compares with the config text. The export worker can resolve
   the upstream config in the container and write `<stem>.preprocess.json`
   ([ADR-CT0V](entries/CT0V-detector-output-and-decode.md)).
-- **TensorRT RTX device-mode upload.** In device mode at batch 1 and 2, the explicit upload makes a new
+- **TensorRT RTX device-mode upload.** Deferred by the user on 2026-11-04. In device mode at batch 1 and 2, the explicit upload makes a new
   device `OrtValue` for each batch, so device mode is slower than host mode. A preallocated input value
   that is updated in place can remove this cost
   ([ADR-W9RE](entries/W9RE-fps-and-stage-timings.md); evidence in
