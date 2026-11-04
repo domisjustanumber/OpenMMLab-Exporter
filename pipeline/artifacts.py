@@ -10,6 +10,8 @@ Lineage: checkpoint -> raw export (``build/raw/``) -> published fp32 (a byte-ide
 - The fp16 artifact is converted from the **published** fp32 file with ``onnx_convert.fp16``, never
   from ``build/raw``.
 - ``adapter.validate_artifact`` checks every new and every reused artifact. A failure stops the run.
+- A reused published fp32 must have the ``raw_sha256`` of its creation record
+  (:func:`check_published_fp32`). A difference stops the run. ``--force`` replaces the file.
 - The creation steps form one chain. Each step has the ``run_id`` of the run that made it.
   :func:`link_steps` checks the chain and keeps ``input_sha256`` only on a step whose input is the
   parent artifact, as the skellybench model report contract requires.
@@ -232,19 +234,46 @@ def _onnxconverter_version() -> str | None:
         return None
 
 
-def reuse_artifact(spec: ArtifactSpec, *, exports_root: str | Path, checkpoint_sha256: str) -> ArtifactInfo | None:
-    """Return the published artifact of *spec* after a contract check, or ``None`` when absent."""
+def check_published_fp32(spec: ArtifactSpec, path: str | Path, *, build_root: str | Path) -> str:
+    """Return the SHA-256 of a published fp32 file. Stop when it is not its recorded raw export.
+
+    A published fp32 is a byte-identical copy of its raw export. The creation record
+    (``build/raw/<stem>.creation.json``) holds the ``raw_sha256`` of that export. Without a record,
+    the function cannot compare the file. The orchestrator warns about that case.
+
+    Raises:
+        LineageError: when the file does not have the ``raw_sha256`` of its creation record.
+    """
+    actual = sha256_file(path)
+    raw = raw_export_path(build_root, spec.stem)
+    record = reuse.read_raw_record(raw)
+    if record is not None and record.raw_sha256 != actual:
+        raise LineageError(
+            f"published {Path(path).name} is not the raw export of its creation record "
+            f"{reuse.creation_path(raw).name}: the file has SHA-256 {actual}, the record has raw_sha256 "
+            f"{record.raw_sha256}; run with --force to replace it"
+        )
+    return actual
+
+
+def reuse_artifact(spec: ArtifactSpec, *, exports_root: str | Path, build_root: str | Path,
+                   checkpoint_sha256: str) -> ArtifactInfo | None:
+    """Return the published artifact of *spec* after its checks, or ``None`` when absent.
+
+    Every artifact gets the contract check. A published fp32 also gets
+    :func:`check_published_fp32`.
+    """
     path = spec.path(exports_root)
     if not path.is_file() or path.stat().st_size == 0:
         return None
     validate_artifact_file(spec, path)
     if spec.precision == "fp32":
-        parent = checkpoint_sha256
-    else:
-        fp32 = spec.sibling("fp32").path(exports_root)
-        if not fp32.is_file():
-            raise LineageError(f"{path.name} has no published fp32 parent {fp32.name}; run with --force")
-        parent = sha256_file(fp32)
+        sha = check_published_fp32(spec, path, build_root=build_root)
+        return ArtifactInfo(spec, path, sha, path.stat().st_size, False, checkpoint_sha256)
+    fp32 = spec.sibling("fp32").path(exports_root)
+    if not fp32.is_file():
+        raise LineageError(f"{path.name} has no published fp32 parent {fp32.name}; run with --force")
+    parent = sha256_file(fp32)
     return ArtifactInfo(spec, path, sha256_file(path), path.stat().st_size, False, parent)
 
 
@@ -266,7 +295,8 @@ def ensure_artifact(
     it can still reuse a raw export whose export key matches.
     """
     if not force and not replace:
-        reused = reuse_artifact(spec, exports_root=exports_root, checkpoint_sha256=checkpoint_sha256)
+        reused = reuse_artifact(spec, exports_root=exports_root, build_root=build_root,
+                                checkpoint_sha256=checkpoint_sha256)
         if reused is not None:
             return reused
     run_id = str(blocks["run"]["run_id"])
@@ -316,6 +346,7 @@ __all__ = [
     "ArtifactSpec",
     "CheckpointInfo",
     "RawExport",
+    "check_published_fp32",
     "ensure_artifact",
     "ensure_raw",
     "find_raw",

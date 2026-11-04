@@ -18,11 +18,6 @@ task. Delete an item when its work is done. The commit that closes an item recor
   constants in the adapters that a test compares with the config text. The export worker can resolve
   the upstream config in the container and write `<stem>.preprocess.json`
   ([ADR-CT0V](entries/CT0V-detector-output-and-decode.md)).
-- **Published fp32 hash check.** A published fp32 must equal the `raw_sha256` of its creation record.
-  `reuse_artifact` in `pipeline/artifacts.py` does not check it: only the fp16 parent check
-  (`check_fp16_parent`) stops a run, and only when an fp16 model report exists. When the checkpoint is
-  not in the image weights label, the run cannot compute the export key and reuses the file with no key
-  check and no warning ([ADR-04Q8](entries/04Q8-accuracy-gates-and-reuse.md)).
 - **TensorRT RTX device-mode upload.** In device mode at batch 1 and 2, the explicit upload makes a new
   device `OrtValue` for each batch, so device mode is slower than host mode. A preallocated input value
   that is updated in place can remove this cost

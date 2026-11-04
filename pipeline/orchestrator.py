@@ -221,12 +221,17 @@ def _published_is_stale(spec: ArtifactSpec, plan: RunPlan, *, exports_root: Path
 
     A published fp32 is a byte copy of a raw export. Its creation record (``build/raw``) holds the
     export key of that raw export. A different key means that the export inputs changed. An fp16
-    artifact is stale when its fp32 parent is stale. Without a creation record, the run cannot check
-    the inputs: it reuses the artifact and warns.
+    artifact is stale when its fp32 parent is stale. Without a creation record, or without the
+    checkpoint in the image weights label, the run cannot check the inputs: it reuses the artifact
+    and warns. The hash check of the published fp32 (``check_published_fp32``) applies in all cases.
     """
     if spec.precision != "fp32":
         return "its fp32 parent is made again" if spec.sibling("fp32").key in plan.stale else None
     if _identity_key(spec.adapter, spec.identity) not in checkpoints:
+        plan.warnings.append(
+            f"{spec.stem}: its checkpoint is not in the image weights label, so the run cannot compute "
+            "its export key; it reuses the published file with no export-key check (use --force to make it again)"
+        )
         return None
     record = reuse.read_raw_record(raw_export_path(build_root, spec.stem))
     if record is None:

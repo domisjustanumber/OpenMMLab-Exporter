@@ -280,6 +280,9 @@ def test_reused_fp16_with_another_parent_stops_the_run(world: World) -> None:
     from tests._pipeline_fakes import write_graph
 
     write_graph(world.family() / "fake-det-nano_b3_fp32.onnx", 3, doc="another fp32")
+    # Without a creation record, the run reuses the fp32 with a warning, so the test reaches
+    # check_fp16_parent. tests/test_published_reuse.py covers a record that does not match.
+    (world.build / "raw" / "fake-det-nano_b3_fp32.creation.json").unlink()
     assert world.run("--sizes", "nano", "--skip-validation") == 1
     assert "converted from another fp32" in world.summary()["error"]
 
