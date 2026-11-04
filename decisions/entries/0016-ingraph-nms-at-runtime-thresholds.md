@@ -1,6 +1,6 @@
 # 0016 — In-graph NMS at runtime thresholds: what it costs
 
-**Status:** evidence, 2026-10-20 · **Script:** `scripts/bench_ingraph_nms.py`
+**Status:** evidence, 2026-10-20; used by [T05Z](T05Z-person-detectors-and-nms-cut.md), 2026-11-04 (main) · **Script:** `scripts/bench_ingraph_nms.py`
 
 ## Question
 

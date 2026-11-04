@@ -1,6 +1,6 @@
 # 0056 — Export checks of `rtmpose-halpe26` and `dwpose-wholebody133-ubody` (interim, batch 1, fp32)
 
-**Status:** evidence, 2026-10-25 (recorded 2026-10-28) · **Scripts:**
+**Status:** evidence, 2026-10-25 (recorded 2026-10-28); used by [0054](0054-rtmpose-halpe26-export-only.md), 2026-11-04 (main) · **Scripts:**
 `scripts/interim_mmpose_export.py`, `scripts/interim_mmpose_keycheck_worker.py` · **Data:** the 12
 checkpoints of [0054](0054-rtmpose-halpe26-export-only.md) and
 [0055](0055-dwpose-wholebody133-ubody-export-only.md), interim ONNX files outside `exports/` and `build/`.

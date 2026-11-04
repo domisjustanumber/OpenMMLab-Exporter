@@ -1,6 +1,6 @@
 # 0031 — Per-checkpoint image layers: first real build and determinism evidence
 
-**Status:** evidence, 2026-10-21 (plan D25, D32, P2a) · **Code:** `exporter/docker_runner.py`
+**Status:** evidence, 2026-10-21 (plan D25, D32, P2a); used by [F5VE](F5VE-docker-image.md), 2026-11-04 (main) · **Code:** `exporter/docker_runner.py`
 
 ## Setup
 

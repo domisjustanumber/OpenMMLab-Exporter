@@ -1,6 +1,6 @@
 # 0010 — PyTorch evaluation in the container, all ONNX evaluation on the host GPU
 
-**Status:** accepted, 2026-10-20 · **Code:** `exporter/onnx_eval.py`, `validation.validate_onnx_artifact`
+**Status:** accepted, 2026-10-20; absorbed into [`AGENTS.md#export-and-accuracy-rules`](../../AGENTS.md#export-and-accuracy-rules), 2026-11-04 (main) · **Code:** `exporter/onnx_eval.py`, `validation.validate_onnx_artifact`
 
 ## Decision
 

@@ -20,7 +20,7 @@ This skill uses ASD-STE100 Simplified Technical English.
 
 ## Workflow
 
-1. Read `AGENTS.md`, the contracts that apply, and `notes/decisions/README.md`.
+1. Read `AGENTS.md`, the contracts that apply, `decisions/README.md` and `decisions/open-work.md`.
 2. Make the change and its tests in one logical change.
 3. Run `uv run pytest`. All tests must pass.
 4. If you change a measured value, a decoder or a threshold, add a decision entry.

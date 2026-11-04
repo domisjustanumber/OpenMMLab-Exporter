@@ -1,6 +1,6 @@
 # 0040 — RTMO exports the model only: the adapter capability `sidecar`
 
-**Status:** accepted, 2026-10-24 (user, M1 option (a), T5; questions S1 to S6 as recommended). Code:
+**Status:** accepted, 2026-10-24 (user, M1 option (a), T5; questions S1 to S6 as recommended); superseded by [0050](0050-no-sidecar-while-spec-pending.md), 2026-10-24 (recorded 2026-11-04, main). Code:
 `pipeline/family.py`, `pipeline/orchestrator.py`, `rtmo/adapter.py`.
 Supersedes in part [0025](0025-pose-export-only-and-rtmo.md) and D6 in
 [migration-decisions.md](../migration-decisions.md): the statement that the pose families "make fp32 and

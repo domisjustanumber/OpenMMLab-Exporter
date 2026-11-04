@@ -1,6 +1,6 @@
 # 0021 — Adopt the schema-3 architecture
 
-**Status:** accepted, 2026-10-21 (plan D1–D3, D9, D18; phases P0 to P8). Code: `export_all.py`,
+**Status:** accepted, 2026-10-21 (plan D1–D3, D9, D18; phases P0 to P8); superseded by [8RJP](8RJP-architecture-and-legacy-cutover.md), 2026-11-04 (main). Code: `export_all.py`,
 `pipeline/`, `onnx_runtime/`, `onnx_convert/`, `report_core/`, `rtmdet_person/`, `rtmw/`, `rtmo/`,
 `exporter/docker_runner.py`, `exporter/worker/`. Plan decisions: [migration-decisions.md](../migration-decisions.md) (the plan file is local only since [0038](0038-plans-local-only.md)).
 The other entries of the migration are [0022](0022-skellybench-exporter-split.md) to

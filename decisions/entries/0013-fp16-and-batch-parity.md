@@ -1,6 +1,6 @@
 # 0013 — fp16 and static batches keep AP parity
 
-**Status:** evidence, 2026-10-20
+**Status:** evidence, 2026-10-20; used by [04Q8](04Q8-accuracy-gates-and-reuse.md), 2026-11-04 (main)
 
 ## Result
 

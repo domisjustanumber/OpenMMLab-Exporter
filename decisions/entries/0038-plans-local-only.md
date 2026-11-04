@@ -1,6 +1,6 @@
 # 0038 — `plans/` is a local working folder; D1 to D32 move to the decision log
 
-**Status:** accepted, 2026-10-21 (user).
+**Status:** accepted, 2026-10-21 (user); superseded by [29WB](29WB-kit-migration.md), 2026-11-04 (main).
 
 ## Decision
 

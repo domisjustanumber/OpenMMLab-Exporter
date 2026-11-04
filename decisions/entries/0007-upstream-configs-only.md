@@ -1,6 +1,6 @@
 # 0007 — Export from the upstream configs unchanged
 
-**Status:** accepted, 2026-10-20
+**Status:** accepted, 2026-10-20; absorbed into [`AGENTS.md#export-and-accuracy-rules`](../../AGENTS.md#export-and-accuracy-rules), 2026-11-04 (main)
 
 ## Decision
 

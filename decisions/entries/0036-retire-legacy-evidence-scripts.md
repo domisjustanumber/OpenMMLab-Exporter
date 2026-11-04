@@ -1,6 +1,6 @@
 # 0036 — Retire the legacy evidence scripts and the tag `pre-schema3`
 
-**Status:** accepted, 2026-10-21 (user). Completes [0033](0033-partial-p8-cutover.md) and
+**Status:** accepted, 2026-10-21 (user); superseded by [8RJP](8RJP-architecture-and-legacy-cutover.md), 2026-11-04 (main). Completes [0033](0033-partial-p8-cutover.md) and
 [0035](0035-published-artifact-reuse-and-p8-reexport.md).
 
 ## Decision

@@ -4,7 +4,7 @@ This package uses ASD-STE100 Simplified Technical English.
 
 The package is the adapter of the family `dwpose-wholebody133-ubody`. It has five sizes: `t`, `s`, `m`,
 `l-256` (input 256x192) and `l-384` (input 384x288). A size name `HxW` is height then width. The
-configs write the pair as (w, h) (decision 0003). Upstream has two L checkpoints, so these size keys
+configs write the pair as (w, h) ([ADR-5MH4](../decisions/entries/5MH4-pose-family-contracts.md)). Upstream has two L checkpoints, so these size keys
 have the input height, as in RTMW.
 
 The models are the mmpose v1.3.2 DWPose students (COCO-WholeBody and UBody, 133 keypoints). Each model
@@ -28,7 +28,7 @@ UBody students need the training token. The sidecar folder is
 
 | Module | Role |
 |---|---|
-| `identity.py` | The five identities: files, input size, channel order `rgb` (decision 0004), 133 keypoints |
+| `identity.py` | The five identities: files, input size, channel order `rgb` ([ADR-5MH4](../decisions/entries/5MH4-pose-family-contracts.md)), 133 keypoints |
 | `export.py` | Dynamic export in the container with mmdeploy, then `specialize_batch` on the host |
 | `contract.py` | The artifact contract (the RTMW contract) |
 | `preprocess.py` | The sidecar `input` block: `imagenet_rgb`, `affine_person_crop`, expand ratio 1.25 |

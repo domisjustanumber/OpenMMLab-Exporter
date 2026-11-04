@@ -1,6 +1,6 @@
 # 0027 — One ONNX decoder; no torch, torchvision or pycocotools on the host
 
-**Status:** accepted, 2026-10-21 (plan D12, D13, review 12). Code: `onnx_runtime/decode_nms.py`,
+**Status:** accepted, 2026-10-21 (plan D12, D13, review 12); superseded by [TXP5](TXP5-dependencies-and-host-decoder.md), 2026-11-04 (main). Code: `onnx_runtime/decode_nms.py`,
 `onnx_runtime/session.py`, `pipeline/devices.py`, `pipeline/decoders.py`, `pyproject.toml`,
 `tests/test_import_boundaries.py`. Supersedes the torch, torchvision and pycocotools parts of
 [0014](0014-dependencies-onnxruntime-gpu-torch.md). The `onnxruntime-gpu` and lock-environment parts

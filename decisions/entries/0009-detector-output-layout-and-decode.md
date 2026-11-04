@@ -1,6 +1,6 @@
 # 0009 — Detector output layout and sidecar decode contract
 
-**Status:** accepted for this repo, 2026-10-20. The sidecar format depends on a pending
+**Status:** accepted for this repo, 2026-10-20; superseded by [CT0V](CT0V-detector-output-and-decode.md), 2026-11-04 (main). The sidecar format depends on a pending
 skellytracker spec revision (see "Spec dependency").
 
 ## Decision

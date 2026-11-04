@@ -89,4 +89,4 @@ blocks were removed from the detection deploy configs at the same time.
 
 The five COCO-80 shims `rtmdet_{tiny,s,m,l,x}_8xb32-300e_coco.py` were removed with the
 COCO-80 `rtmdet` family: the exporter ships only the person-only detectors
-(`decisions/entries/0017-person-detectors-only.md`).
+([ADR-T05Z](../decisions/entries/T05Z-person-detectors-and-nms-cut.md)).

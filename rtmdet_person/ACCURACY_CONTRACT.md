@@ -96,7 +96,7 @@ The per-pass parts (decode, scorer, who scored) are in `accuracy.method`. Nobody
 - There is no warn band. The warn threshold is the fail threshold.
 - A failed comparison leaves the artifact and every artifact made from it out of the sidecar. The run
   exits with code 1 after it writes all reports.
-- Compare whole-run AP only. Do not match single images (decision 0011).
+- Compare whole-run AP only. Do not match single images ([ADR-04Q8](../decisions/entries/04Q8-accuracy-gates-and-reuse.md)).
 
 ## Published-AP gate (decision 0002)
 

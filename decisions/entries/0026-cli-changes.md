@@ -1,6 +1,6 @@
 # 0026 — CLI changes
 
-**Status:** accepted, 2026-10-21 (plan D7, D15 to D17, D27, D31; D28 to D30 for the image).
+**Status:** accepted, 2026-10-21 (plan D7, D15 to D17, D27, D31; D28 to D30 for the image); superseded by [M4HF](M4HF-cli-and-model-selection.md), 2026-11-04 (main).
 Code: `export_all.py`, `pipeline/orchestrator.py`, `pipeline/coco_dataset.py`,
 `exporter/docker_runner.py`. The CLI text is in `uv run python export_all.py --help` and in
 [`Readme.md`](../../Readme.md).

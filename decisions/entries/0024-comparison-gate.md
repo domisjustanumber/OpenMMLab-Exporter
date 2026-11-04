@@ -1,6 +1,6 @@
 # 0024 — The comparison gate: fp32 against the source, fp16 against fp32
 
-**Status:** accepted, 2026-10-21 (plan D5). Code: `rtmdet_person/adapter.py` (`thresholds`),
+**Status:** accepted, 2026-10-21 (plan D5); superseded by [04Q8](04Q8-accuracy-gates-and-reuse.md), 2026-11-04 (main). Code: `rtmdet_person/adapter.py` (`thresholds`),
 `pipeline/reports.py`, `pipeline/sidecar.py`. Contract:
 [`rtmdet_person/ACCURACY_CONTRACT.md`](../../rtmdet_person/ACCURACY_CONTRACT.md).
 Supersedes [0011](0011-ap-only-comparison.md) in two points: the parent of an fp16 artifact, and the

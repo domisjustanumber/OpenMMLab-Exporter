@@ -1,6 +1,6 @@
 # 0033 — Partial P8 cutover
 
-**Status:** accepted, 2026-10-21 (plan P8, D3, D18). Completed by [0035](0035-published-artifact-reuse-and-p8-reexport.md): the full re-export and the removal of the legacy reports and `eval_cache/`.
+**Status:** accepted, 2026-10-21 (plan P8, D3, D18); superseded by [8RJP](8RJP-architecture-and-legacy-cutover.md), 2026-11-04 (main). Completed by [0035](0035-published-artifact-reuse-and-p8-reexport.md): the full re-export and the removal of the legacy reports and `eval_cache/`.
 
 ## Decision
 

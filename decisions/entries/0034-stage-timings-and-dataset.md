@@ -1,6 +1,6 @@
 # 0034 — Stage timings, stage providers and the dataset blocks
 
-**Status:** accepted, 2026-10-21 (resume plan stage A, skellybench 0.4.0) · **Code:** `pipeline/benchmark.py`,
+**Status:** accepted, 2026-10-21 (resume plan stage A, skellybench 0.4.0); superseded by [W9RE](W9RE-fps-and-stage-timings.md), 2026-11-04 (main) · **Code:** `pipeline/benchmark.py`,
 `pipeline/accuracy.py`, `pipeline/reports.py`, `pipeline/family.py`, `rtmdet_person/model_report.py`
 
 ## Decision

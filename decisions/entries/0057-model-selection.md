@@ -1,7 +1,7 @@
 # 0057 — Model selection: the `--sizes` prefix rule and `--models`
 
-**Status:** accepted, 2026-10-28 (user, T16 and T18 of 2026-10-23; the current behaviour confirmed on
-2026-10-28). Code: `export_all.py`. Extends D17. D17 stays as written.
+**Status:** accepted, 2026-10-28 (user, T16 and T18 of 2026-10-23; the current behaviour confirmed on 2026-10-28); superseded by [M4HF](M4HF-cli-and-model-selection.md), 2026-11-04 (main).
+Code: `export_all.py`. Extends D17. D17 stays as written.
 
 This entry uses ASD-STE100 Simplified Technical English.
 

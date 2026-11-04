@@ -1,6 +1,6 @@
 # 0019 — Real RTMW export confirms the sidecar tensor contract
 
-**Status:** evidence, 2026-10-21 · **Artifact:** `rtmw-wholebody-m_b1_fp32.onnx`
+**Status:** evidence, 2026-10-21; used by [5MH4](5MH4-pose-family-contracts.md), 2026-11-04 (main) · **Artifact:** `rtmw-wholebody-m_b1_fp32.onnx`
 
 ## Decision
 

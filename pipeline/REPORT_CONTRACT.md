@@ -7,7 +7,7 @@ This document uses ASD-STE100 Simplified Technical English.
 This contract applies to `pipeline/orchestrator.py`, `pipeline/reports.py`, `pipeline/accuracy.py`,
 `pipeline/benchmark.py`, `pipeline/reuse.py`, `pipeline/run_context.py` and `pipeline/devices.py`.
 The data format is in the skellybench report contract (`src/skellybench/REPORT_CONTRACT.md`,
-version 0.4.0). Decision 0034 records the stage timings and the dataset blocks.
+version 0.4.0). [ADR-W9RE](../decisions/entries/W9RE-fps-and-stage-timings.md) records the stage timings and the dataset blocks.
 
 ## Reports
 

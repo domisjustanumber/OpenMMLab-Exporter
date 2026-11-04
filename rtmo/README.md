@@ -14,7 +14,8 @@ The id has the form `{family}-{keypoints}-{training}` (decision 0039): family `r
 body7 models need the training token. The sidecar folder is
 `exports/detectors/keypoint_detectors/rtmo/coco17/`.
 
-The contract is in decision 0020 and in plan sections 7 and 8. The in-graph NMS stays in the graph.
+The contract is in [ADR-5MH4](../decisions/entries/5MH4-pose-family-contracts.md) and in the docstring of `contract.py`. The in-graph NMS stays in the
+graph ([ADR-0060](../decisions/entries/0060-rtmo-masked-score.md)).
 There is no NMS cut.
 
 ## The masked score (decision 0060)
@@ -44,7 +45,7 @@ These items are open. This package does not solve them.
 3. **fp16.** The fp16 graph keeps the `NonMaxSuppression`, with float16 thresholds. Decision 0060
    checked the rows of fp16 batch 2 and 3 against fp16 batch 1.
 4. **The `fit` text of the spec.** The detailed `input.resize` section of the skellytracker spec does
-   not describe `fit` yet (decision 0020, Open). The sidecar declares `fit` as 0020 measured it.
+   not describe `fit` yet (open work, [ADR-5MH4](../decisions/entries/5MH4-pose-family-contracts.md)). The sidecar declares `fit` as 0020 measured it.
 5. **Pose scoring.** OKS AP on COCO-17 keypoints in skellybench, and a source tool
    (`tools/test.py` with the bottom-up pipeline) are not available.
 

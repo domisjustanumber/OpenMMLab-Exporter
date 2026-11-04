@@ -1,6 +1,6 @@
 # 0025 — Pose families are export only; RTMO joins the matrix
 
-**Status:** accepted, 2026-10-21 (plan D6, D26, sections 7 and 8). Code: `rtmw/`, `rtmo/`
+**Status:** accepted, 2026-10-21 (plan D6, D26, sections 7 and 8); superseded by [5MH4](5MH4-pose-family-contracts.md), 2026-11-04 (main). Code: `rtmw/`, `rtmo/`
 (`adapter.py`, `contract.py`, `export.py`, `identity.py`, `sidecar.py`), `pipeline/orchestrator.py`.
 Extends [0020](0020-rtmo-sidecar-contract.md): RTMO is no longer a sidecar-only family.
 See also [`rtmw/README.md`](../../rtmw/README.md) and [`rtmo/README.md`](../../rtmo/README.md).

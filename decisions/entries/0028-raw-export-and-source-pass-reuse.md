@@ -1,6 +1,6 @@
 # 0028 — Raw export and source pass reuse
 
-**Status:** accepted, 2026-10-21 (plan D10, D11, D27, D31). Implemented in `pipeline/reuse.py`,
+**Status:** accepted, 2026-10-21 (plan D10, D11, D27, D31); superseded by [04Q8](04Q8-accuracy-gates-and-reuse.md), 2026-11-04 (main). Implemented in `pipeline/reuse.py`,
 `pipeline/artifacts.py`, `pipeline/accuracy.py` and `pipeline/orchestrator.py` (P4).
 Amends [0002](0002-published-ap-gate.md): the gate now also checks a reused source pass.
 Replaces `eval_cache/`.

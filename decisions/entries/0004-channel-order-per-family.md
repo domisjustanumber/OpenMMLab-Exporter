@@ -1,6 +1,6 @@
 # 0004 — Channel order is a family property
 
-**Status:** accepted, 2026-10-20 · **Commits:** `87a0d2e` (introduced), `cc216e8` (RGB family removed)
+**Status:** accepted, 2026-10-20; superseded by [5MH4](5MH4-pose-family-contracts.md), 2026-11-04 (main) · **Commits:** `87a0d2e` (introduced), `cc216e8` (RGB family removed)
 
 ## Decision
 

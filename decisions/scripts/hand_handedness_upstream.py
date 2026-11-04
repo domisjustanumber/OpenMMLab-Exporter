@@ -54,7 +54,7 @@ Commands (from the OpenMMLab-Exporter root)::
 
 ``subset.json`` is the output of ``rtmw_wrist_gate_data.py`` (OpenMMLab-Exporter 0041).
 
-Decision entry: ``decisions/0052-hand-handedness-upstream.md``.
+Decision entry: ``decisions/entries/0052-hand-handedness-upstream.md``.
 """
 
 from __future__ import annotations

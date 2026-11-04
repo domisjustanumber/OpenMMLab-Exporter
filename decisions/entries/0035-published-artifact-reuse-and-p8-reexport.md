@@ -1,6 +1,6 @@
 # 0035 — Published artifact reuse by export key; the P8 re-export
 
-**Status:** accepted, 2026-10-21. **Code:** `pipeline/orchestrator.py`, `pipeline/artifacts.py`
+**Status:** accepted, 2026-10-21; superseded by [04Q8](04Q8-accuracy-gates-and-reuse.md), 2026-11-04 (main). **Code:** `pipeline/orchestrator.py`, `pipeline/artifacts.py`
 (commit `226b1f5`). Supersedes the rule "Do not reuse a published fp32 by its export key" of
 [0028](0028-raw-export-and-source-pass-reuse.md). Completes the re-export that
 [0033](0033-partial-p8-cutover.md) left open.

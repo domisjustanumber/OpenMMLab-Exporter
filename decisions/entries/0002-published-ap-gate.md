@@ -1,6 +1,6 @@
 # 0002 — PyTorch baselines must reproduce the published model-zoo AP
 
-**Status:** accepted, 2026-10-20 · **Commit:** `a6c2405`
+**Status:** accepted, 2026-10-20; superseded by [04Q8](04Q8-accuracy-gates-and-reuse.md), 2026-11-04 (main) · **Commit:** `a6c2405`
 
 ## Decision
 

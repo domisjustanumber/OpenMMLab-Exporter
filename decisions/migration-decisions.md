@@ -2,7 +2,7 @@
 
 These are the decisions of the schema-3 migration (2026-10-21). The code, the contracts and the
 decision entries refer to them as D1 to D32. This table is a verbatim copy of section 1 of the
-migration plan. The plan is now a local working file and is not in git ([0038](entries/0038-plans-local-only.md)).
+migration plan. The plan is now a local working file and is not in git ([ADR-29WB](entries/29WB-kit-migration.md)).
 
 - "prompt §n" is a section of the exporter architecture prompt
   (`../RoboFlow-Exporter/plans/exporter-architecture-reimplementation-prompt.md`).
@@ -17,7 +17,9 @@ migration plan. The plan is now a local working file and is not in git ([0038](e
 | §6 Published image workflow | [0030](entries/0030-published-image-workflow.md), [0031](entries/0031-per-checkpoint-layers-evidence.md) |
 | §7 Artifact contracts, §8 RTMO | [0025](entries/0025-pose-export-only-and-rtmo.md) |
 
-Do not change a row. Record a new decision as a numbered entry in [README.md](README.md).
+Do not change a row. Record a new decision as an entry with an ID from
+`uv run python tools/check_decision_log.py --new` ([ADR-29WB](entries/29WB-kit-migration.md)). The
+rows that later entries changed are in item 6 of ADR-29WB.
 
 ### Docker and the published image
 

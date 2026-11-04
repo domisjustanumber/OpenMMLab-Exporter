@@ -1,6 +1,6 @@
 # 0003 — RTMW input height and width
 
-**Status:** accepted, 2026-10-20 · **Commit:** `6bc04fd`
+**Status:** accepted, 2026-10-20; superseded by [5MH4](5MH4-pose-family-contracts.md), 2026-11-04 (main) · **Commit:** `6bc04fd`
 
 ## Decision
 

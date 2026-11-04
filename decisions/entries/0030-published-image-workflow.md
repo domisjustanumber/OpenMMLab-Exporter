@@ -1,6 +1,6 @@
 # 0030 — Published image workflow
 
-**Status:** accepted, 2026-10-21 (plan D24, D25, D28–D32). Implemented in `exporter/docker_runner.py`.
+**Status:** accepted, 2026-10-21 (plan D24, D25, D28–D32); superseded by [F5VE](F5VE-docker-image.md), 2026-11-04 (main). Implemented in `exporter/docker_runner.py`.
 Supersedes the reconciliation table of [0006](0006-docker-image-dockerfile-stamp.md).
 Determinism evidence and the first-build findings are in [0031](0031-per-checkpoint-layers-evidence.md).
 

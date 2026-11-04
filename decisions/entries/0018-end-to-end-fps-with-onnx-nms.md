@@ -1,6 +1,6 @@
 # 0018 — FPS is end to end, including the ONNX NMS decode
 
-**Status:** accepted, 2026-10-20 (Dom) · **Code:** `exporter/benchmark.py`, `exporter/nms_decode.py`
+**Status:** accepted, 2026-10-20 (Dom); superseded by [W9RE](W9RE-fps-and-stage-timings.md), 2026-11-04 (main) · **Code:** `exporter/benchmark.py`, `exporter/nms_decode.py`
 
 ## Decision
 

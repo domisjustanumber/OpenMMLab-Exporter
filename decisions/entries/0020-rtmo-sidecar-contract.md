@@ -1,6 +1,6 @@
 # 0020 — RTMO fits the vNEXT bottom-up contract; sidecar writer emits `fit`
 
-**Status:** evidence + implemented sidecar support, 2026-10-21 · **Artifacts:**
+**Status:** evidence + implemented sidecar support, 2026-10-21; superseded by [5MH4](5MH4-pose-family-contracts.md), 2026-11-04 (main) · **Artifacts:**
 `build/rtmo_probe/rtmo-body7-m_b1_fp32.onnx`
 (sha256 `0dbaad50530f68b66b448f9f5be735fbe2cfd36b3a91bad7f8216b9ce2ab2250`),
 [`rtmo-body7.yaml`](../rtmo-body7.yaml) (committed example)

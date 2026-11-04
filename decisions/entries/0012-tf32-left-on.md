@@ -1,6 +1,6 @@
 # 0012 — Leave TF32 on
 
-**Status:** accepted, 2026-10-20 (Dom)
+**Status:** accepted, 2026-10-20 (Dom); absorbed into [`AGENTS.md#export-and-accuracy-rules`](../../AGENTS.md#export-and-accuracy-rules), 2026-11-04 (main)
 
 ## Decision
 

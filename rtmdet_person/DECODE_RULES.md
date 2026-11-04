@@ -34,7 +34,7 @@ mmdet keeps the top candidates of each feature level and clamps the boxes to the
 
 ## Sidecar NMS decode (ONNX passes)
 
-The graph has no `TopK` and no `NonMaxSuppression` node (decision 0008). It outputs `boxes`
+The graph has no `TopK` and no `NonMaxSuppression` node ([ADR-T05Z](../decisions/entries/T05Z-person-detectors-and-nms-cut.md)). It outputs `boxes`
 `[B, A, 4]` (xyxy, model-input pixels) and `scores` `[B, A]` (sigmoid already applied). `A` is 2100 at
 320x320 and 8400 at 640x640. The decoder does these steps:
 
@@ -85,7 +85,7 @@ threshold. A best-class-per-row decode fails the fp32 limit.
 
 ## When you change a decoder
 
-1. Read decisions 0008, 0009, 0018 and 0029.
+1. Read [ADR-T05Z](../decisions/entries/T05Z-person-detectors-and-nms-cut.md), [ADR-0009](../decisions/entries/0009-detector-output-layout-and-decode.md), [ADR-W9RE](../decisions/entries/W9RE-fps-and-stage-timings.md) and [ADR-0029](../decisions/entries/0029-scorer-parity.md).
 2. Run a full COCO val2017 pass for nano and medium. The fp32 ONNX AP must stay within 0.005 of the
    source AP.
 3. Update `ACCURACY_CONTRACT.md` and the notes in `model_report.py` if a measured value changes.

@@ -1,6 +1,6 @@
 # 0017 — Export only the person-only RTMDet detectors
 
-**Status:** accepted, 2026-10-20 (Dom). The detector list (lines 7-9: only `rtmdet-person`) is
+**Status:** accepted, 2026-10-20 (Dom); superseded by [T05Z](T05Z-person-detectors-and-nms-cut.md), 2026-11-04 (main). The detector list (lines 7-9: only `rtmdet-person`) is
 superseded in part by [0058](0058-yolox-person-export-only.md), 2026-10-28: `yolox-person` is a second
 person detector family. The COCO-80 removal stays.
 

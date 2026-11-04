@@ -1,6 +1,6 @@
 # 0029 — Scorer parity: pycocotools (source) vs faster-coco-eval (ONNX)
 
-**Status:** evidence, 2026-10-21 (plan D4, D22, P7)
+**Status:** evidence, 2026-10-21 (plan D4, D22, P7); used by [0023](0023-source-pass-and-notes.md), 2026-11-04 (main)
 
 ## Question
 
