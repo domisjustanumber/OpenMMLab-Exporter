@@ -10,14 +10,18 @@ import hashlib
 import json
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
+import numpy as np
 import onnx
+import onnxruntime as ort
 import pytest
 import yaml
 from onnx import helper, numpy_helper
 
 from exporter import docker_runner
-from onnx_convert import nms_cut
+from onnx_convert import argmax_score, nms_cut
+from onnx_convert.fp16 import export_fp16
 from pipeline import sidecar as core_sidecar
 from pipeline.family import check_adapter
 from pipeline.orchestrator import has
@@ -243,9 +247,10 @@ def test_checkpoint_record(adapter) -> None:
 # --------------------------------------------------------------------------- export
 
 
-def test_graph_version_matches_the_cut_module() -> None:
-    assert export.GRAPH_VERSION == f"{nms_cut.DETECTOR_GRAPH_VERSION}-{nms_cut.SCORE_CLASS_VERSION}"
-    assert export.GRAPH_VERSION == "nmscut1-class1"
+def test_graph_version_matches_the_cut_modules() -> None:
+    expected = f"{nms_cut.DETECTOR_GRAPH_VERSION}-{nms_cut.SCORE_CLASS_VERSION}-{argmax_score.ARGMAX_SCORE_VERSION}"
+    assert export.GRAPH_VERSION == expected
+    assert export.GRAPH_VERSION == "nmscut1-class1-argmax1"  # decision Y7JK: every yolox artifact is made again
 
 
 def test_export_raw_rejects_another_cut_version(adapter, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -256,6 +261,10 @@ def test_export_raw_rejects_another_cut_version(adapter, tmp_path: Path, monkeyp
         adapter.export_raw(M, 1, tmp_path)
     monkeypatch.setattr(nms_cut, "SCORE_CLASS_VERSION", "class1")
     monkeypatch.setattr(nms_cut, "DETECTOR_GRAPH_VERSION", "nmscut2")
+    with pytest.raises(RuntimeError, match="GRAPH_VERSION does not match"):
+        adapter.export_raw(M, 1, tmp_path)
+    monkeypatch.setattr(nms_cut, "DETECTOR_GRAPH_VERSION", "nmscut1")
+    monkeypatch.setattr(argmax_score, "ARGMAX_SCORE_VERSION", "argmax2")
     with pytest.raises(RuntimeError, match="GRAPH_VERSION does not match"):
         adapter.export_raw(M, 1, tmp_path)
     assert calls == []
@@ -269,7 +278,7 @@ def test_export_key_covers_every_input(adapter, monkeypatch: pytest.MonkeyPatch)
     assert base["base_cfg_sha256"] == [sha256_file(S.model_cfg_path)]
     assert base["deploy_cfg_sha256"] == sha256_file(M.deploy_cfg_path)
     assert base["export_worker_sha256"] == sha256_file(export.EXPORT_WORKER)
-    assert base["graph_version"] == "nmscut1-class1"
+    assert base["graph_version"] == "nmscut1-class1-argmax1"
     assert base["score_class"] == SCORE_CLASS == 0
     assert base["onnx_version"] == onnx.__version__
     assert (base["input_size"], base["batch"]) == ([640, 640], 3)
@@ -324,7 +333,7 @@ def _fake_export_worker(calls: list):
 
 
 @pytest.mark.parametrize("batch", [1, 2, 3])
-def test_export_raw_runs_the_worker_cuts_class_0_and_specializes(
+def test_export_raw_runs_the_worker_cuts_class_0_masks_the_argmax_and_specializes(
     adapter, batch: int, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     calls: list = []
@@ -351,8 +360,11 @@ def test_export_raw_runs_the_worker_cuts_class_0_and_specializes(
     initializers = {i.name: numpy_helper.to_array(i) for i in model.graph.initializer}
     assert int(initializers["score_class_index"]) == 0
 
-    dynamic, cut, specialize = result["steps"]
-    assert [s["step"] for s in result["steps"]] == ["mmdeploy_export", "nms_cut", "specialize_batch"]
+    names = {n.name: n.op_type for n in model.graph.node}
+    assert names[argmax_score.ARGMAX_NODE] == "ArgMax" and names[argmax_score.WHERE_NODE] == "Where"
+
+    dynamic, cut, mask, specialize = result["steps"]
+    assert [s["step"] for s in result["steps"]] == ["mmdeploy_export", "nms_cut", "argmax_score", "specialize_batch"]
     assert (dynamic["tool"], dynamic["version"]) == ("mmdeploy", "1.3.1")
     assert dynamic["settings"]["image"] == docker_runner.image_ref()
     assert dynamic["settings"]["checkpoint"] == T.weights
@@ -367,13 +379,48 @@ def test_export_raw_runs_the_worker_cuts_class_0_and_specializes(
         "score_class": 0,
         "head_classes": 80,
     }
+    assert (mask["tool"], mask["version"]) == ("onnx_convert.argmax_score", "argmax1")
+    assert mask["settings"] == {
+        "score_class": 0,
+        "classes": 80,
+        "class_tensor": "cls_scores",
+        "onnx_version": onnx.__version__,
+    }
     assert specialize["settings"] == {"batch_size": batch}
     # the steps link: each input is the output of the step before
     assert cut["input_sha256"] == dynamic["output_sha256"]
-    assert specialize["input_sha256"] == cut["output_sha256"]
+    assert mask["input_sha256"] == cut["output_sha256"]
+    assert specialize["input_sha256"] == mask["output_sha256"]
     assert specialize["output_sha256"] == sha256_file(result["path"])
     # the large intermediates are gone
     assert not list((tmp_path / "raw" / "work").rglob("*.onnx"))
+
+
+def test_export_raw_gives_the_upstream_argmax_person_score_and_meets_the_contract(
+    adapter, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Decision Y7JK: scores is sigmoid(cls_0) x sigmoid(obj) when class 0 is the argmax, else 0."""
+    monkeypatch.setattr(docker_runner, "run_worker", _fake_export_worker([]))
+    result = adapter.export_raw(T, 2, tmp_path)
+    reference_graph = make_yolox_test_model(tmp_path / "ref.onnx", classes=NUM_HEAD_CLASSES, anchors_side=FIXTURE_SIDE)
+    reference = onnx.load(str(reference_graph))
+    reference.graph.output.extend([onnx.ValueInfoProto(name="cls_scores"), onnx.ValueInfoProto(name="obj_scores")])
+    x = np.random.default_rng(11).standard_normal((2, 3, FIXTURE_SIDE, FIXTURE_SIDE)).astype(np.float32) * 4
+    providers = ["CPUExecutionProvider"]
+    cls, obj = ort.InferenceSession(reference.SerializeToString(), providers=providers).run(
+        ["cls_scores", "obj_scores"], {"input": x}
+    )
+    expected = np.where(np.argmax(cls, -1) == 0, cls[..., 0] * obj, np.float32(0))
+    assert 0 < (expected == 0).sum() < expected.size  # the fixture has anchors with another top class
+    scores = ort.InferenceSession(str(result["path"]), providers=providers).run(["scores"], {"input": x})[0]
+    np.testing.assert_array_equal(scores, expected)
+
+    # the contract still holds, for fp32 and fp16 (a fixture identity: the fixture graph has 64 anchors)
+    fixture = SimpleNamespace(input_height=FIXTURE_SIDE, input_width=FIXTURE_SIDE, anchors=FIXTURE_SIDE**2)
+    assert contract.validate(onnx.load(str(result["path"])), fixture, 2) == []
+    half = export_fp16(result["path"], tmp_path / "fp16.onnx", output_names=contract.OUTPUT_NAMES)
+    assert contract.validate(onnx.load(str(half)), fixture, 2) == []
+    assert contract.validate(onnx.load(str(result["path"])), T, 2)  # the real identity has other sizes
 
 
 def test_export_raw_rejects_a_head_with_another_class_count(
@@ -396,7 +443,13 @@ def test_export_raw_needs_the_checkpoint_in_the_image(tmp_path: Path) -> None:
 # --------------------------------------------------------------------------- contract
 
 
-def _artifact_graph(batch, identity=M, *, in_type=onnx.TensorProto.FLOAT, extra_nodes=(), outputs=None):
+def _artifact_graph(
+    batch, identity=M, *, in_type=onnx.TensorProto.FLOAT, extra_nodes=(), outputs=None, argmax=True
+):
+    """A valid-by-the-checker graph; the shapes in the value infos are the ones under test.
+
+    *argmax* adds an ``ArgMax`` node with the name of the argmax-score step (decision Y7JK).
+    """
     rows = identity.anchors
     out_names = outputs or ["boxes", "scores"]
     shapes = {"boxes": [batch, rows, 4], "scores": [batch, rows], "class_logits": [batch, rows, 80]}
@@ -412,6 +465,10 @@ def _artifact_graph(batch, identity=M, *, in_type=onnx.TensorProto.FLOAT, extra_
         helper.make_tensor(f"{name}_shape", onnx.TensorProto.INT64, [len(shapes[name])], shapes[name])
         for name in out_names
     ]
+    if argmax:
+        inits.append(helper.make_tensor("argmax_cls", onnx.TensorProto.FLOAT, [1, 2, 3], [0.0] * 6))
+        nodes.append(helper.make_node("ArgMax", ["argmax_cls"], ["argmax_top"], name=contract.ARGMAX_NODE,
+                                      axis=2, keepdims=0))
     graph = helper.make_graph(
         [*nodes, *extra_nodes], "artifact",
         [helper.make_tensor_value_info("input", in_type, in_dims)], infos, inits,
@@ -463,6 +520,33 @@ def test_contract_rejects_nms_nodes(adapter) -> None:
     model.graph.initializer.append(helper.make_tensor("k", onnx.TensorProto.INT64, [1], [1]))
     problems = adapter.validate_artifact(model, M, 1)
     assert any("TopK" in p and "NonMaxSuppression" in p for p in problems)
+
+
+def test_contract_needs_the_argmax_score_node(adapter) -> None:
+    assert contract.ARGMAX_NODE == argmax_score.ARGMAX_NODE
+    # an old class-0-only graph (before decision Y7JK) has no argmax node
+    problems = adapter.validate_artifact(_artifact_graph(1, argmax=False), M, 1)
+    assert any("argmax-score step is missing" in p for p in problems), problems
+    # the name alone is not enough: the node must be an ArgMax
+    model = _artifact_graph(1, argmax=False)
+    model.graph.node.append(helper.make_node("Identity", ["scores"], ["scores_copy"], name=contract.ARGMAX_NODE))
+    assert any("argmax-score step is missing" in p for p in adapter.validate_artifact(model, M, 1))
+
+
+def test_contract_rejects_the_class_0_cut_without_the_argmax_step(adapter, tmp_path: Path) -> None:
+    """The real ``score_class`` cut of the fixture graph, without ``argmax_score``, fails the contract."""
+    source = make_yolox_test_model(
+        tmp_path / "source.onnx", classes=NUM_HEAD_CLASSES, anchors_side=FIXTURE_SIDE, batch_dim=1
+    )
+    cut = tmp_path / "cut.onnx"
+    nms_cut.cut_nms(source, cut, score_class=0, head_classes=NUM_HEAD_CLASSES)
+    fixture = SimpleNamespace(input_height=FIXTURE_SIDE, input_width=FIXTURE_SIDE, anchors=FIXTURE_SIDE**2)
+    problems = contract.validate(onnx.load(str(cut)), fixture, 1)
+    assert problems == [f"the graph has no {contract.ARGMAX_NODE!r} node; "
+                        "the argmax-score step is missing (a class-0-only graph)"]
+    masked = tmp_path / "masked.onnx"
+    argmax_score.fix_argmax_score(cut, masked)
+    assert contract.validate(onnx.load(str(masked)), fixture, 1) == []
 
 
 # --------------------------------------------------------------------------- accuracy methods and reports

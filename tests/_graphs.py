@@ -119,6 +119,58 @@ def make_yolox_test_model(path: Path, classes: int, anchors_side: int = 8, batch
     return path
 
 
+def make_class_score_cut_model(
+    path: Path,
+    *,
+    classes: int,
+    anchors: int,
+    score_class: int = 0,
+    opset: int = 17,
+    obj_first: bool = False,
+    batch_dim="batch_size",
+) -> Path:
+    """Tiny graph with the form of a ``score_class`` NMS cut of a YOLOX graph (``onnx_convert.nms_cut``).
+
+    The input ``input`` [N, A, C + 1] holds the activated scores directly: columns 0 to C - 1 are the
+    class scores ``cls`` and column C is the objectness ``obj``. Thus a test sets each value. The graph
+    gives ``head_scores = Mul(cls, obj)`` [N, A, C] (``obj_first`` swaps the Mul inputs), then
+    ``scores = Gather(head_scores, score_class_index, axis=2)`` [N, A], as the cut does. ``boxes``
+    [N, A, 4] is four copies of ``obj``.
+    """
+    inits = [
+        helper.make_tensor("c0", onnx.TensorProto.INT64, [1], [0]),
+        helper.make_tensor("cc", onnx.TensorProto.INT64, [1], [classes]),
+        helper.make_tensor("cend", onnx.TensorProto.INT64, [1], [classes + 1]),
+        helper.make_tensor("axis2", onnx.TensorProto.INT64, [1], [2]),
+        helper.make_tensor("score_class_index", onnx.TensorProto.INT64, [], [score_class]),
+    ]
+    mul_inputs = ["obj3", "cls_scores"] if obj_first else ["cls_scores", "obj3"]
+    nodes = [
+        # One consumer of the input, as in a real graph. For two consumers, the fp16 converter
+        # adds two Casts with one output name.
+        helper.make_node("Identity", ["input"], ["rows"]),
+        helper.make_node("Slice", ["rows", "c0", "cc", "axis2"], ["cls_scores"]),
+        helper.make_node("Slice", ["rows", "cc", "cend", "axis2"], ["obj3"]),
+        helper.make_node("Mul", mul_inputs, ["head_scores"]),
+        helper.make_node("Concat", ["obj3", "obj3", "obj3", "obj3"], ["head_bboxes"], axis=2),
+        helper.make_node("Identity", ["head_bboxes"], ["boxes"]),
+        helper.make_node("Gather", ["head_scores", "score_class_index"], ["scores"], axis=2),
+    ]
+    graph = helper.make_graph(
+        nodes, "score_class_cut_like",
+        [helper.make_tensor_value_info("input", onnx.TensorProto.FLOAT, [batch_dim, anchors, classes + 1])],
+        [
+            helper.make_tensor_value_info("boxes", onnx.TensorProto.FLOAT, [batch_dim, anchors, 4]),
+            helper.make_tensor_value_info("scores", onnx.TensorProto.FLOAT, [batch_dim, anchors]),
+        ],
+        inits,
+    )
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", opset)])
+    model.ir_version = 10 if opset >= 17 else 6
+    onnx.save(model, str(path))
+    return path
+
+
 def make_masked_score_test_model(
     path: Path,
     *,

@@ -122,7 +122,10 @@ class YoloxPersonAdapter:
         return export.export_key(identity, batch, self._checkpoint_sha256(identity))
 
     def export_raw(self, identity: YoloxPersonIdentity, batch: int, build_root: Path) -> dict[str, Any]:
-        """Export in the container, cut the NMS tail (class 0), fix the batch. Write ``build/raw/<stem>.onnx``."""
+        """Export in the container, cut the NMS tail (class 0), mask the score by the argmax class, fix the batch.
+
+        Write ``build/raw/<stem>.onnx``.
+        """
         return export.export_raw(identity, batch, build_root, weights_index=self._weights())
 
     def output_names(self, identity: YoloxPersonIdentity) -> list[str]:

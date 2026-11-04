@@ -2,7 +2,7 @@
 
 This package uses ASD-STE100 Simplified Technical English.
 
-The package is the adapter of the family `yolox-person` (decision 0058). It has six sizes: `n` and `t`
+The package is the adapter of the family `yolox-person` ([ADR-Y7JK](../decisions/entries/Y7JK-yolox-person-argmax-score.md)). It has six sizes: `n` and `t`
 (input 416x416) and `s`, `m`, `l` and `x` (input 640x640). The size keys use the size codes `n`, `t`,
 `s`, `m`, `l` and `x`. The upstream file names keep `nano` and `tiny`.
 
@@ -13,9 +13,9 @@ names, because they inherit from each other with relative `_base_` paths: `t`, `
 inherit from `s`, and `n` inherits from `t` and `s`. See `mmdeploy-convert/CONFIG_SOURCES.md`.
 
 The family is a detector family with the role `detectors`. `--detectors` and a run with no role flag
-select it (decision 0058 extends D17). Select it alone with `--models "yolox-person-*"`.
+select it ([ADR-Y7JK](../decisions/entries/Y7JK-yolox-person-argmax-score.md), item 3). Select it alone with `--models "yolox-person-*"`.
 
-It is export only (D6, decision 0058). It exports fp32 and fp16 artifacts at the verification batches
+It is export only (D6, [ADR-Y7JK](../decisions/entries/Y7JK-yolox-person-argmax-score.md), item 4). It exports fp32 and fp16 artifacts at the verification batches
 1, 2, 3 and 4 (`--batch 1,2,3,4`, [ADR-3Y2Y](../decisions/entries/3Y2Y-verification-batches-and-handover.md)).
 The default batch stays 3 (D15). It has no accuracy pass, no performance pass and no model report.
 
@@ -36,7 +36,7 @@ The family folder is `exports/detectors/object_detectors/yolox-person/`. The id 
 | Module | Role |
 |---|---|
 | `identity.py` | The six identities: files, input size, `_base_` chain, channel order `bgr`, anchors, 80 head classes |
-| `export.py` | Dynamic export in the container with mmdeploy, the NMS cut with `score_class=0`, then `specialize_batch` |
+| `export.py` | Dynamic export in the container with mmdeploy, the NMS cut with `score_class=0`, the argmax score, then `specialize_batch` |
 | `contract.py` | The artifact contract |
 | `preprocess.py` | The declared `input` values: top-left letterbox with 114, no normalization, BGR. No resize code |
 | `sidecar.py` | The spec 2.0.0 sidecar document without `schema_version`, `source` and `batching` (the pipeline adds them) |
@@ -50,11 +50,17 @@ The family folder is `exports/detectors/object_detectors/yolox-person/`. The id 
 2. `nms_cut` (host): `onnx_convert.nms_cut.cut_nms(..., score_class=0, head_classes=80)`. The cut is
    the same cut as for `rtmdet-person`. The head has 80 classes, and only class 0 is trained, so the
    cut keeps the class-0 scores only. The cut stops when the head does not have 80 classes.
-3. `specialize_batch` (host): the batch axis is fixed to the batch of the artifact (1, 2, 3 or 4).
-4. fp16 (pipeline): the fp16 artifact is converted from the published fp32 artifact.
+3. `argmax_score` (host): `onnx_convert.argmax_score.fix_argmax_score` sets `scores` to 0 for each
+   anchor whose top class is not class 0. The top class is the `ArgMax` of the 80 sigmoid class
+   scores, as `torch.max` in the upstream `YOLOXHead.predict_by_feat` (mmdet 3.3.0, `yolox_head.py`
+   lines 307 to 313). A tie goes to class 0, the first index
+   ([ADR-Y7JK](../decisions/entries/Y7JK-yolox-person-argmax-score.md)).
+4. `specialize_batch` (host): the batch axis is fixed to the batch of the artifact (1, 2, 3 or 4).
+5. fp16 (pipeline): the fp16 artifact is converted from the published fp32 artifact.
 
-`GRAPH_VERSION` is `nmscut1-class1`: `DETECTOR_GRAPH_VERSION`, then `SCORE_CLASS_VERSION` of
-`onnx_convert.nms_cut`. `export_raw` stops when the two values do not match. The export key holds the
+`GRAPH_VERSION` is `nmscut1-class1-argmax1`: `DETECTOR_GRAPH_VERSION` and `SCORE_CLASS_VERSION` of
+`onnx_convert.nms_cut`, then `ARGMAX_SCORE_VERSION` of `onnx_convert.argmax_score`. `export_raw`
+stops when the values do not match. The export key holds the
 SHA-256 of each file of the local `_base_` chain, so that an edit of the `s` config changes the key of
 every size that inherits from it (D10).
 
@@ -64,8 +70,15 @@ every size that inherits from it (D10).
   the batch of the artifact: 1, 2, 3 or 4.
 - Outputs, in this order: `boxes` float32 `[B, A, 4]` and `scores` float32 `[B, A]`, static. `A` is
   3549 at 416 and 8400 at 640 (strides 8, 16 and 32).
-- `boxes` is xyxy in model-input pixels. `scores` is sigmoid(cls_0) x sigmoid(obj), in [0, 1], with no
-  further activation.
+- `boxes` is xyxy in model-input pixels. `scores` is sigmoid(cls_0) x sigmoid(obj) when class 0 is
+  the argmax of the 80 class scores, and 0 when another class is on top. This is the upstream score
+  of the person class. It is in [0, 1], with no further activation.
+- The graph has the `ArgMax` node `/argmax_score/ArgMax` of `onnx_convert.argmax_score`
+  ([ADR-Y7JK](../decisions/entries/Y7JK-yolox-person-argmax-score.md)). fp16 conversion keeps the
+  node name. An older class-0-only graph has no such node, so it fails the contract. The bump of
+  `GRAPH_VERSION` makes each older artifact again when it has a creation record and its checkpoint is
+  in the image weights label (D10). Else the run reuses it, and the contract check stops the run.
+  Make it again with `--force`.
 - The graph has no `TopK` node and no `NonMaxSuppression` node. The host does the NMS.
 - `onnx.checker` with `full_check` accepts the model. fp16 keeps float32 input and output.
 
@@ -120,13 +133,10 @@ sidecar declares the host decode (see [Sidecar](#sidecar)).
 - The sidecar file: the run writes it only when the sidecar intake has the verdict `describes`
   (decision 0050) and the batch-conversion check gives `converts`. `onnx_decode` and `category_map`
   still raise `NotImplementedError`.
-- Intake facts: the upstream score filter is `>=` `score_thr`, and the spec `nms.score_threshold` is
-  `>`. The upstream takes the argmax over 80 classes. The graph keeps class 0 only (decisions 0058 and
-  0059).
+- Intake fact: the upstream score filter is `>=` `score_thr`, and the spec `nms.score_threshold` is
+  `>`.
 - Accuracy: no D5 gate applies until a later decision. The published AP is on Human-Art combined val.
   A COCO val2017 pass needs a YOLOX letterbox with no normalization and its copy in `onnx_runtime`.
-- The class-0 slice and the upstream argmax class can differ a little. The parity script measures it
-  (decision 0058; the parity run of decision 0059).
 - fp16 box precision: the fp16 spacing is 0.5 px for coordinates from 512 to 1024. The parity script
   measures fp16 against fp32.
 - The parity check against the `onnx_sdk` graphs is the next step (decision 0059).

@@ -7,9 +7,10 @@ import onnxruntime as ort
 import pytest
 from onnx import helper, utils
 
-from onnx_convert import nms_cut
+from onnx_convert import argmax_score, nms_cut
 from onnx_convert.batch import specialize_batch
-from tests._graphs import make_detector_test_model, make_yolox_test_model
+from onnx_convert.fp16 import export_fp16
+from tests._graphs import make_class_score_cut_model, make_detector_test_model, make_yolox_test_model
 
 
 def _run(path, x, outputs=None):
@@ -291,3 +292,148 @@ def test_score_class_index_name_clash_raises(tmp_path):
 
 def test_score_class_version_is_exposed():
     assert nms_cut.SCORE_CLASS_VERSION == "class1"
+
+
+# --------------------------------------------------------------------------- argmax score (decision Y7JK)
+
+# Four anchors with five classes. Columns 0 to 4 are the class scores, column 5 is the objectness.
+_ARGMAX_ROWS = np.array(
+    [
+        [0.2, 0.1, 0.1, 0.9, 0.1, 0.5],  # class 3 on top: score 0
+        [0.8, 0.1, 0.1, 0.3, 0.1, 0.5],  # class 0 on top: cls0 * obj
+        [0.6, 0.1, 0.1, 0.6, 0.1, 0.25],  # a tie of class 0 and class 3: the first index (0) wins
+        [0.05, 0.04, 0.01, 0.0, 0.0, 0.9],  # class 0 on top with a low score
+    ],
+    np.float32,
+)
+
+
+def _upstream_score(x, score_class=0):
+    """NumPy reference of mmdet YOLOXHead.predict_by_feat: the score of the class when it is the argmax."""
+    cls, obj = x[..., :-1], x[..., -1]
+    return np.where(np.argmax(cls, axis=-1) == score_class, cls[..., score_class] * obj, np.float32(0))
+
+
+@pytest.mark.parametrize("opset", [11, 17])
+@pytest.mark.parametrize("obj_first", [False, True])
+def test_argmax_score_zeroes_an_anchor_whose_top_class_is_another_class(tmp_path, opset, obj_first):
+    src = make_class_score_cut_model(tmp_path / "cut.onnx", classes=5, anchors=4, opset=opset, obj_first=obj_first)
+    dst = tmp_path / "masked.onnx"
+    info = argmax_score.fix_argmax_score(src, dst)
+    assert info == {"class_tensor": "cls_scores", "score_class": 0, "classes": 5}
+
+    x = np.stack([_ARGMAX_ROWS, _ARGMAX_ROWS[::-1]])
+    before_boxes, before = _run(src, x)
+    boxes, scores = _run(dst, x)
+    np.testing.assert_array_equal(boxes, before_boxes)
+    f = np.float32
+    expected = np.array([0.0, f(0.8) * f(0.5), f(0.6) * f(0.25), f(0.05) * f(0.9)], np.float32)
+    np.testing.assert_array_equal(scores, np.stack([expected, expected[::-1]]))
+    np.testing.assert_array_equal(scores, _upstream_score(x))
+    assert before[0, 0] == f(0.2) * f(0.5)  # the cut alone keeps the class-3 anchor
+    np.testing.assert_array_equal(scores[0, 1:], before[0, 1:])  # bit for bit where class 0 is on top
+
+    model = onnx.load(str(dst))
+    onnx.checker.check_model(model, full_check=True)
+    assert [o.name for o in model.graph.output] == ["boxes", "scores"]
+    added = {n.name: n for n in model.graph.node if n.name.startswith(argmax_score.PREFIX)}
+    names = (argmax_score.ARGMAX_NODE, argmax_score.EQUAL_NODE, argmax_score.WHERE_NODE)
+    assert sorted(added) == sorted(names)
+    assert [added[name].op_type for name in names] == ["ArgMax", "Equal", "Where"]
+    attributes = {a.name: helper.get_attribute_value(a) for a in added[argmax_score.ARGMAX_NODE].attribute}
+    expected_attributes = {"axis": 2, "keepdims": 0}
+    if opset >= 12:
+        expected_attributes["select_last_index"] = 0
+    assert attributes == expected_attributes
+    assert added[argmax_score.EQUAL_NODE].input[1] == "score_class_index"
+
+
+def test_argmax_score_keeps_another_score_class(tmp_path):
+    src = make_class_score_cut_model(tmp_path / "cut.onnx", classes=5, anchors=4, score_class=3)
+    dst = tmp_path / "masked.onnx"
+    assert argmax_score.fix_argmax_score(src, dst)["score_class"] == 3
+    x = _ARGMAX_ROWS[None]
+    scores = _run(dst, x)[1]
+    np.testing.assert_array_equal(scores, _upstream_score(x, score_class=3))
+    # the tie of anchor 2 goes to class 0, the first index, so class 3 gets 0 there
+    assert scores[0].tolist() == [np.float32(0.9) * np.float32(0.5), 0.0, 0.0, 0.0]
+
+
+def test_argmax_score_matches_the_upstream_formula_at_each_batch_and_in_fp16(tmp_path):
+    src = make_class_score_cut_model(tmp_path / "cut.onnx", classes=80, anchors=500)
+    dst = tmp_path / "masked.onnx"
+    argmax_score.fix_argmax_score(src, dst)
+    rng = np.random.default_rng(7)
+    x = rng.uniform(0, 1, (3, 500, 81)).astype(np.float32)
+    x[..., 0] = x[..., 0] ** 0.02  # class 0 is on top of about half of the anchors
+    reference = _upstream_score(x)
+    assert 0.2 < (reference == 0).mean() < 0.8
+    np.testing.assert_array_equal(_run(dst, x)[1], reference)
+    for batch in (1, 2, 3):
+        fixed = specialize_batch(dst, tmp_path / f"masked_b{batch}.onnx", batch)
+        np.testing.assert_array_equal(_run(fixed, x[:batch])[1], reference[:batch])
+
+    half = export_fp16(tmp_path / "masked_b3.onnx", tmp_path / "masked_b3_fp16.onnx", output_names=["boxes", "scores"])
+    scores16 = _run(half, x)[1]
+    assert scores16.dtype == np.float32
+    # fp16 rounding can make a near tie an exact tie, and the tie goes to class 0
+    top16 = np.argmax(x[..., :-1].astype(np.float16), axis=-1)
+    np.testing.assert_array_equal(scores16 == 0, top16 != 0)
+    np.testing.assert_allclose(scores16[top16 == 0], (x[..., 0] * x[..., -1])[top16 == 0], atol=1e-3)
+    assert {n.name for n in onnx.load(str(half)).graph.node} >= {argmax_score.ARGMAX_NODE, argmax_score.WHERE_NODE}
+
+
+def test_argmax_score_after_the_cut_of_a_yolox_graph(tmp_path):
+    src = make_yolox_test_model(tmp_path / "yolox.onnx", classes=80)
+    cut, dst = tmp_path / "cut.onnx", tmp_path / "masked.onnx"
+    nms_cut.cut_nms(src, cut, score_class=0, head_classes=80)
+    assert argmax_score.fix_argmax_score(cut, dst) == {"class_tensor": "cls_scores", "score_class": 0, "classes": 80}
+
+    model = onnx.load(str(src))
+    model.graph.output.extend([onnx.ValueInfoProto(name="cls_scores"), onnx.ValueInfoProto(name="obj_scores")])
+    reference = ort.InferenceSession(model.SerializeToString(), providers=["CPUExecutionProvider"])
+    x = np.random.default_rng(5).standard_normal((2, 3, 8, 8)).astype(np.float32) * 4
+    cls, obj = reference.run(["cls_scores", "obj_scores"], {"input": x})
+    expected = np.where(np.argmax(cls, -1) == 0, cls[..., 0] * obj, np.float32(0))
+    assert 0 < (expected == 0).sum() < expected.size
+    np.testing.assert_array_equal(_run(dst, x)[1], expected)
+
+
+def test_argmax_score_rejects_a_graph_without_the_score_class_gather(tmp_path):
+    single = make_detector_test_model(tmp_path / "det.onnx", classes=1)
+    nms_cut.cut_nms(single, tmp_path / "single.onnx")  # scores is a Reshape, not a Gather
+    with pytest.raises(argmax_score.ArgmaxScoreError, match="not made by a Gather"):
+        argmax_score.fix_argmax_score(tmp_path / "single.onnx", tmp_path / "out.onnx")
+    multi = make_detector_test_model(tmp_path / "det3.onnx", classes=3)
+    nms_cut.cut_nms(multi, tmp_path / "rtmdet.onnx", score_class=0)  # a Gather of a Sigmoid, not of a Mul
+    with pytest.raises(argmax_score.ArgmaxScoreError, match="not made by a Mul"):
+        argmax_score.fix_argmax_score(tmp_path / "rtmdet.onnx", tmp_path / "out.onnx")
+    with pytest.raises(argmax_score.ArgmaxScoreError, match="not a graph output"):
+        argmax_score.fix_argmax_score(tmp_path / "rtmdet.onnx", tmp_path / "out.onnx", scores="dets")
+    assert not (tmp_path / "out.onnx").exists()
+
+
+def test_argmax_score_rejects_a_mul_without_an_objectness_column(tmp_path):
+    src = make_class_score_cut_model(tmp_path / "cut.onnx", classes=5, anchors=4)
+    model = onnx.load(str(src))
+    for node in model.graph.node:
+        if node.op_type == "Mul":
+            node.input[:] = ["cls_scores", "cls_scores"]
+    onnx.save(model, str(src))
+    with pytest.raises(argmax_score.ArgmaxScoreError, match=r"\[N, A, C\] and \[N, A, 1\]"):
+        argmax_score.fix_argmax_score(src, tmp_path / "out.onnx")
+
+
+def test_argmax_score_rejects_a_name_clash(tmp_path):
+    src = make_class_score_cut_model(tmp_path / "cut.onnx", classes=5, anchors=4)
+    model = onnx.load(str(src))
+    for node in model.graph.node:
+        node.input[:] = [argmax_score.CLASS_SCORE if name == "head_bboxes" else name for name in node.input]
+        node.output[:] = [argmax_score.CLASS_SCORE if name == "head_bboxes" else name for name in node.output]
+    onnx.save(model, str(src))
+    with pytest.raises(argmax_score.ArgmaxScoreError, match="already has the names"):
+        argmax_score.fix_argmax_score(src, tmp_path / "out.onnx")
+
+
+def test_argmax_score_version_is_exposed():
+    assert argmax_score.ARGMAX_SCORE_VERSION == "argmax1"

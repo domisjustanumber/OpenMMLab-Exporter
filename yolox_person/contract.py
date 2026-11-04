@@ -1,4 +1,4 @@
-"""The artifact contract of YOLOX-person (decision 0058).
+"""The artifact contract of YOLOX-person (decision 0058, argmax score: decision Y7JK).
 
 This module uses ASD-STE100 Simplified Technical English.
 
@@ -11,10 +11,17 @@ RTMDet-person contract:
   with no normalization.
 - Exactly two outputs, in this order: ``boxes`` ``[B, A, 4]`` and ``scores`` ``[B, A]``. Both are
   float32. ``A`` is 3549 at 416 and 8400 at 640. ``boxes`` is xyxy in model-input pixels. ``scores``
-  is sigmoid(cls_0) x sigmoid(obj), in [0, 1], with no further activation.
+  is sigmoid(cls_0) x sigmoid(obj) when class 0 is the argmax of the 80 class scores, else 0. It is in
+  [0, 1], with no further activation.
+- The graph has the ``ArgMax`` node ``/argmax_score/ArgMax`` of ``onnx_convert.argmax_score``. That
+  node gives the top class of each anchor for the score mask (decision Y7JK). fp16 conversion keeps
+  the node name.
 - No ``TopK`` node and no ``NonMaxSuppression`` node. The host decode does the NMS.
 - ``onnx.checker`` with ``full_check`` accepts the model. An fp16 artifact keeps float32 input and
   output, so this one check covers it.
+
+A graph from before decision Y7JK has the class-0 slice and no argmax node. It breaks the contract.
+Make it again with ``--force``.
 """
 
 from __future__ import annotations
@@ -28,6 +35,8 @@ from .identity import YoloxPersonIdentity
 INPUT_NAME = "input"
 OUTPUT_NAMES = ["boxes", "scores"]
 FORBIDDEN_OPS = ("TopK", "NonMaxSuppression")
+ARGMAX_NODE = "/argmax_score/ArgMax"
+"""``onnx_convert.argmax_score.ARGMAX_NODE``. A test compares them; this module does not import it."""
 
 
 def _static_shape(value_info: Any) -> list[int] | None:
@@ -77,6 +86,11 @@ def validate(model: onnx.ModelProto, identity: YoloxPersonIdentity, batch: int) 
     if found:
         problems.append(f"the graph has {found} nodes; the NMS cut must remove them")
 
+    if not any(node.name == ARGMAX_NODE and node.op_type == "ArgMax" for node in graph.node):
+        problems.append(
+            f"the graph has no {ARGMAX_NODE!r} node; the argmax-score step is missing (a class-0-only graph)"
+        )
+
     try:
         onnx.checker.check_model(model, full_check=True)
     except Exception as error:  # onnx raises several error types
@@ -84,4 +98,4 @@ def validate(model: onnx.ModelProto, identity: YoloxPersonIdentity, batch: int) 
     return problems
 
 
-__all__ = ["FORBIDDEN_OPS", "INPUT_NAME", "OUTPUT_NAMES", "validate"]
+__all__ = ["ARGMAX_NODE", "FORBIDDEN_OPS", "INPUT_NAME", "OUTPUT_NAMES", "validate"]

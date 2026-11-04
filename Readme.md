@@ -20,7 +20,7 @@ families have draft writers ([ADR-9JQK](decisions/entries/9JQK-sidecar-spec-2-0-
 | `dwpose-wholebody133-ubody` | t, s, m, l-256 (256x192), l-384 (384x288) | Export only | Draft |
 
 Pose families are export only until skellybench supports pose scoring (decision D6).
-`yolox-person` is the second person detector family. It is also export only (decisions D6 and 0058).
+`yolox-person` is the second person detector family. It is also export only (D6 and [ADR-Y7JK](decisions/entries/Y7JK-yolox-person-argmax-score.md)).
 The export-only families get artifacts only (decision 0050).
 They get no accuracy report, no performance report and no model report. The run summary tells why.
 
@@ -285,7 +285,7 @@ Rules:
   `dwpose-wholebody133-ubody` `t`, `s`, `m`, `l-256`, `l-384`. A key that no selected family has
   exits with 2.
 - `yolox-person` uses the size codes `n` (nano) and `t` (tiny). The upstream file names keep `nano`
-  and `tiny` (decision 0058). Thus `--sizes t`, `s`, `m`, `l` and `x` select sizes in more than one
+  and `tiny` ([ADR-Y7JK](decisions/entries/Y7JK-yolox-person-argmax-score.md)). Thus `--sizes t`, `s`, `m`, `l` and `x` select sizes in more than one
   family. `--sizes n` selects only `yolox-person-n`. `--sizes nano` selects only `rtmdet-person-nano`.
   `--sizes tiny` matches no size and exits with 2 (D17).
 - `--models` selects models by size id. A size id is `<model_id>-<size>`, for example
@@ -404,8 +404,10 @@ The raw export is made in the container with mmdeploy from the upstream OpenMMLa
 (decision 0007). The host then does these steps:
 
 1. For `rtmdet-person` and `yolox-person`: cut the NMS tail of the mmdeploy graph
-   ([ADR-T05Z](decisions/entries/T05Z-person-detectors-and-nms-cut.md) and decision 0058). The graph outputs `boxes` and `scores`. The YOLOX head has 80 classes. The cut keeps
-   only the class-0 (person) score of each anchor (decision 0058). RTMO keeps its in-graph NMS
+   ([ADR-T05Z](decisions/entries/T05Z-person-detectors-and-nms-cut.md) and [ADR-Y7JK](decisions/entries/Y7JK-yolox-person-argmax-score.md)). The graph outputs `boxes` and `scores`. The YOLOX head has 80 classes. The cut keeps
+   only the class-0 (person) score of each anchor. Then a host step sets the score to 0 when class 0
+   is not the argmax of the 80 class scores, as the upstream `YOLOXHead` does
+   (`onnx_convert.argmax_score`, [ADR-Y7JK](decisions/entries/Y7JK-yolox-person-argmax-score.md)). RTMO keeps its in-graph NMS
    ([ADR-5MH4](decisions/entries/5MH4-pose-family-contracts.md), item 5, and decision 0060). For RTMO, put the masked score of each row in `dets`
    (`onnx_convert.masked_score`, decision 0060). Without this step, the rows are wrong at batch > 1.
    RTMW, RTMPose Halpe26 and DWPose have no NMS.
@@ -644,9 +646,10 @@ The legacy code is removed. The cutover (plan P8) is done
 ## Source checkpoints
 
 The person detectors are the person-only RTMDet nano and medium, and the six mmpose HumanArt YOLOX
-sizes `n` to `x` ([0058](decisions/entries/0058-yolox-person-export-only.md)). The COCO 80-class RTMDet
+sizes `n` to `x` ([ADR-Y7JK](decisions/entries/Y7JK-yolox-person-argmax-score.md)). The COCO 80-class RTMDet
 models are not exported ([ADR-T05Z](decisions/entries/T05Z-person-detectors-and-nms-cut.md)). The YOLOX head has 80
-classes, but only class 0 (person) is trained. The export keeps only the class-0 score. Checkpoints
+classes, but only class 0 (person) is trained. The export keeps only the class-0 score, and only
+where class 0 is the top class. Checkpoints
 come from the OpenMMLab
 model zoo at the URLs in `mmdeploy-convert/download_files.py`. The configs and their sources are in
 `mmdeploy-convert/CONFIG_SOURCES.md`.

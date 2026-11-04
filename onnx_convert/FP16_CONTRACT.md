@@ -117,7 +117,9 @@ CPU outputs against a conversion that keeps `value_info`.
 `onnx_convert/batch.py` fixes the batch dimension of a dynamic graph.
 It does not change any other dimension.
 It writes the file atomically and runs `onnx.checker.check_model` on the temporary file.
-Run it on the raw export, before the fp32 artifact exists. For the detector families (`rtmdet-person`, `yolox-person`), it runs after the NMS cut.
+Run it on the raw export, before the fp32 artifact exists. For `rtmdet-person`, it runs after the NMS cut.
+For `yolox-person`, it runs after the NMS cut and the argmax-score step (`onnx_convert/argmax_score.py`, [ADR-Y7JK](../decisions/entries/Y7JK-yolox-person-argmax-score.md)).
+The fp16 YOLOX graph keeps the `ArgMax` on float16 class scores. A near tie of two classes can become an exact tie, and the tie goes to class 0.
 For `rtmo-coco17-body7`, it runs after the masked-score step (`onnx_convert/masked_score.py`, decision 0060).
 The fp16 RTMO graph keeps its `NonMaxSuppression`, and its IoU and score thresholds become float16 constants.
 The decode threshold is 0.1, so the float16 score constant has no effect.

@@ -1,6 +1,6 @@
 # 0058 — `yolox-person`: the HumanArt YOLOX person detectors, export only, with a class-0 NMS cut
 
-**Status:** accepted, 2026-10-28 (user, 2026-10-28). Code: `yolox_person/`, `onnx_convert/nms_cut.py`,
+**Status:** accepted, 2026-10-28 (user, 2026-10-28); superseded by [Y7JK](Y7JK-yolox-person-argmax-score.md), 2026-11-04 (main). Code: `yolox_person/`, `onnx_convert/nms_cut.py`,
 `export_all.py`, `mmdeploy-convert/download_files.py`. Extends D6 to a detector family. Supersedes in
 part D9 ("host NMS cut (0008, RTMDet only)"): the cut also applies to `yolox-person`. Extends D17:
 `--detectors` also selects `yolox-person`. Supersedes in part the scores wording and the graph-version

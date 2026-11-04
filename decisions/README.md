@@ -40,7 +40,6 @@ These entries are `accepted` or `evidence`.
 | [0053](entries/0053-pose-sidecar-parity-runs.md) | Parity runs of five pose sidecar proposals: SimCC and normalize pass; affine, flip test and heatmap fail only on ViTPose (ORT CUDA is not deterministic) | evidence |
 | [0054](entries/0054-rtmpose-halpe26-export-only.md) | `rtmpose-halpe26` (7 sizes, `--pose`) is export only; no sidecar; configs change only on line 1; the `m-384` config keeps `petrel` | accepted |
 | [0055](entries/0055-dwpose-wholebody133-ubody-export-only.md) | `dwpose-wholebody133-ubody` (5 sizes, `--pose`) is export only; no sidecar; display name `DWPose WholeBody` | accepted |
-| [0058](entries/0058-yolox-person-export-only.md) | `yolox-person` (HumanArt YOLOX n to x, `--detectors`) is export only; `nms_cut(score_class=0)` keeps the person score; `SCORE_CLASS_VERSION` | accepted |
 | [0059](entries/0059-yolox-person-onnx-sdk-parity.md) | The 36 `yolox-person` artifacts match the rtmlib and skellytracker `onnx_sdk` graphs: fp32 within 6e-6 score and 0.0022 px; fp16 within one anchor per image | evidence |
 | [0060](entries/0060-rtmo-masked-score.md) | RTMO keeps the in-graph NMS; the host step `onnx_convert.masked_score` puts the masked score in `dets`; the host NMS cut and a capped cut are rejected | accepted |
 | [YA3F](entries/YA3F-decision-log-agents-md-and-private-data.md) | Decision log and its rules; `AGENTS.md` holds the instructions; `plans/` is local; no private data (the kit entry 0001 of skellytracker) | accepted |
@@ -57,6 +56,7 @@ These entries are `accepted` or `evidence`.
 | [9JQK](entries/9JQK-sidecar-spec-2-0-0-writers.md) | Spec 2.0.0 sidecar writers for `yolox-person` and `rtmw-wholebody133` (`sidecar_writer`); b3 only, with `batch_conversion`; four draft writers; 0042 rules kept | accepted |
 | [3Y2Y](entries/3Y2Y-verification-batches-and-handover.md) | Verification batches b1 to b4 in the family folder; `--handover` writes `plans/handover/`; pack in skellytracker `intakes/` only for yolox and rtmw | accepted |
 | [36VX](entries/36VX-fp16-no-value-info.md) | fp16 conversion removes `value_info` as its last step; `FP16_CONVERSION_VERSION` 2 in `metadata_props`; an older fp16 is converted again | accepted |
+| [Y7JK](entries/Y7JK-yolox-person-argmax-score.md) | `yolox-person` (HumanArt YOLOX n to x) is export only; class-0 cut, then `onnx_convert.argmax_score`: 0 unless class 0 is the argmax; `nmscut1-class1-argmax1` | accepted |
 
 ### Proposed
 
