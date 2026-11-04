@@ -50,8 +50,15 @@ output/
 Thumbs.db
 .DS_Store
 
-# Claude Code sub-agent worktrees
-.claude/worktrees/
-
-# Local working folder for plans (never committed)
+# Local working notes (decision YA3F)
 plans/
+
+# Claude Code: track only the skills. Local settings and worktrees stay out of git.
+.claude/*
+!.claude/skills/
+
+# Secrets and private data (decision YA3F). Never commit them.
+.env*
+*.pem
+*.key
+.private-terms

@@ -1,0 +1,24 @@
+name: Doc checks
+
+on:
+  push:
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  doc-checks:
+    name: Decision log, links and private data
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v10.0.0
+        with:
+          python-version: "3.14"
+      # The doc checks need only the dev group. The project dependencies include the CUDA wheels.
+      - run: uv sync --only-group dev
+      - run: uv run --no-sync pytest tools/tests

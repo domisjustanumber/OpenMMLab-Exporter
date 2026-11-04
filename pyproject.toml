@@ -18,13 +18,13 @@ dependencies = [
     "skellybench[scoring]",
 ]
 
-[project.optional-dependencies]
+[dependency-groups]
+# uv syncs this group by default. pre-commit runs the hooks of .pre-commit-config.yaml (decision YA3F).
 dev = [
     "pytest>=9.1.1",
+    "pre-commit==4.7.0",
 ]
-
-[dependency-groups]
-# Evidence scripts in notes/decisions/scripts/ only. The host pipeline needs no torch (D13).
+# Evidence scripts in decisions/scripts/ only. The host pipeline needs no torch (D13).
 evidence = [
     "pycocotools>=2.0.10",
     "torch>=2.14.1",
@@ -37,6 +37,8 @@ benchmark = [
 ]
 
 [tool.uv]
+# The pre-commit dependencies must be releases at least 14 days old (decision YA3F).
+exclude-newer-package = { nodeenv = "2026-10-21T00:00:00Z", platformdirs = "2026-10-21T00:00:00Z", python-discovery = "2026-10-21T00:00:00Z", virtualenv = "2026-10-21T00:00:00Z" }
 # onnxruntime-gpu's CUDA wheels exist only for these platforms.
 environments = [
     "sys_platform == 'win32'",
@@ -56,7 +58,7 @@ torch = { index = "pytorch-cu130" }
 torchvision = { index = "pytorch-cu130" }
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "tools/tests"]
 pythonpath = ["."]
 addopts = "-q"
 

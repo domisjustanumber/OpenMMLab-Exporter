@@ -1,0 +1,5 @@
+# gitleaks configuration (decision YA3F). The default rules apply. Add an [[allowlists]] table only
+# for a reviewed false positive, and give its reason.
+
+[extend]
+useDefault = true
