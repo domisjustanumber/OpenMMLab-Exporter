@@ -11,7 +11,7 @@ YAML sidecars. It is feature-matched to the author's Ultralytics-Exporter projec
 
 It exports the **person-only RTMDet detectors** (nano 320, medium 640) and the **RTMW
 wholebody** pose models. The decisions behind the current design, and the measurements that
-justify them, are in [`notes/decisions/`](decisions/README.md); this file is the code map.
+justify them, are in [`decisions/`](../decisions/README.md); this file is the code map.
 
 > The former **legacy TensorRT pipeline** has been **removed**: the old `mmdeploy-convert/`
 > scripts, root `*.ps1` drivers, TensorRT deploy configs, calibration/eval/summary tooling and
@@ -34,16 +34,16 @@ justify them, are in [`notes/decisions/`](decisions/README.md); this file is the
 person + 5 RTMW entries (`RTMDET_PERSON_MODELS`, `RTMW_MODELS`). Each identity carries:
 - its weights filename (`pth/`) and any `backbone_weights` pulled in via `init_cfg`;
 - its **upstream** model config (`model_cfgs/`, used for both the export and the PyTorch
-  baseline; [0007](decisions/0007-upstream-configs-only.md));
+  baseline; [0007](../decisions/entries/0007-upstream-configs-only.md));
 - its deploy/shape config (`deploy_cfgs/`);
 - its input H/W (true H×W; OpenMMLab configs write (w, h);
-  [0003](decisions/0003-rtmw-height-width.md));
-- its class count and `published_ap` ([0002](decisions/0002-published-ap-gate.md)).
+  [0003](../decisions/entries/0003-rtmw-height-width.md));
+- its class count and `published_ap` ([0002](../decisions/entries/0002-published-ap-gate.md)).
 
 Family-level contracts:
-- `FAMILY_CHANNEL_ORDER` ([0004](decisions/0004-channel-order-per-family.md));
+- `FAMILY_CHANNEL_ORDER` ([0004](../decisions/entries/0004-channel-order-per-family.md));
 - `FAMILY_NMS`, the upstream `test_cfg` NMS that the sidecar declares
-  ([0009](decisions/0009-detector-output-layout-and-decode.md)).
+  ([0009](../decisions/entries/0009-detector-output-layout-and-decode.md)).
 
 Constants: `PRECISIONS = ("fp32", "fp16")`, `DEFAULT_PRECISION = "fp16"`,
 `DEFAULT_BATCH_SIZE = 2`, `DATASET_NAME = "coco_val2017"`.
@@ -71,7 +71,7 @@ Constants: `PRECISIONS = ("fp32", "fp16")`, `DEFAULT_PRECISION = "fp16"`,
   downloadable. The image, not the checkout, is the weights root: workers get
   `/data/pth/<name>` (`container_weights_path`), and `mmdeploy-convert/pth/` is only a build input.
   `ensure_image()` compares the two by name and sha256, and also checks the image's
-  **Dockerfile stamp** ([0006](decisions/0006-docker-image-dockerfile-stamp.md)). It
+  **Dockerfile stamp** ([0006](../decisions/entries/0006-docker-image-dockerfile-stamp.md)). It
   auto-rebuilds when that cannot lose a baked weight, and refuses otherwise unless `--force`
   is given.
 - `exporter/worker/` scripts run **inside** the container:
@@ -82,7 +82,7 @@ Constants: `PRECISIONS = ("fp32", "fp16")`, `DEFAULT_PRECISION = "fp16"`,
 - **Host-side graph surgery** (`exporter/nms_cut.py`): for detectors, the worker writes
   mmdeploy's raw graph to `<stem>.mmdeploy.onnx`, and the host cuts its NMS tail off, leaving
   `boxes [N, A, 4]` + `scores [N, A]` (or `class_logits [N, A, C]` for a multi-class graph). It
-  then deletes the raw graph ([0008](decisions/0008-cut-nms-tail.md)).
+  then deletes the raw graph ([0008](../decisions/entries/0008-cut-nms-tail.md)).
 
 **Output layout.** Files are split by lifetime, so cleaning the scratch area (`rm -rf build/`)
 and publishing (`exports/`) are different commands. The roots are `models.BUILD_ROOT`
@@ -121,7 +121,7 @@ All host-side, from the fp32 ONNX:
     keep_io_types=True)`, so model I/O stays fp32 (Ultralytics `quantize=16` behaviour);
   - retargets pre-existing `Cast` nodes, then topologically sorts the graph;
   - validates with `onnx.checker` (`full_check`) and writes atomically;
-  - parity is in [0013](decisions/0013-fp16-and-batch-parity.md).
+  - parity is in [0013](../decisions/entries/0013-fp16-and-batch-parity.md).
 
 Precision selection is CLI-driven (default fp16). The COCO val2017 dataset is the shared
 `../_datasets/coco_data/coco_val2017` root, outside both checkouts; override it with
@@ -133,7 +133,7 @@ pipeline code.
 
 ## 3. How validation happens
 
-The split ([0010](decisions/0010-validation-split.md)): the **PyTorch source model** is evaluated
+The split ([0010](../decisions/entries/0010-validation-split.md)): the **PyTorch source model** is evaluated
 in the container, and **every ONNX artifact** is evaluated host-side on the GPU. Both use the
 full 5,000 images with fixed batches and `drop_last`.
 
@@ -141,26 +141,26 @@ full 5,000 images with fixed batches and `drop_last`.
   (mmdet/mmpose `tools/test.py` on a derived config that `_eval_common.write_derived_cfg`
   repoints at the COCO cache). `_eval_common.evaluate_pkl` scores the predictions with
   pycocotools:
-  - category ids come from the sorted COCO ids ([0001](decisions/0001-coco-scorer-category-mapping.md));
+  - category ids come from the sorted COCO ids ([0001](../decisions/entries/0001-coco-scorer-category-mapping.md));
   - person-only models report standard person-category AP/AR;
   - pose maps Halpe-133 to COCO-17.
 
   The result is cached per (weights fingerprint, batch, `BASELINE_SCORER_VERSION`) in
   `eval_cache/`, and `check_published_ap` fails the run if it is more than 0.01 from the model
-  zoo ([0002](decisions/0002-published-ap-gate.md)).
+  zoo ([0002](../decisions/entries/0002-published-ap-gate.md)).
 - **ONNX eval:** `validation.validate_onnx_artifact` → `exporter/onnx_eval.evaluate_detector`.
   It reads the **family sidecar** and applies its letterbox and normalization, runs onnxruntime
   on the CUDA provider (GPU only, no CPU fallback), and decodes with `SidecarDecoder`
   (`selection: nms`: score threshold, class-wise torchvision NMS on CUDA, top-k, unproject,
   clamp). It then scores with COCOeval. The comparison with PyTorch is whole-run AP
-  ([0011](decisions/0011-ap-only-comparison.md)). Pose has no host-side ONNX eval yet: it
+  ([0011](../decisions/entries/0011-ap-only-comparison.md)). Pose has no host-side ONNX eval yet: it
   reports `ap: None`.
 - **Throughput:** `exporter/benchmark.benchmark_onnx` runs CPU onnxruntime over a 200-image
   deterministic subset (or seeded synthetic images), with 10 warm-up batches and drop-last stats.
   FPS is end to end, `1000 / (preprocess + inference + postprocess)` per image, where
   postprocess is the sidecar's NMS decode with onnxruntime's `NonMaxSuppression`
   (`exporter/nms_decode.py`) at the runtime default threshold. That makes it comparable with
-  NMS-free YOLO26 figures ([0018](decisions/0018-end-to-end-fps-with-onnx-nms.md)).
+  NMS-free YOLO26 figures ([0018](../decisions/entries/0018-end-to-end-fps-with-onnx-nms.md)).
 
 **Reporting:** `exporter/report.py`:
 - `build_report_payload` produces the per-variant JSON:
@@ -182,7 +182,7 @@ Batch conversion is explicitly out of scope: the sidecar's `batching` is just
    dynamic batch dimension. The result is cached under `build/dynamic/`, keyed by the weights,
    both mmdeploy configs, the image ID and, for detectors, `DETECTOR_GRAPH_VERSION`.
 2. Host-side `specialize_batch` pins dim 0 of every graph input and output. Batch-N graphs are
-   bit-identical to batch 1 on CPU ([0012](decisions/0012-tf32-left-on.md)).
+   bit-identical to batch 1 on CPU ([0012](../decisions/entries/0012-tf32-left-on.md)).
 3. The batch is encoded in the file name `<model_id>_b<N>_<precision>.onnx`, the report fields,
    and the sidecar `sizes.<size>.onnx.batch_artifacts["<N>"]`.
 
@@ -192,7 +192,7 @@ Batch conversion is explicitly out of scope: the sidecar's `batching` is just
 
 There is one **family-level YAML sidecar** per model family (`exporter/sidecar.py`), following
 the skellytracker spec's proposed `vNEXT` revision
-([0009](decisions/0009-detector-output-layout-and-decode.md)). `build_sidecar` scans the family
+([0009](../decisions/entries/0009-detector-output-layout-and-decode.md)). `build_sidecar` scans the family
 folder (`models.find_family_artifacts`), inspects each graph, and assembles:
 
 - `schema_version: vNEXT`, `model_id`, `display_name`, `role`;
@@ -231,7 +231,7 @@ do **not** carry mAP; metrics live only in the report JSONs.
   in `models.py`.
 - The host-side orchestrator needs Python ≥ 3.14 via uv, on Windows or Linux x86_64. Its
   dependencies are onnx, onnxconverter-common, onnxruntime-gpu, CUDA torch/torchvision,
-  OpenCV, pycocotools and pyyaml ([0014](decisions/0014-dependencies-onnxruntime-gpu-torch.md)).
+  OpenCV, pycocotools and pyyaml ([0014](../decisions/entries/0014-dependencies-onnxruntime-gpu-torch.md)).
 - mmdeploy/mmdet/mmpose work is delegated to short-lived single-purpose Docker workers.
 - Resume via report presence. Workers that fail abort the run. All writes are atomic.
 

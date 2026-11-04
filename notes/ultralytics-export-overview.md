@@ -1,6 +1,6 @@
 # Ultralytics-Exporter — Architecture Report
 
-Repo root: `c:/Users/Dom/GitHub/Ultralytics-Exporter`. Flat, code-driven Python project: 7 top-level modules, no package dir, no Docker, no config files — all constants live in module-level Python. Managed by `uv` (Python ≥3.13, pinned deps in `pyproject.toml:6-14`: `ultralytics==8.4.173`, `onnxruntime==1.30.0`, `onnx==1.22.0`, `onnxslim==0.1.97`, `numpy==2.5.3`, `pyyaml`, plus `model-batch-converter` as a **local editable path dep** `../freemocap/model_batch_converter` at `pyproject.toml:20`).
+Repo root: `../Ultralytics-Exporter`. Flat, code-driven Python project: 7 top-level modules, no package dir, no Docker, no config files — all constants live in module-level Python. Managed by `uv` (Python ≥3.13, pinned deps in `pyproject.toml:6-14`: `ultralytics==8.4.173`, `onnxruntime==1.30.0`, `onnx==1.22.0`, `onnxslim==0.1.97`, `numpy==2.5.3`, `pyyaml`, plus `model-batch-converter` as a **local editable path dep** `../freemocap/model_batch_converter` at `pyproject.toml:20`).
 
 Note: `main.py` is a stub (uv-init boilerplate printing "Hello from ultralytics-exporter!"). **The real entry point is `export_all.py:main()`** (`export_all.py:596`).
 

@@ -34,12 +34,12 @@ The values below come from the decision log.
 | `rtmdet-person-nano`, batch 3 | 0.4033 | 0.403 | 0.4036 | 0.4036 |
 | `rtmdet-person-medium`, batch 1 (before schema 3) | 0.6255 | 0.625 | 0.6255 | 0.6254 |
 
-Sources: [0029](notes/decisions/0029-scorer-parity.md) and
-[0034](notes/decisions/0034-stage-timings-and-dataset.md) for nano and
-[0017](notes/decisions/0017-person-detectors-only.md) for medium. The limits are 0.005 for fp32 and
+Sources: [0029](decisions/entries/0029-scorer-parity.md) and
+[0034](decisions/entries/0034-stage-timings-and-dataset.md) for nano and
+[0017](decisions/entries/0017-person-detectors-only.md) for medium. The limits are 0.005 for fp32 and
 0.01 for fp16 (see [Accuracy comparison](#accuracy-comparison)).
 Performance on `rtmdet-person-nano`, batch 3, fp32, 120 images, in the full run of
-[0034](notes/decisions/0034-stage-timings-and-dataset.md): 325 images/s with TensorRT RTX, 260 with
+[0034](decisions/entries/0034-stage-timings-and-dataset.md): 325 images/s with TensorRT RTX, 260 with
 CUDA, 238 with CPU and 196 with the OpenVINO iGPU (`device` mode). The `host` mode gives 329, 259, 246
 and 197. The time is end to end (see [Performance](#performance)).
 
@@ -175,8 +175,8 @@ Published images:
 | 2026-10-28 | `df-dcab32049439` (also `latest`) | `sha256:57e012d2575d44134380cfb41e9e367b1d4d74920cc2d6020193c109ef702456` | 29 checkpoints (the 12 `rtmpose-halpe26` and `dwpose-wholebody133-ubody` and the 6 `yolox-person` checkpoints added) |
 
 The layers are reproducible: a rebuild from the same Dockerfile and weights on any machine gives the
-same digest ([0031](notes/decisions/0031-per-checkpoint-layers-evidence.md)).
-The workflow is in [0030](notes/decisions/0030-published-image-workflow.md).
+same digest ([0031](decisions/entries/0031-per-checkpoint-layers-evidence.md)).
+The workflow is in [0030](decisions/entries/0030-published-image-workflow.md).
 
 ## Dataset
 
@@ -489,12 +489,12 @@ artifact made from it. Do not edit a sidecar by hand.
 
 A family can set `capabilities["sidecar"]` to False while its sidecar spec is pending. Then the run
 writes no sidecar for it, and the run summary tells why. Every family does this for now (decision
-[0050](notes/decisions/0050-no-sidecar-while-spec-pending.md)). A family writes its sidecar again when
+[0050](decisions/entries/0050-no-sidecar-while-spec-pending.md)). A family writes its sidecar again when
 its sidecar intake has the verdict `describes`. The items below describe the content that each
 `sidecar.py` builds for that later round.
 
 The `model_id` of a pose family is `{family}-{keypoints}` or `{family}-{keypoints}-{training}`
-(decision [0039](notes/decisions/0039-keypoint-model-id-format.md)). `{keypoints}` is the keypoint
+(decision [0039](decisions/entries/0039-keypoint-model-id-format.md)). `{keypoints}` is the keypoint
 output with its point count, for example `coco17` or `wholebody133`. `{training}` is the training
 dataset. It is present only when the family has more than one model with the same keypoint output. In
 that case, the model trained only on the reference dataset gets the bare id, and every other model gets
@@ -510,17 +510,17 @@ A family shares one input contract. The channel order is a property of the famil
   (`[-1, -1, 4]`, xyxy in model-input pixels) and `scores` (`[-1, -1]`, sigmoid). `decode` declares
   `selection: nms` with the upstream values (score 0.05, IoU 0.6, top 100) and
   `confidence_threshold_default: 0.7`. The input declares the mmdet letterbox (`top_left`, `half_up`,
-  pad 114). See [0009](notes/decisions/0009-detector-output-layout-and-decode.md).
+  pad 114). See [0009](decisions/entries/0009-detector-output-layout-and-decode.md).
 - **`rtmw-wholebody133.yaml`** (`role: [pose_estimator]`) declares `simcc_x` and `simcc_y`. Under `pose`
   it declares `top_down_single_person`, `requires_object_detector: true`, `affine_person_crop`, the
   SimCC decode, 133 tracked points and a `wholebody` skeleton, plus an `overlay` block. See
-  [0019](notes/decisions/0019-rtmw-real-export-sidecar-contract.md).
+  [0019](decisions/entries/0019-rtmw-real-export-sidecar-contract.md).
 - **`rtmo-coco17-body7.yaml`** (`role: [object_detector, pose_estimator]`) declares `dets`
   (`[-1, -1, 5]`) and `keypoints` (`[-1, -1, 17, 3]`). The NMS is in the graph (`selection: none`).
   The input uses `fit`, `normalization: none` and BGR. The row axis is dynamic. A row with score 0 is
   a masked row, and the score threshold removes it. See
-  [0020](notes/decisions/0020-rtmo-sidecar-contract.md) and
-  [0060](notes/decisions/0060-rtmo-masked-score.md).
+  [0020](decisions/entries/0020-rtmo-sidecar-contract.md) and
+  [0060](decisions/entries/0060-rtmo-masked-score.md).
 - `input` carries a map of the dtype for each precision and a named `normalization`. The shape and
   `resize.target_size` of each size are under `sizes.<size>.input`.
   `sizes.<size>.onnx.batch_artifacts.<batch>.precision_artifacts.<precision>.filename` names each
@@ -529,9 +529,9 @@ A family shares one input contract. The channel order is a property of the famil
 
 ## Migration status
 
-The repository moved to the skellybench schema-3 architecture ([0021](notes/decisions/0021-adopt-schema3-architecture.md), decisions D1 to D32 in [migration-decisions.md](notes/decisions/migration-decisions.md)).
+The repository moved to the skellybench schema-3 architecture ([0021](decisions/entries/0021-adopt-schema3-architecture.md), decisions D1 to D32 in [migration-decisions.md](decisions/migration-decisions.md)).
 The legacy code is removed. The cutover (plan P8) is done
-([0033](notes/decisions/0033-partial-p8-cutover.md), [0035](notes/decisions/0035-published-artifact-reuse-and-p8-reexport.md)):
+([0033](decisions/entries/0033-partial-p8-cutover.md), [0035](decisions/entries/0035-published-artifact-reuse-and-p8-reexport.md)):
 
 - The legacy `exporter/` modules are removed, and the documentation is new.
 - The full re-export with `--force` of 2026-10-21 made all 66 artifacts again: `rtmdet-person` nano
@@ -539,7 +539,7 @@ The legacy code is removed. The cutover (plan P8) is done
 - The pre-schema-3 reports and overviews are removed from `exports/`, and `eval_cache/` is removed.
   A backup of the old `exports/` is outside the repository.
 - The three evidence scripts that needed the removed modules are retired
-  ([0036](notes/decisions/0036-retire-legacy-evidence-scripts.md)). Commit `38ed76f` holds the last
+  ([0036](decisions/entries/0036-retire-legacy-evidence-scripts.md)). Commit `38ed76f` holds the last
   legacy state.
 
 ## Decision log and contracts
@@ -560,8 +560,8 @@ The legacy code is removed. The cutover (plan P8) is done
 ## Source checkpoints
 
 The person detectors are the person-only RTMDet nano and medium, and the six mmpose HumanArt YOLOX
-sizes `n` to `x` ([0058](notes/decisions/0058-yolox-person-export-only.md)). The COCO 80-class RTMDet
-models are not exported ([0017](notes/decisions/0017-person-detectors-only.md)). The YOLOX head has 80
+sizes `n` to `x` ([0058](decisions/entries/0058-yolox-person-export-only.md)). The COCO 80-class RTMDet
+models are not exported ([0017](decisions/entries/0017-person-detectors-only.md)). The YOLOX head has 80
 classes, but only class 0 (person) is trained. The export keeps only the class-0 score. Checkpoints
 come from the OpenMMLab
 model zoo at the URLs in `mmdeploy-convert/download_files.py`. The configs and their sources are in

@@ -36,7 +36,7 @@ The two current pose families change:
 - The size identities are `rtmw-wholebody133-<size>` and `rtmo-coco17-body7-<size>`. The artifacts are
   `<identity>_b<batch>_<precision>.onnx`.
 - The display names do not change (`RTMW WholeBody`, `RTMO Body7`, `RTMO Body7 M`).
-- The committed example of the RTMO sidecar is [`rtmo-coco17-body7.yaml`](rtmo-coco17-body7.yaml).
+- The committed example of the RTMO sidecar is [`rtmo-coco17-body7.yaml`](../rtmo-coco17-body7.yaml).
   `tests/test_rtmo.py` compares the writer output with it. The old example `rtmo-body7.yaml` stays
   unchanged as the evidence of [0020](0020-rtmo-sidecar-contract.md).
 - `tests/test_rtmw.py` and `tests/test_rtmo.py` check that each id starts with its folder pair, that
@@ -61,7 +61,7 @@ Ids that this decision reserves for planned models:
 - [0020](0020-rtmo-sidecar-contract.md): the RTMO family id and the sidecar path
   `rtmo/body7/rtmo-body7.yaml`.
 - [0025](0025-pose-export-only-and-rtmo.md): the family ids `rtmw-wholebody` and `rtmo-body7`.
-- D6 and D26 in [migration-decisions.md](migration-decisions.md): the family names `rtmw-wholebody` and
+- D6 and D26 in [migration-decisions.md](../migration-decisions.md): the family names `rtmw-wholebody` and
   `rtmo-body7`.
 
 The bodies of these entries and the rows of the D table do not change. The measurements and the
@@ -108,3 +108,5 @@ contracts in them stay valid.
 - Do not change `notes/decisions/rtmo-body7.yaml`. It is the evidence of 0020, and the skellytracker
   inventory cites it at commit `38ed76f`.
 - Do not use a part folder (`body`, `wholebody`) for a new keypoint sidecar.
+
+_Edited 2026-11-04 (main): link repair._

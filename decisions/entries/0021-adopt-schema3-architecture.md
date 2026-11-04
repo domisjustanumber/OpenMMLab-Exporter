@@ -2,7 +2,7 @@
 
 **Status:** accepted, 2026-10-21 (plan D1–D3, D9, D18; phases P0 to P8). Code: `export_all.py`,
 `pipeline/`, `onnx_runtime/`, `onnx_convert/`, `report_core/`, `rtmdet_person/`, `rtmw/`, `rtmo/`,
-`exporter/docker_runner.py`, `exporter/worker/`. Plan decisions: [migration-decisions.md](migration-decisions.md) (the plan file is local only since [0038](0038-plans-local-only.md)).
+`exporter/docker_runner.py`, `exporter/worker/`. Plan decisions: [migration-decisions.md](../migration-decisions.md) (the plan file is local only since [0038](0038-plans-local-only.md)).
 The other entries of the migration are [0022](0022-skellybench-exporter-split.md) to
 [0033](0033-partial-p8-cutover.md).
 
@@ -52,3 +52,5 @@ The plan records each phase and its date (section 9). P8 is partly done
 - Docker stays OpenMMLab-specific code (D1). The installed packages, the clones and `/data/pth`
   as the weights path do not change. Only the image lifecycle and the worker flags change (D2).
 - Do not restore the removed `exporter/*` modules. Read them at tag `pre-schema3` if needed.
+
+_Edited 2026-11-04 (main): link repair._

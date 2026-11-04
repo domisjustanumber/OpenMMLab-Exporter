@@ -3,7 +3,7 @@
 **Status:** evidence + implemented sidecar support, 2026-10-21 · **Artifacts:**
 `build/rtmo_probe/rtmo-body7-m_b1_fp32.onnx`
 (sha256 `0dbaad50530f68b66b448f9f5be735fbe2cfd36b3a91bad7f8216b9ce2ab2250`),
-[`rtmo-body7.yaml`](rtmo-body7.yaml) (committed example)
+[`rtmo-body7.yaml`](../rtmo-body7.yaml) (committed example)
 
 ## Decision
 
@@ -70,7 +70,7 @@ One image with no above-threshold person still produced a single row with score 
 
 `notes/decisions/scripts/rtmo_sidecar_probe.py --sidecar` checks 19 relevant vNEXT rules
 against the real graph and the candidate sidecar; all pass. The candidate is
-[`rtmo-body7.yaml`](rtmo-body7.yaml).
+[`rtmo-body7.yaml`](../rtmo-body7.yaml).
 
 ### Preprocessing: `BottomupResize` vs spec letterbox
 
@@ -123,3 +123,5 @@ The full-frame `fit` method reproduces mmpose bit-exactly on all four images
 - The spec's **summary table** lists `fit`, and skellytracker implements it, but the detailed
   `input.resize` table/algorithm/unprojection/validation text still omits it. Those sections
   need to be added for the spec to be internally consistent.
+
+_Edited 2026-11-04 (main): link repair._

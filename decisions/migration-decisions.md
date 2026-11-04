@@ -2,7 +2,7 @@
 
 These are the decisions of the schema-3 migration (2026-10-21). The code, the contracts and the
 decision entries refer to them as D1 to D32. This table is a verbatim copy of section 1 of the
-migration plan. The plan is now a local working file and is not in git ([0038](0038-plans-local-only.md)).
+migration plan. The plan is now a local working file and is not in git ([0038](entries/0038-plans-local-only.md)).
 
 - "prompt §n" is a section of the exporter architecture prompt
   (`../RoboFlow-Exporter/plans/exporter-architecture-reimplementation-prompt.md`).
@@ -10,12 +10,12 @@ migration plan. The plan is now a local working file and is not in git ([0038](0
 
 | Plan section | Decision entry |
 |---|---|
-| §2 Target layout | [0021](0021-adopt-schema3-architecture.md) |
-| §4 skellybench plain-data API | [0022](0022-skellybench-exporter-split.md) |
-| §5.1 Worker flags, §5.5 Notes | [0023](0023-source-pass-and-notes.md) |
-| §5.3 Source pass reuse, §5.4 Raw export reuse | [0028](0028-raw-export-and-source-pass-reuse.md) |
-| §6 Published image workflow | [0030](0030-published-image-workflow.md), [0031](0031-per-checkpoint-layers-evidence.md) |
-| §7 Artifact contracts, §8 RTMO | [0025](0025-pose-export-only-and-rtmo.md) |
+| §2 Target layout | [0021](entries/0021-adopt-schema3-architecture.md) |
+| §4 skellybench plain-data API | [0022](entries/0022-skellybench-exporter-split.md) |
+| §5.1 Worker flags, §5.5 Notes | [0023](entries/0023-source-pass-and-notes.md) |
+| §5.3 Source pass reuse, §5.4 Raw export reuse | [0028](entries/0028-raw-export-and-source-pass-reuse.md) |
+| §6 Published image workflow | [0030](entries/0030-published-image-workflow.md), [0031](entries/0031-per-checkpoint-layers-evidence.md) |
+| §7 Artifact contracts, §8 RTMO | [0025](entries/0025-pose-export-only-and-rtmo.md) |
 
 Do not change a row. Record a new decision as a numbered entry in [README.md](README.md).
 

@@ -7,7 +7,7 @@
 - `plans/` is a local working folder. Git ignores it. Do not commit it.
 - The two tracked plans (`architecture-migration-PLAN.md`, `RESUME-schema3-PLAN.md`) left git in
   commit `dd46731`. Their last tracked state is in the commit before it.
-- The migration decisions D1 to D32 are in [migration-decisions.md](migration-decisions.md). It is a
+- The migration decisions D1 to D32 are in [migration-decisions.md](../migration-decisions.md). It is a
   verbatim copy of section 1 of the migration plan. Code, contracts and entries refer to these numbers.
 - `nms-tool-PLAN.md` (in-graph NMS variants) moved to `../freemocap/skellytracker/plans/`. It is out
   of scope here. It conflicts with [0008](0008-cut-nms-tail.md) and
@@ -24,3 +24,5 @@ refers to must be in a tracked file, so that a clone can resolve it.
 ## Not repeated
 
 - Do not link to `plans/` from a tracked file. Link to a decision entry.
+
+_Edited 2026-11-04 (main): link repair._

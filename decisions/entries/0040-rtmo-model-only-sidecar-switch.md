@@ -3,7 +3,7 @@
 **Status:** accepted, 2026-10-24 (user, M1 option (a), T5; questions S1 to S6 as recommended). Code:
 `pipeline/family.py`, `pipeline/orchestrator.py`, `rtmo/adapter.py`.
 Supersedes in part [0025](0025-pose-export-only-and-rtmo.md) and D6 in
-[migration-decisions.md](migration-decisions.md): the statement that the pose families "make fp32 and
+[migration-decisions.md](../migration-decisions.md): the statement that the pose families "make fp32 and
 fp16 artifacts and the sidecar". Amends the "Sidecar" section of
 [`pipeline/ARTIFACT_CONTRACT.md`](../../pipeline/ARTIFACT_CONTRACT.md).
 [0020](0020-rtmo-sidecar-contract.md) is not superseded. It stays the contract of `rtmo/sidecar.py`.
@@ -29,7 +29,7 @@ the pipeline writes no RTMO sidecar.
 6. `rtmo/adapter.py` sets `capabilities = {"accuracy": False, "performance": False, "sidecar": False}`.
    `sidecar_filename()`, `sidecar()` and `rtmo/sidecar.py` stay unchanged: the interface requires them,
    `rtmo/model_report.py` uses `decode_params`, `tests/test_rtmo.py` compares `build_sidecar` with the
-   committed example [`rtmo-coco17-body7.yaml`](rtmo-coco17-body7.yaml), and the later sidecar round
+   committed example [`rtmo-coco17-body7.yaml`](../rtmo-coco17-body7.yaml), and the later sidecar round
    uses them.
 7. A new family whose sidecar spec is pending sets `"sidecar": False` explicitly (AGENTS.md section 6).
    Do not write its sidecar on another path.
@@ -75,3 +75,5 @@ decision.
   misspelled key, not a missing key.
 - The skellybench text "The sidecar leaves out this model" (model pages, run-summary failure banner) is
   not correct for an accuracy family with `sidecar` False. No such family exists now.
+
+_Edited 2026-11-04 (main): link repair._

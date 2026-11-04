@@ -85,7 +85,7 @@ Measured with `scripts/onnx_coco_eval_dense.py` (modes `mmdet`, `spec_multilabel
 
 ## Spec alignment
 
-The updated skellytracker [`sidecar-spec.md`](../../../freemocap/skellytracker/specs/sidecar-spec.md)
+The updated skellytracker `sidecar-spec.md`
 now documents the RTMDet-person `boxes` + `scores` layout, host-side `selection: nms`, and
 input-size-dependent row counts. The sidecar writer follows that vNEXT example and rejects
 artifacts whose output names or tensor shapes cannot be described by it. The real skellytracker
@@ -105,3 +105,5 @@ absorbed it, and this layout replaced it, so the note was deleted. It is still i
 `DETECTOR_RESIZE` and `FAMILY_NMS` are constants checked by hand against the configs. The plan
 is for the export worker to resolve the upstream config in the container and write a
 `<stem>.preprocess.json`, so these come from the config instead.
+
+_Edited 2026-11-04 (main): link repair._
