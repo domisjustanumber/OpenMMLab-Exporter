@@ -22,6 +22,11 @@ matches ``-``. Each size id names its family, so ``--models`` needs no role flag
 its models in all families of ``FAMILY_PACKAGES``. ``--models`` with ``--sizes``, ``--detectors`` or
 ``--pose`` exits 2. An id or a pattern with no match exits 2 and lists the known ids.
 
+Hand-over: ``--handover`` calls :func:`pipeline.handover.run_handover` for the families of the selected
+models and exports nothing. The tool runs only for a family with a sidecar spec 2.0.0 writer
+(``capabilities["sidecar_writer"]``). It covers all sizes of the family, because one bundle is for one
+family. ``--handover ROOT`` replaces the default root ``plans/handover/``.
+
 Exit codes: 0 for success, 1 for a failed comparison, a lineage error, a claimed run ID or another
 condition that stops the run, 2 for invalid arguments.
 """
@@ -216,6 +221,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--render-reports", action="store_true",
                         help="render every HTML page again from the JSON reports, then exit (writes no JSON)")
     parser.add_argument("--dry-run", action="store_true", help="print the plan and change nothing")
+    parser.add_argument("--handover", nargs="?", const="", default=None, metavar="ROOT",
+                        help="write the local hand-over folder of each selected family with a sidecar spec 2.0.0 "
+                             "writer (fields.json, input B, the batch check, the vector runs, the draft sidecar); "
+                             "no export; ROOT replaces plans/handover; never runs pack")
     return parser
 
 
@@ -259,6 +268,13 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     for failed, message in checks:
         if failed:
             parser.error(message)
+    if args.handover is not None:
+        for flag, name in ((args.dry_run, "--dry-run"), (args.render_reports, "--render-reports"),
+                           (args.benchmark_only, "--benchmark-only"), (args.rebuild_docker, "--rebuild-docker"),
+                           (bool(args.benchmark_providers), "--benchmark-providers")):
+            if flag:
+                parser.error(f"--handover does not take {name}: it exports and benchmarks nothing")
+    args.handover_root = Path(args.handover).expanduser().resolve() if args.handover else None
     args.roles = [role for role, flag in (("detectors", args.detectors), ("pose", args.pose)) if flag] or list(FAMILY_PACKAGES)
     args.exports_root = Path(args.exports_root).expanduser().resolve()
     args.build_root = Path(args.build_root).expanduser().resolve()
@@ -397,6 +413,12 @@ def main(
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
+    if args.handover is not None:
+        from pipeline.handover import run_handover
+
+        families = list({id(adapter): adapter for adapter, _identity in pairs}.values())
+        return run_handover(families, exports_root=args.exports_root, coco_root=args.coco_root,
+                            handover_root=args.handover_root)
     specs = build_matrix(pairs, args.batch_sizes, args.precisions)
     if not specs:
         print("error: no artifacts selected", file=sys.stderr)

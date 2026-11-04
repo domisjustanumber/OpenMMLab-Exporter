@@ -241,3 +241,52 @@ def test_the_yolox_models_at_three_batches_give_36_specs() -> None:
         (size, batch, precision)
         for size in ("n", "t", "s", "m", "l", "x") for batch in (1, 2, 3) for precision in ("fp32", "fp16")}
     assert {spec.adapter.family for spec in specs} == {"yolox-person"}
+
+
+# --------------------------------------------------------------------------- --handover (plan item D5)
+
+
+@pytest.fixture
+def handover_calls(monkeypatch) -> list[tuple[list, dict]]:
+    import pipeline.handover
+
+    calls: list[tuple[list, dict]] = []
+
+    def fake_run_handover(adapters, **kwargs):
+        calls.append((list(adapters), kwargs))
+        return 0
+
+    monkeypatch.setattr(pipeline.handover, "run_handover", fake_run_handover)
+    return calls
+
+
+def test_handover_gives_the_families_of_the_selected_models(families, handover_calls, tmp_path) -> None:
+    argv = ["--handover", str(tmp_path / "root"), "--models", "fam-b-m-*,fam-a-l", "--exports-root",
+            str(tmp_path / "exports")]
+    assert export_all.main(argv, adapters=families) == 0
+    ((adapters, kwargs),) = handover_calls
+    assert adapters == [families[0], families[1]]  # one entry for each family, in family order
+    assert kwargs["handover_root"] == (tmp_path / "root").resolve()
+    assert kwargs["exports_root"] == (tmp_path / "exports").resolve()
+    assert not (tmp_path / "exports").exists()  # no export and no report
+
+
+def test_handover_without_a_root_uses_the_default(families, handover_calls) -> None:
+    assert export_all.parse_args(["--handover"]).handover_root is None
+    assert export_all.parse_args([]).handover is None
+    assert export_all.main(["--handover", "--models", "fam-c-*"], adapters=families) == 0
+    ((adapters, kwargs),) = handover_calls
+    assert adapters == [families[2]] and kwargs["handover_root"] is None and kwargs["coco_root"] is None
+
+
+@pytest.mark.parametrize("extra", [["--dry-run"], ["--render-reports"], ["--rebuild-docker"],
+                                   ["--benchmark-providers", "cpu"],
+                                   ["--benchmark-only", "--benchmark-providers", "cpu"]])
+def test_handover_refuses_the_flags_of_other_modes(extra, families, handover_calls) -> None:
+    assert export_all.main(["--handover", *extra], adapters=families) == 2
+    assert not handover_calls
+
+
+def test_handover_with_an_unknown_model_exits_2(families, handover_calls) -> None:
+    assert export_all.main(["--handover", "--models", "no-such-model"], adapters=families) == 2
+    assert not handover_calls

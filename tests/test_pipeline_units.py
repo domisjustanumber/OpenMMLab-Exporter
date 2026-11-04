@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
@@ -18,8 +19,33 @@ from pipeline.artifacts import ArtifactSpec, link_steps, publish_fp32, validate_
 from pipeline.decoders import UnknownDecoderError, build_decoder, decoder_provider
 from pipeline.errors import ArtifactContractError, LineageError
 from pipeline.family import check_adapter
-from pipeline.sidecar import check_artifact_hashes, discover_artifacts, sidecar_source, with_source
-from tests._pipeline_fakes import GPU_UUID, OTHER_UUID, FakeAdapter, Settings, make_dataset, write_graph
+from pipeline.sidecar import (
+    PIPELINE_KEYS,
+    SCHEMA_VERSION,
+    SidecarError,
+    assemble_sidecar,
+    batch_conversion_verdict,
+    batching_block,
+    build_family_sidecar,
+    check_sidecar_artifacts,
+    discover_artifacts,
+    graph_output_shapes,
+    handover_dir,
+    render_family_sidecar,
+    render_sidecar,
+    sidecar_source,
+    write_family_sidecar,
+)
+from tests._graphs import bottom_up_pose_graph
+from tests._pipeline_fakes import (
+    GPU_UUID,
+    OTHER_UUID,
+    FakeAdapter,
+    Settings,
+    make_dataset,
+    write_conversion_verdict,
+    write_graph,
+)
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -175,6 +201,24 @@ def test_contract_failure_raises(tmp_path: Path) -> None:
 # --------------------------------------------------------------------------- sidecar
 
 
+BATCHING = {"batch": 3, "batch_conversion": {"profile_id": "static-batch-v1"}}
+
+
+def test_graph_output_shapes_keep_numbers_and_give_minus_one_for_a_symbolic_dim(tmp_path: Path) -> None:
+    import onnx
+    from onnx import TensorProto, helper
+
+    static = onnx.load(str(bottom_up_pose_graph(tmp_path / "static.onnx", batch=3)))
+    assert graph_output_shapes(static) == [[3, -1, 5], [3, -1, 17, 3]]
+    symbolic = onnx.load(str(bottom_up_pose_graph(tmp_path / "symbolic.onnx", batch="N")))
+    assert graph_output_shapes(symbolic) == [[-1, -1, 5], [-1, -1, 17, 3]]
+    graph = helper.make_graph(
+        [], "g", [],
+        [helper.make_tensor_value_info("unset", TensorProto.FLOAT, [3, None]),
+         helper.make_tensor_value_info("no_shape", TensorProto.FLOAT, None)])
+    assert graph_output_shapes(helper.make_model(graph)) == [[3, -1], []]
+
+
 def test_sidecar_discovery_uses_the_adapter_stems_and_skips_blocked_and_invalid(tmp_path: Path) -> None:
     adapter = FakeAdapter(Settings())
     family = adapter.family_dir(tmp_path)
@@ -186,40 +230,292 @@ def test_sidecar_discovery_uses_the_adapter_stems_and_skips_blocked_and_invalid(
     found = discover_artifacts(adapter, family, blocked={"fake-det-nano_b3_fp32.onnx": "failed"})
     assert sorted((entry["identity"].size_key, entry["batch"], entry["precision"]) for entry in found) == [
         ("nano", 1, "fp32"), ("nano", 12, "fp16")]
+    by_batch = {entry["batch"]: entry for entry in found}
+    assert by_batch[1]["output_shapes"] == [[1, 6, 4], [1, 6]]
+    assert by_batch[12]["output_shapes"] == [[12, 6, 4], [12, 6]]
+
+
+def test_sidecar_discovery_filters_by_batch(tmp_path: Path) -> None:
+    adapter = FakeAdapter(Settings())
+    family = adapter.family_dir(tmp_path)
+    for batch in (1, 2, 3, 4):
+        write_graph(family / f"fake-det-nano_b{batch}_fp32.onnx", batch)
+    write_graph(family / "fake-det-medium_b3_fp16.onnx", 3)
+    found = discover_artifacts(adapter, family, batch=3)
+    assert sorted(Path(entry["path"]).name for entry in found) == [
+        "fake-det-medium_b3_fp16.onnx", "fake-det-nano_b3_fp32.onnx"]
+    assert {entry["batch"] for entry in found} == {3}
+    assert len(discover_artifacts(adapter, family)) == 5
 
 
 def test_sidecar_source_is_the_package_name_and_version() -> None:
     import importlib.metadata
-    import re
 
     source = sidecar_source()
     assert source == {"name": "openmmlab-exporter", "version": importlib.metadata.version("openmmlab-exporter")}
     assert re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", source["name"])  # V-common.identity-6
 
 
-def test_with_source_puts_source_after_the_schema_version() -> None:
-    document = with_source({"schema_version": "vNEXT", "model_id": "m", "sizes": {}})
-    assert list(document) == ["schema_version", "source", "model_id", "sizes"]
+def test_assemble_sidecar_writes_the_header_order_and_batching_after_input() -> None:
+    document = assemble_sidecar(
+        {"model_id": "m", "display_name": "M", "role": ["object_detector"], "input": {"name": "input"},
+         "outputs": [{"name": "boxes"}], "decode": {}, "sizes": {}},
+        batching=batching_block(batch_conversion=True))
+    assert list(document) == ["schema_version", "source", "model_id", "display_name", "role", "input", "batching",
+                              "outputs", "decode", "sizes"]
+    assert document["schema_version"] == SCHEMA_VERSION == "2.0.0"
     assert document["source"] == sidecar_source()
-    assert list(with_source({"model_id": "m"})) == ["source", "model_id"]
-    with pytest.raises(ValueError, match="must not write source"):
-        with_source({"schema_version": "vNEXT", "source": {"name": "x", "version": "1"}})
+    assert document["batching"] == BATCHING
 
 
-def _hash_document(**artifact) -> dict:
-    group = {"precision_artifacts": {"fp32": artifact}}
-    return {"sizes": {"nano": {"onnx": {"batch_artifacts": {"1": group}}}}}
+@pytest.mark.parametrize("key", PIPELINE_KEYS)
+def test_assemble_sidecar_refuses_a_key_that_the_pipeline_writes(key: str) -> None:
+    with pytest.raises(SidecarError, match=f"must not write {key}"):
+        assemble_sidecar({key: "x", "model_id": "m", "input": {"name": "input"}}, batching=BATCHING)
 
 
-def test_check_artifact_hashes_accepts_only_the_hash_of_the_found_file() -> None:
-    artifacts = [{"path": Path("family") / "a.onnx", "sha256": "1" * 64}]
-    check_artifact_hashes(_hash_document(filename="a.onnx", sha256="1" * 64), artifacts)
-    check_artifact_hashes({"model_id": "m"}, artifacts)  # a document with no sizes lists no artifact
-    for document in (_hash_document(filename="a.onnx"),  # no sha256
-                     _hash_document(filename="a.onnx", sha256="0" * 64),  # the placeholder
-                     _hash_document(filename="b.onnx", sha256="1" * 64)):  # a file that was not found
-        with pytest.raises(ValueError, match="does not have the sha256 of its file"):
-            check_artifact_hashes(document, artifacts)
+def test_assemble_sidecar_needs_an_input() -> None:
+    with pytest.raises(SidecarError, match="no input"):
+        assemble_sidecar({"model_id": "m"}, batching=BATCHING)
+
+
+def test_batching_block_needs_the_converts_verdict() -> None:
+    assert batching_block(batch_conversion=True) == BATCHING
+    with pytest.raises(SidecarError, match="V-common.sizes_and_artifacts-12"):
+        batching_block(batch_conversion=False)
+
+
+def _family_with_b3(tmp_path: Path) -> tuple[FakeAdapter, list[dict]]:
+    adapter = FakeAdapter(Settings())
+    family = adapter.family_dir(tmp_path)
+    write_graph(family / "fake-det-nano_b3_fp32.onnx", 3)
+    write_graph(family / "fake-det-nano_b3_fp16.onnx", 3, doc="fp16")
+    write_graph(family / "fake-det-nano_b1_fp32.onnx", 1)  # a verification batch
+    return adapter, discover_artifacts(adapter, family, batch=3)
+
+
+def _valid_document(adapter: FakeAdapter, artifacts: list[dict]) -> dict:
+    return assemble_sidecar(adapter.sidecar(artifacts), batching=BATCHING)
+
+
+def test_check_sidecar_artifacts_accepts_a_valid_document(tmp_path: Path) -> None:
+    adapter, artifacts = _family_with_b3(tmp_path)
+    document = _valid_document(adapter, artifacts)
+    check_sidecar_artifacts(document, artifacts, 3)
+    assert document["sizes"]["nano"]["onnx"]["output_shapes"] == [[3, 6, 4], [3, 6]]
+
+
+def _nano(document: dict) -> dict:
+    return document["sizes"]["nano"]
+
+
+def _fp32(document: dict) -> dict:
+    return _nano(document)["onnx"]["precision_artifacts"]["fp32"]
+
+
+_BREAKS = {
+    "no sizes": (lambda d: d.update(sizes={}), "V-common.sizes_and_artifacts-1"),
+    "size key": (lambda d: _nano(d).update(outputs=[]), "V-common.sizes_and_artifacts-3"),
+    "no size input": (lambda d: _nano(d).pop("input"), "V-common.sizes_and_artifacts-2"),
+    "size input key": (lambda d: _nano(d)["input"].update(normalization="none"), "V-common.sizes_and_artifacts-3"),
+    "size resize key": (lambda d: _nano(d)["input"]["resize"].update(method="letterbox"),
+                        "V-common.sizes_and_artifacts-3"),
+    "size batch axis": (lambda d: _nano(d)["input"]["shape"].__setitem__(0, 3), "V-common.sizes_and_artifacts-2"),
+    "size target_size": (lambda d: _nano(d)["input"]["resize"].update(target_size=[32, 32]),
+                         "V-common.sizes_and_artifacts-4"),
+    "batch_artifacts": (lambda d: _nano(d)["onnx"].update(batch_artifacts={}), "removed key batch_artifacts"),
+    "onnx key": (lambda d: _nano(d)["onnx"].update(dynamic=False), "V-format.composition-5"),
+    "no precision": (lambda d: _nano(d)["onnx"].update(precision_artifacts={}), "V-common.sizes_and_artifacts-5"),
+    "precision key": (lambda d: _nano(d)["onnx"]["precision_artifacts"].update(int8=dict(_fp32(d))),
+                      "V-common.sizes_and_artifacts-6"),
+    "no filename": (lambda d: _fp32(d).pop("filename"), "V-common.sizes_and_artifacts-7"),
+    "url only": (lambda d: _fp32(d).update(url="https://example.invalid/a.zip"), "V-common.sizes_and_artifacts-7"),
+    "batch segment": (lambda d: _fp32(d).update(filename="fake-det-nano_fp32.onnx"), "batch segment _b3_"),
+    "not found": (lambda d: _fp32(d).update(filename="fake-det-medium_b3_fp32.onnx"), "not a valid artifact"),
+    "verification batch": (lambda d: _fp32(d).update(filename="fake-det-nano_b1_fp32.onnx"), "batch segment _b3_"),
+    "wrong precision": (lambda d: _fp32(d).update(filename="fake-det-nano_b3_fp16.onnx"), "not batch 3 fp32"),
+    "no sha256": (lambda d: _fp32(d).pop("sha256"), "V-common.sizes_and_artifacts-9"),
+    "upper hex": (lambda d: _fp32(d).update(sha256=_fp32(d)["sha256"].upper()), "V-common.sizes_and_artifacts-9"),
+    "placeholder": (lambda d: _fp32(d).update(sha256="0" * 64), "V-common.sizes_and_artifacts-11"),
+    "other hash": (lambda d: _fp32(d).update(sha256="1" * 64), "V-common.sizes_and_artifacts-10"),
+    "no output_shapes": (lambda d: _nano(d)["onnx"].pop("output_shapes"), "V-common.sizes_and_artifacts-8"),
+    "output count": (lambda d: _nano(d)["onnx"].update(output_shapes=[[3, 6, 4]]), "V-common.sizes_and_artifacts-8"),
+    "dim 0": (lambda d: _nano(d)["onnx"].update(output_shapes=[[1, 6, 4], [1, 6]]), "dim 0 = 3"),
+    "outputs shape": (lambda d: _nano(d)["onnx"].update(output_shapes=[[3, 6, 5], [3, 6]]), "does not fit"),
+    "graph shapes": (lambda d: _nano(d)["onnx"].update(output_shapes=[[3, 7, 4], [3, 7]]), "the graph of"),
+    "batching.batch": (lambda d: d["batching"].update(batch=1), "batching.batch is 1"),
+}
+
+
+@pytest.mark.parametrize("name", sorted(_BREAKS))
+def test_check_sidecar_artifacts_refuses_each_broken_rule(tmp_path: Path, name: str) -> None:
+    adapter, artifacts = _family_with_b3(tmp_path)
+    document = _valid_document(adapter, artifacts)
+    change, message = _BREAKS[name]
+    change(document)
+    with pytest.raises(SidecarError, match=re.escape(message)):
+        check_sidecar_artifacts(document, artifacts, 3)
+
+
+def test_check_sidecar_artifacts_refuses_precisions_with_different_output_shapes(tmp_path: Path) -> None:
+    adapter, artifacts = _family_with_b3(tmp_path)
+    document = _valid_document(adapter, artifacts)
+    fp16 = next(entry for entry in artifacts if entry["precision"] == "fp16")
+    fp16["output_shapes"] = [[3, -1, 4], [3, -1]]
+    with pytest.raises(SidecarError, match=r"fp16: the graph of fake-det-nano_b3_fp16\.onnx"):
+        check_sidecar_artifacts(document, artifacts, 3)
+
+
+def test_check_sidecar_artifacts_refuses_files_of_another_size(tmp_path: Path) -> None:
+    import copy
+
+    adapter, _artifacts = _family_with_b3(tmp_path)
+    family = adapter.family_dir(tmp_path)
+    write_graph(family / "fake-det-medium_b3_fp32.onnx", 3)
+    write_graph(family / "fake-det-medium_b3_fp16.onnx", 3, doc="fp16")
+    artifacts = discover_artifacts(adapter, family, batch=3)
+    document = _valid_document(adapter, artifacts)
+    check_sidecar_artifacts(document, artifacts, 3)
+    by_name = {Path(entry["path"]).name: entry for entry in artifacts}
+
+    mixed = copy.deepcopy(document)
+    mixed["sizes"]["nano"]["onnx"]["precision_artifacts"]["fp16"] = {
+        "filename": "fake-det-medium_b3_fp16.onnx", "sha256": by_name["fake-det-medium_b3_fp16.onnx"]["sha256"]}
+    with pytest.raises(SidecarError, match="another model size"):
+        check_sidecar_artifacts(mixed, artifacts, 3)
+
+    shared = copy.deepcopy(document)
+    shared["sizes"]["medium"] = copy.deepcopy(shared["sizes"]["nano"])
+    with pytest.raises(SidecarError, match=r"the model size of sizes\.nano"):
+        check_sidecar_artifacts(shared, artifacts, 3)
+
+
+def test_render_sidecar_quotes_the_schema_version_and_writes_no_aliases() -> None:
+    import yaml
+
+    shape = [3, 6]
+    document = {"schema_version": SCHEMA_VERSION, "source": sidecar_source(), "a": shape, "b": shape}
+    text = render_sidecar(document)
+    assert text.startswith("---\n")
+    assert 'schema_version: "2.0.0"' in text.splitlines()
+    loaded = yaml.safe_load(text)
+    assert loaded["schema_version"] == "2.0.0"
+    assert isinstance(loaded["schema_version"], str)
+    assert "&id" not in text and "*id" not in text
+    assert list(loaded) == ["schema_version", "source", "a", "b"]
+
+
+def test_write_family_sidecar_writes_lf_utf8_without_a_bom(tmp_path: Path) -> None:
+    import yaml
+
+    adapter, _artifacts = _family_with_b3(tmp_path)
+    path, reason = write_family_sidecar(adapter, tmp_path, batch_conversion=True)
+    assert reason is None
+    assert path == adapter.family_dir(tmp_path) / "fake-det.yaml"
+    data = path.read_bytes()
+    assert not data.startswith(b"\xef\xbb\xbf")
+    assert b"\r\n" not in data
+    assert b'\nschema_version: "2.0.0"\n' in data
+    document = yaml.safe_load(data.decode("utf-8"))
+    assert list(document)[:2] == ["schema_version", "source"]
+    assert list(document).index("batching") == list(document).index("input") + 1
+    assert sorted(document["sizes"]["nano"]["onnx"]["precision_artifacts"]) == ["fp16", "fp32"]
+    text, reason = render_family_sidecar(adapter, tmp_path, batch_conversion=True)
+    assert reason is None
+    assert text.encode("utf-8") == data
+
+
+def test_build_family_sidecar_without_the_verdict_writes_nothing_and_calls_no_writer(tmp_path: Path) -> None:
+    adapter, _artifacts = _family_with_b3(tmp_path)
+    adapter.sidecar = lambda _artifacts: pytest.fail("the writer must not run without the verdict")
+    document, reason = build_family_sidecar(adapter, tmp_path, batch_conversion=False)
+    assert document is None
+    assert "converts" in reason
+    path, reason = write_family_sidecar(adapter, tmp_path, batch_conversion=False)
+    assert path is None
+    assert "V-common.sizes_and_artifacts-12" in reason
+    assert not (adapter.family_dir(tmp_path) / "fake-det.yaml").exists()
+
+
+def test_build_family_sidecar_without_artifacts_returns_the_reason(tmp_path: Path) -> None:
+    document, reason = build_family_sidecar(FakeAdapter(Settings()), tmp_path, batch_conversion=True)
+    assert document is None
+    assert reason == "no valid artifacts of batch 3"
+
+
+def test_build_family_sidecar_refuses_a_draft_writer(tmp_path: Path) -> None:
+    adapter, _artifacts = _family_with_b3(tmp_path)
+    adapter.capabilities["sidecar_writer"] = False
+    adapter.sidecar = lambda _artifacts: pytest.fail("the pipeline called a draft writer")
+    with pytest.raises(ValueError, match="draft sidecar writer"):
+        build_family_sidecar(adapter, tmp_path, batch_conversion=True)
+
+
+@pytest.mark.parametrize("key", PIPELINE_KEYS)
+def test_build_family_sidecar_refuses_an_adapter_that_writes_a_pipeline_key(tmp_path: Path, key: str) -> None:
+    adapter, _artifacts = _family_with_b3(tmp_path)
+    original = adapter.sidecar
+    adapter.sidecar = lambda artifacts: {key: "x", **original(artifacts)}
+    with pytest.raises(SidecarError, match=f"must not write {key}"):
+        build_family_sidecar(adapter, tmp_path, batch_conversion=True)
+
+
+def test_build_family_sidecar_refuses_a_null_and_a_wrong_model_id(tmp_path: Path) -> None:
+    adapter, _artifacts = _family_with_b3(tmp_path)
+    original = adapter.sidecar
+    adapter.sidecar = lambda artifacts: {**original(artifacts), "decode": {"selection": None}}
+    with pytest.raises(SidecarError, match=r"sidecar\.decode\.selection is null"):
+        build_family_sidecar(adapter, tmp_path, batch_conversion=True)
+    adapter.sidecar = lambda artifacts: {**original(artifacts), "model_id": "other"}
+    with pytest.raises(SidecarError, match="V-common.identity-1"):
+        build_family_sidecar(adapter, tmp_path, batch_conversion=True)
+
+
+def test_batch_conversion_verdict_reads_the_batch_check_output(tmp_path: Path, monkeypatch) -> None:
+    import pipeline.sidecar as sidecar_module
+
+    assert batch_conversion_verdict("m", handover_root=tmp_path)[0] == "missing"
+    write_conversion_verdict(tmp_path, "m")
+    verdict, detail = batch_conversion_verdict("m", handover_root=tmp_path)
+    assert verdict == "converts"
+    assert "static-batch-v1" in detail
+    monkeypatch.setattr(sidecar_module, "HANDOVER_ROOT", tmp_path)
+    assert batch_conversion_verdict("m")[0] == "converts"
+    assert handover_dir("m") == tmp_path / "model-m@openmmlab-exporter"
+
+    folder = write_conversion_verdict(tmp_path, "n", "to run", "missing-verification-batch")
+    verdict, detail = batch_conversion_verdict("n")
+    assert verdict == "to run"
+    assert "missing-verification-batch" in detail
+    assert str(tmp_path) not in detail  # no local path in the run summary
+    monkeypatch.setattr(sidecar_module, "HANDOVER_ROOT", REPO / "plans" / "handover")
+    assert batch_conversion_verdict("no-such-model") == (
+        "missing", "no batch-conversion check output in "
+                   "plans/handover/model-no-such-model@openmmlab-exporter/payload/batch")
+    monkeypatch.setattr(sidecar_module, "HANDOVER_ROOT", tmp_path)
+    write_conversion_verdict(tmp_path, "d", "does not convert")
+    assert batch_conversion_verdict("d")[0] == "does not convert"
+
+    (folder / "conversion.yaml").write_text('{"batching": {"batch_conversion": {"profile_id": "other"}}}',
+                                            encoding="utf-8")
+    assert batch_conversion_verdict("n")[0] == "unreadable"
+    (folder / "conversion.yaml").unlink()
+    (folder / "report.json").write_text('{"batch_conversion": "converts"}', encoding="utf-8")
+    verdict, detail = batch_conversion_verdict("n")
+    assert verdict == "unreadable"
+    assert "conversion.yaml is missing" in detail
+
+
+def test_sidecar_skip_reason_checks_sidecar_then_the_writer_then_the_verdict(tmp_path: Path, monkeypatch) -> None:
+    import pipeline.sidecar as sidecar_module
+    from pipeline.orchestrator import sidecar_skip_reason
+
+    monkeypatch.setattr(sidecar_module, "HANDOVER_ROOT", tmp_path)
+    assert "decision 0050" in sidecar_skip_reason(FakeAdapter(Settings(), sidecar=False, sidecar_writer=False))
+    assert "sidecar_writer" in sidecar_skip_reason(FakeAdapter(Settings(), sidecar_writer=False))
+    assert "'missing'" in sidecar_skip_reason(FakeAdapter(Settings()))
+    write_conversion_verdict(tmp_path, "fake-det")
+    assert sidecar_skip_reason(FakeAdapter(Settings())) is None
 
 
 # --------------------------------------------------------------------------- decoders, image, interface
@@ -273,6 +569,15 @@ def test_lookup_weights_index_is_read_only(monkeypatch) -> None:
 def test_fake_adapter_satisfies_the_interface() -> None:
     assert check_adapter(FakeAdapter(Settings())) == []
     assert check_adapter(FakeAdapter(Settings(), sidecar=False)) == []
+    assert check_adapter(FakeAdapter(Settings(), sidecar=False, sidecar_writer=False)) == []
+
+
+def test_check_adapter_reports_a_sidecar_with_a_draft_writer() -> None:
+    message = ("capabilities['sidecar'] is True but capabilities['sidecar_writer'] is False: "
+               "the run does not call a draft sidecar writer")
+    assert check_adapter(FakeAdapter(Settings(), sidecar=True, sidecar_writer=False)) == [message]
+    assert check_adapter(FakeAdapter(Settings(), sidecar_writer=None)) == [message]  # both take their defaults
+    assert check_adapter(FakeAdapter(Settings(), sidecar=False, sidecar_writer=None)) == []
 
 
 def test_has_takes_the_default_of_a_capability_that_the_adapter_does_not_declare() -> None:
@@ -283,6 +588,7 @@ def test_has_takes_the_default_of_a_capability_that_the_adapter_does_not_declare
                "sidecar") is False
     assert has(SimpleNamespace(), "accuracy") is False
     assert has(SimpleNamespace(), "sidecar") is True
+    assert has(SimpleNamespace(), "sidecar_writer") is False
     with pytest.raises(KeyError):
         has(SimpleNamespace(capabilities={}), "unknown")
 

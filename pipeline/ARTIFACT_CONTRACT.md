@@ -59,6 +59,16 @@ does not contain family rules.
 ## Reuse and replacement
 
 - Validate an existing artifact before you reuse it.
+- A reused published fp32 must have the `raw_sha256` of its creation record
+  (`build/raw/<stem>.creation.json`). A difference stops the run (`LineageError`). `--force` replaces
+  the file ([ADR-04Q8](../decisions/entries/04Q8-accuracy-gates-and-reuse.md), item 6).
+- When the export key differs, the run exports the fp32 again and converts its fp16 child again. It
+  also converts the fp16 child on disk again when the run requests only fp32
+  ([ADR-04Q8](../decisions/entries/04Q8-accuracy-gates-and-reuse.md), item 6).
+- When there is no creation record, or the checkpoint is not in the image weights label, the run
+  reuses the published fp32 with no export-key check and warns. Without a creation record, the run
+  also cannot do the `raw_sha256` check. `--force` makes the file again
+  ([ADR-04Q8](../decisions/entries/04Q8-accuracy-gates-and-reuse.md), item 6).
 - `--force` makes a fresh raw export, publishes again, converts fp16 again and supersedes the old
   model reports (D27).
 - `--force` on fp32 also makes again the fp16 child that is on disk.
@@ -68,23 +78,108 @@ does not contain family rules.
 
 ## Sidecar
 
-- Each run writes the sidecar of each family after the model reports, also for an export-only
-  family, unless the adapter sets `capabilities["sidecar"]` to False.
-- `capabilities["sidecar"]` is optional. The default is True. An adapter sets it to False while the
-  sidecar spec of its family is pending (decision 0050). Then the run writes no sidecar for that
-  family and gives a warning in the run summary. Today every family sets it to False. The run does not remove a sidecar of an earlier run.
-- An adapter with `sidecar` False keeps `sidecar_filename()` and `sidecar()`. The pipeline does not
-  call them to write a file.
+The sidecar follows the skellytracker sidecar spec 2.0.0 (`specs/model-sidecar/` of the skellytracker
+checkout). The spec is normative ([ADR-9JQK](../decisions/entries/9JQK-sidecar-spec-2-0-0-writers.md)).
+
+### When the run writes a sidecar
+
+- Two capabilities control the sidecar. Both are optional.
+  - `capabilities["sidecar"]`: the default is True. An adapter sets it to False while the sidecar
+    intake of its family does not have the verdict `describes`
+    ([ADR-0050](../decisions/entries/0050-no-sidecar-while-spec-pending.md)). Today every family
+    sets it to False.
+  - `capabilities["sidecar_writer"]`: the default is False. True means that `adapter.sidecar()`
+    follows spec 2.0.0. False means a draft writer (the pre-2.0.0 form). The pipeline never calls a
+    draft writer. `check_adapter` reports an adapter with `sidecar` True and `sidecar_writer` False
+    ([ADR-9JQK](../decisions/entries/9JQK-sidecar-spec-2-0-0-writers.md)).
+- `yolox-person` and `rtmw-wholebody133` set `sidecar_writer` to True. `rtmdet-person`,
+  `rtmo-coco17-body7`, `rtmpose-halpe26` and `dwpose-wholebody133-ubody` have draft writers.
+- The run writes the sidecar of a family after the model reports, also for an export-only family.
+  `pipeline.orchestrator.sidecar_skip_reason` makes three checks, in this order:
+  1. `sidecar` is True. Else the reason is `NO_SIDECAR_REASON`.
+  2. `sidecar_writer` is True. Else the reason is `DRAFT_WRITER_REASON`.
+  3. The batch-conversion verdict is `converts`. Else the reason is `NO_CONVERSION_REASON`, with the
+     verdict and its detail.
+- When a check fails, the run writes no sidecar and gives the reason in the run summary. `--dry-run`
+  prints the same reason. When the sidecar file of an earlier run is in the family folder, the run
+  also gives `EARLIER_SIDECAR_REASON`. The run does not remove a sidecar of an earlier run.
+- An adapter keeps `sidecar_filename()` and `sidecar()` also when the run does not call them.
+
+### The batch-conversion verdict
+
+- `pipeline.sidecar.batch_conversion_verdict(model_id)` reads the output of the hand-over batch check
+  in `plans/handover/model-<model_id>@openmmlab-exporter/payload/batch/`
+  ([ADR-3Y2Y](../decisions/entries/3Y2Y-verification-batches-and-handover.md)). `model_id` is the stem
+  of `adapter.sidecar_filename()`.
+- The verdict is `converts` only when `conversion.yaml` names the profile `static-batch-v1`. Else the
+  verdict comes from `report.json`, or it is `missing` or `unreadable`.
+- A batch 3 sidecar without `batching.batch_conversion` is invalid
+  (`V-common.sizes_and_artifacts-12`). Thus the writer refuses to build a sidecar without the verdict
+  `converts`, and it returns the reason.
+
+### Artifacts
+
 - The pipeline finds the artifacts by the adapter stems, for each identity, precision and batch.
 - It checks each artifact with `adapter.validate_artifact` and lists only the valid ones. It skips an
   empty file and a graph that it cannot read, and it logs a warning for each skipped file.
 - It leaves out an artifact whose accuracy comparison failed, and every artifact made from it.
-- `adapter.sidecar(entries)` builds the content. The pipeline writes it as YAML to
-  `<family dir>/<adapter.sidecar_filename()>`.
-- The adapter writes `filename` and `sha256` for each precision artifact. The hash is the `sha256` of
-  the entry. The adapter does not write `source`.
-- The pipeline adds the top-level `source` (`name` and `version` of this package) after
-  `schema_version`. Before it writes the file, it checks that each artifact has the `sha256` of a file
-  that it found. A failed check stops the run (decision 0042).
+- A sidecar lists only batch 3 (`pipeline.sidecar.PUBLISHED_BATCH`). The verification batches 1, 2
+  and 4 stay in the family folder, but the sidecar does not list them
+  ([ADR-3Y2Y](../decisions/entries/3Y2Y-verification-batches-and-handover.md)).
+- Each entry that `adapter.sidecar()` gets has `identity`, `batch`, `precision`, `path`, `sha256` and
+  `output_shapes` (`pipeline.family.SidecarArtifact`). `output_shapes` has one list for each graph
+  output, in graph order. A dim that is not a number is -1.
+
+### Content
+
+- `adapter.sidecar(entries)` returns the document without `schema_version`, `source` and `batching`.
+  The document has `input`, no `null` value, and a `model_id` equal to the stem of
+  `adapter.sidecar_filename()` (`V-common.identity-1`).
+- Each size has only `input` (`shape`, `resize.target_size`) and `onnx`. `onnx` has only
+  `precision_artifacts` and `output_shapes`. The adapter writes `filename` and `sha256` for each
+  precision artifact at `sizes.<size>.onnx.precision_artifacts.<precision>`. The hash is the `sha256`
+  of the entry.
+- The pipeline adds three keys. An adapter that writes one of them gets `SidecarError`:
+  - `schema_version: "2.0.0"`, in double quotes (`V-format.versioning-1`).
+  - `source` (`name` and `version` of this package), after `schema_version`.
+  - `batching: {batch: 3, batch_conversion: {profile_id: static-batch-v1}}`, directly after `input`.
+- The order of the file is `schema_version`, `source`, then the adapter keys in their order, with
+  `batching` after `input`.
+
+### Check before the write
+
+`pipeline.sidecar.check_sidecar_artifacts` checks the document against the files that the pipeline
+found ([ADR-9JQK](../decisions/entries/9JQK-sidecar-spec-2-0-0-writers.md)).
+
+For each `sizes.<size>`:
+
+- The entry has only `input` and `onnx`. `input` has only `shape` and `resize`, and `resize` has only
+  `target_size` (`V-common.sizes_and_artifacts-3`).
+- `input.shape` has `-1` as its batch axis (`-2`). `input.shape[2:4]` is equal to
+  `input.resize.target_size` (`-4`).
+- `onnx` has only `precision_artifacts` and `output_shapes`. The removed key `batch_artifacts` fails.
+- All files of the size belong to one model size. Two sizes do not use the files of one model size.
+
+For each `sizes.<size>.onnx.precision_artifacts.<precision>`:
+
+- `filename` names a valid file of batch 3 and of that precision, with `_b3_` in the name. A file that
+  the pipeline did not find fails.
+- `sha256` is 64 lowercase hex characters (`V-common.sizes_and_artifacts-9`), equal to the hash of
+  the file (`-10`) and not the placeholder of 64 zeros (`-11`).
+- `output_shapes` has one shape for each output, with dim 0 equal to 3. It is equal to the graph
+  output shapes of each precision of the size.
+
+The check does not examine the other keys of the document. The skellytracker intake validates the
+full document.
+
+A failed check raises `SidecarError` and stops the run, because only a writer defect can cause it.
+
+### File
+
+- The pipeline writes the YAML to `<family dir>/<adapter.sidecar_filename()>`, as UTF-8 with LF line
+  endings and no byte order mark (`V-format.composition-3`). The file starts with `---`. It has no
+  YAML anchor and no alias.
+- `render_family_sidecar` returns the same text and writes nothing. The hand-over tool uses it for
+  the draft sidecar in `plans/handover/`.
 - Do not edit the sidecar by hand.
 - A pre-schema-3 artifact that breaks the contract is not in the sidecar. Make it again with `--force`.

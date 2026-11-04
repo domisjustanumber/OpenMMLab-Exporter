@@ -33,7 +33,7 @@ from exporter.models import MMDEPLOY_DIR
 FAMILY = "yolox-person"
 FAMILY_DISPLAY_NAME = "YOLOX Person"
 SIDECAR_FILENAME = "yolox-person.yaml"
-"""The interface needs the name. The run does not write the file while the spec is pending (0050)."""
+"""The sidecar file name. Its stem is the 2.0.0 ``model_id`` (9JQK). The run does not write the file yet (0050)."""
 FAMILY_BRANCH = Path("detectors/object_detectors/yolox-person")
 """The family directory under the exports root."""
 

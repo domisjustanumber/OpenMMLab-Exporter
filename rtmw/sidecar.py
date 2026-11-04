@@ -1,17 +1,32 @@
-"""The ``rtmw-wholebody133.yaml`` sidecar content (skellytracker vNEXT spec).
+"""The ``rtmw-wholebody133.yaml`` sidecar content (sidecar spec 2.0.0).
 
 This module uses ASD-STE100 Simplified Technical English.
 
-``build_sidecar`` returns plain data. It does not scan a directory and does not write a file. The
-caller gives the list of valid artifacts: each entry has ``identity``, ``batch``, ``precision``,
-``path`` and ``sha256``. The function reads the graph of each path with ``onnx`` to get the input
-name, the data types and the output shapes.
+The spec is ``specs/model-sidecar/`` of the skellytracker checkout. It is normative.
 
-The sidecar declares the shared contract of the family: input, batching, outputs, the pose block
-(133 keypoints, SimCC decode) and the overlay block. It also lists every size, batch and precision
-artifact, with the ``sha256`` of the file. The pipeline adds the top-level ``source`` (decision
-0042). Pose decode is under ``pose.decode``; the sidecar has no top-level ``decode``. The rules are
-in decisions 0004 and 0019.
+``build_sidecar`` returns plain data. It does not scan a directory and does not write a file. The
+pipeline gives the valid artifacts of the published batch (``pipeline.family.SidecarArtifact``):
+each entry has ``identity``, ``batch``, ``precision``, ``path``, ``sha256`` and ``output_shapes``.
+The function reads the graph of each path with ``onnx`` to get the input name and the data types.
+
+The function returns the document without ``schema_version``, ``source`` and ``batching``. The
+pipeline adds these three keys (``pipeline.sidecar``). The top-level keys are ``model_id``,
+``display_name``, ``role``, ``input``, ``outputs``, ``pose``, ``overlay`` and ``sizes``, in this order.
+The sidecar has no top-level ``decode``: the pose decode is ``pose.decode``.
+
+The ``model_id`` is ``rtmw-wholebody133`` (decision 0039). The values follow the upstream mmpose
+v1.3.2 test pipeline (decisions 0004 and 0019):
+
+- ``input``: RGB, ``normalization: imagenet``, ``affine_person_crop`` with expand ratio 1.25, the
+  aspect fix and pad value 0.
+- ``outputs``: ``simcc_x`` and ``simcc_y``, 133 keypoints on axis 1. They have no family ``shape``,
+  because the bin counts change with the input size.
+- ``pose``: top-down single person, ``geometry: 2d``, the 133 COCO-WholeBody names inline, one
+  skeleton ``wholebody`` and ``decode.method: simcc``. There is no visibility field (decision 0041).
+- ``overlay``: the skeleton ``wholebody`` and three groups with explicit edge lists.
+
+The host normalizer of this package has the name ``imagenet_rgb``. Only this module maps it to the
+spec value ``imagenet``.
 """
 
 from __future__ import annotations
@@ -24,12 +39,22 @@ import onnx
 
 from . import preprocess
 from .contract import OUTPUT_NAMES
-from .identity import FAMILY, FAMILY_DISPLAY_NAME, KEYPOINT_COUNT, RtmwIdentity
+from .identity import FAMILY, FAMILY_DISPLAY_NAME, KEYPOINT_COUNT, SIDECAR_FILENAME
 from .keypoints import WHOLEBODY133_EDGES, WHOLEBODY133_TRACKED_POINTS, edge_names, overlay_groups
 
-# The skellytracker spec revision this writer targets. "vNEXT" is the placeholder of the spec until
-# skellytracker releases the revision. Change it here and in the other adapters together.
-SCHEMA_VERSION = "vNEXT"
+PRECISION_ORDER = ("fp32", "fp16")
+"""The order of the precision keys in ``input.dtype``, ``outputs[].dtype`` and ``precision_artifacts``."""
+
+SKELETON_NAME = "wholebody"
+"""The name of the one ``pose.connections`` entry. ``overlay.skeleton`` names it."""
+
+CROP_PAD_VALUE = 0
+"""``crop_policy.pad_value``. mmpose 1.3.2 ``TopdownAffine`` calls ``cv2.warpAffine`` with the
+default border (constant 0): ``mmpose/datasets/transforms/topdown_transforms.py:117-118``."""
+
+# The spec ``imagenet`` statistics in R, G, B order (pre/normalization.md, Behaviour).
+_SPEC_IMAGENET_MEAN = (123.675, 116.28, 103.53)
+_SPEC_IMAGENET_STD = (58.395, 57.12, 57.375)
 
 BODY_COLOR = [0, 200, 83]
 LEFT_HAND_COLOR = [0, 130, 200]
@@ -37,139 +62,117 @@ RIGHT_HAND_COLOR = [255, 82, 82]
 KEYPOINT_COLOR = [0, 183, 235]
 
 
-class SidecarError(Exception):
+class SidecarError(ValueError):
     """The artifacts do not make a valid sidecar."""
 
 
+# The element types that the spec allows for input.dtype and outputs[].dtype.
 _DTYPE_NAMES = {
     onnx.TensorProto.FLOAT: "float32",
     onnx.TensorProto.FLOAT16: "float16",
     onnx.TensorProto.UINT8: "uint8",
-    onnx.TensorProto.INT32: "int32",
-    onnx.TensorProto.INT64: "int64",
-    onnx.TensorProto.BOOL: "bool",
-    onnx.TensorProto.DOUBLE: "float64",
+    onnx.TensorProto.INT8: "int8",
 }
 
 
-def _dtype_name(elem_type: int) -> str:
-    return _DTYPE_NAMES.get(elem_type, f"tensor_type_{elem_type}")
-
-
-def _shape_list(value_info: Any) -> list[int]:
-    """The shape with ``-1`` for a dynamic dimension."""
-    dims: list[int] = []
-    for dim in value_info.type.tensor_type.shape.dim:
-        dims.append(dim.dim_value if dim.HasField("dim_value") else -1)
-    return dims
+def _dtype_name(path: Path, what: str, elem_type: int) -> str:
+    # V-common.input-2 and V-common.outputs-2: the values are float32, float16, uint8 or int8.
+    name = _DTYPE_NAMES.get(elem_type)
+    if name is None:
+        raise SidecarError(f"{path.name}: {what} has the element type "
+                           f"{onnx.TensorProto.DataType.Name(elem_type)}, which the spec does not allow")
+    return name
 
 
 def _graph_contract(path: Path) -> dict[str, Any]:
-    """Read ``input_name``, ``input_dtype`` and the dtype and shape of each output."""
+    """Read the input name, the input dtype and the output dtypes of one graph."""
     graph = onnx.load(str(path), load_external_data=False).graph
     initializers = {initializer.name for initializer in graph.initializer}
     inputs = [value for value in graph.input if value.name not in initializers]
     if len(inputs) != 1:
         raise SidecarError(f"{path.name}: expected exactly 1 graph input, found {len(inputs)}")
-    if not graph.output:
-        raise SidecarError(f"{path.name}: graph has no outputs")
+    names = [value.name for value in graph.output]
+    if names != list(OUTPUT_NAMES):
+        # The order matters: onnx.output_shapes follows the graph output order.
+        raise SidecarError(f"{path.name}: RTMW outputs {names} are not the required SimCC layout "
+                           f"({' + '.join(OUTPUT_NAMES)}); re-export")
     return {
         "input_name": inputs[0].name,
-        "input_dtype": _dtype_name(inputs[0].type.tensor_type.elem_type),
-        "outputs": {
-            value.name: {
-                "dtype": _dtype_name(value.type.tensor_type.elem_type),
-                "shape": _shape_list(value),
-            }
+        "input_dtype": _dtype_name(path, f"input {inputs[0].name!r}", inputs[0].type.tensor_type.elem_type),
+        "output_dtypes": {
+            value.name: _dtype_name(path, f"output {value.name!r}", value.type.tensor_type.elem_type)
             for value in graph.output
         },
     }
 
 
-def _check_outputs(path: Path, outputs: Mapping[str, Any]) -> None:
-    if set(outputs) != set(OUTPUT_NAMES):
-        raise SidecarError(
-            f"{path.name}: RTMW outputs {list(outputs)} are not the required SimCC layout "
-            f"({' + '.join(OUTPUT_NAMES)}); re-export"
-        )
+def spec_normalization() -> str:
+    """Return the spec ``input.normalization`` value of the host normalizer: ``imagenet``.
+
+    Raise :class:`SidecarError` when the host constants are not the spec ``imagenet`` mode with
+    ``color_format: rgb``.
+    """
+    if (preprocess.NORMALIZATION, preprocess.COLOR_FORMAT) != ("imagenet_rgb", "rgb"):
+        raise SidecarError(f"no spec normalization for {preprocess.NORMALIZATION!r} with color format "
+                           f"{preprocess.COLOR_FORMAT!r}")
+    if (tuple(preprocess.IMAGENET_RGB_MEAN), tuple(preprocess.IMAGENET_RGB_STD)) != (
+            _SPEC_IMAGENET_MEAN, _SPEC_IMAGENET_STD):
+        raise SidecarError("the host ImageNet statistics are not the spec imagenet statistics")
+    return "imagenet"
+
+
+def resize_block() -> dict[str, Any]:
+    """The family ``input.resize`` block. It has no ``target_size``: each size has its own."""
+    block = preprocess.resize_block()
+    # V-pre.resize.affine_person_crop-3: no pad_value, pad_position or rounding at the resize level.
+    block["crop_policy"] = {**block["crop_policy"], "pad_value": CROP_PAD_VALUE}
+    return block
 
 
 def _input_block(contracts: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
-    first = next(iter(contracts.values()))
+    first = contracts[next(iter(contracts))]
     return {
         "name": first["input_name"],
-        "dtype": {precision: contract["input_dtype"] for precision, contract in sorted(contracts.items())},
-        "layout": "NCHW",
+        "dtype": {precision: contract["input_dtype"] for precision, contract in contracts.items()},
         "color_format": preprocess.COLOR_FORMAT,
-        "normalization": preprocess.NORMALIZATION,
-        "resize": preprocess.resize_block(),
+        "normalization": spec_normalization(),
+        "resize": resize_block(),
     }
 
 
-def _output_blocks(contracts: Mapping[str, Mapping[str, Any]], names: Sequence[str]) -> list[dict[str, Any]]:
-    # The SimCC bin counts scale with the input size, so the family contract has no `shape` and no
-    # `rank`. `output_shapes` of a size has the real values.
+def _output_blocks(contracts: Mapping[str, Mapping[str, Any]]) -> list[dict[str, Any]]:
+    # The SimCC bin counts scale with the input size, so the family contract has no `shape`.
+    # `sizes.<size>.onnx.output_shapes` has the real values.
     return [
         {
             "name": name,
-            "dtype": {precision: c["outputs"][name]["dtype"] for precision, c in sorted(contracts.items())},
-            "semantic": "simcc_y" if name.lower().endswith("y") else "simcc_x",
+            "dtype": {precision: contract["output_dtypes"][name] for precision, contract in contracts.items()},
+            "semantic": name,  # the graph output names are the semantics simcc_x and simcc_y
             "keypoint_axis": 1,
-            "keypoint_count": KEYPOINT_COUNT,
+            "keypoint_count": KEYPOINT_COUNT,  # V-post.pose.schema-8: equals len(pose.tracked_points)
         }
-        for name in names
+        for name in OUTPUT_NAMES
     ]
 
 
-def _sizes_block(
-    per_size: Mapping[str, Mapping[int, Mapping[str, Mapping[str, Any]]]],
-    identities: Mapping[str, RtmwIdentity],
-    names: Sequence[str],
-) -> dict[str, Any]:
-    sizes: dict[str, Any] = {}
-    for size_key, batches in sorted(per_size.items()):
-        identity = identities[size_key]
-        batch_artifacts: dict[str, Any] = {}
-        shapes_by_batch: dict[str, list[list[int]]] = {}
-        for batch, precisions in sorted(batches.items()):
-            batch_artifacts[str(batch)] = {
-                "precision_artifacts": {
-                    precision: {"filename": Path(entry["path"]).name, "sha256": entry["sha256"]}
-                    for precision, entry in sorted(precisions.items())
-                }
-            }
-            contract = _graph_contract(Path(precisions[sorted(precisions)[0]]["path"]))
-            shapes_by_batch[str(batch)] = [list(contract["outputs"][name]["shape"]) for name in names]
-        if len(batch_artifacts) > 1:
-            for batch_key, group in batch_artifacts.items():
-                group["output_shapes"] = shapes_by_batch[batch_key]
-        sizes[size_key] = {
-            "input": {
-                "shape": [-1, 3, identity.input_height, identity.input_width],
-                "resize": {"target_size": [identity.input_height, identity.input_width]},
-            },
-            "onnx": {"batch_artifacts": batch_artifacts},
-        }
-    return sizes
-
-
 def pose_block() -> dict[str, Any]:
-    """The sidecar ``pose`` block: top-down single person, 133 points, SimCC decode."""
+    """The sidecar ``pose`` block: top-down single person, 2d, 133 points, SimCC decode."""
     return {
         "estimator_type": "top_down_single_person",
-        "requires_object_detector": True,
+        "requires_object_detector": True,  # V-post.pose.schema-2
+        "geometry": "2d",  # V-post.pose.schema-1 and -9
         "landmark_schema": "COCO_WholeBody",
         "tracked_points": list(WHOLEBODY133_TRACKED_POINTS),
-        "connections": [{"name": "wholebody", "edges": edge_names(WHOLEBODY133_EDGES)}],
+        "connections": [{"name": SKELETON_NAME, "edges": edge_names(WHOLEBODY133_EDGES)}],
         "decode": {"method": "simcc"},
     }
 
 
 def overlay_block() -> dict[str, Any]:
-    """The sidecar ``overlay`` block: the skeleton and the colored groups."""
+    """The sidecar ``overlay`` block: the skeleton and three groups with explicit edge lists."""
     groups = overlay_groups()
     return {
-        "skeleton": "wholebody",
+        "skeleton": SKELETON_NAME,  # V-post.overlay-1: a pose.connections name
         "keypoint_color": list(KEYPOINT_COLOR),
         "groups": {
             "body": {"connections": groups["body"], "connection_color": list(BODY_COLOR)},
@@ -179,47 +182,89 @@ def overlay_block() -> dict[str, Any]:
     }
 
 
-def build_sidecar(artifacts: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    """Build the family sidecar from valid artifacts.
+def _sizes_block(per_size: Mapping[str, Mapping[str, Mapping[str, Any]]]) -> dict[str, Any]:
+    sizes: dict[str, Any] = {}
+    for size_key, precisions in per_size.items():
+        first = precisions[next(iter(precisions))]
+        identity = first["identity"]
+        shapes = [list(shape) for shape in first["output_shapes"]]
+        for entry in precisions.values():
+            # V-common.sizes_and_artifacts-8: all precisions of a size use one output_shapes.
+            if [list(shape) for shape in entry["output_shapes"]] != shapes:
+                raise SidecarError(f"size {size_key}: {Path(entry['path']).name} has the output shapes "
+                                   f"{entry['output_shapes']}, not {shapes}")
+        sizes[size_key] = {
+            "input": {
+                "shape": [-1, 3, identity.input_height, identity.input_width],
+                "resize": {"target_size": [identity.input_height, identity.input_width]},
+            },
+            "onnx": {
+                "precision_artifacts": {
+                    precision: {"filename": Path(entry["path"]).name, "sha256": entry["sha256"]}
+                    for precision, entry in precisions.items()
+                },
+                "output_shapes": shapes,
+            },
+        }
+    return sizes
 
-    Each entry of *artifacts* has ``identity``, ``batch``, ``precision``, ``path`` and ``sha256``.
-    Raises :class:`SidecarError` when there are no artifacts, or when the graphs disagree.
+
+def build_sidecar(artifacts: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """Build the family sidecar document from the valid artifacts of one batch.
+
+    Each entry of *artifacts* has ``identity``, ``batch``, ``precision``, ``path``, ``sha256`` and
+    ``output_shapes``. The sizes are in the size-rank order. The precisions are fp32, then fp16.
+    Raise :class:`SidecarError` when there are no artifacts, when the entries have more than one
+    batch or repeat a size and precision, or when the graphs disagree.
     """
     if not artifacts:
         raise SidecarError(f"no artifacts for family '{FAMILY}'")
-    identity_by_size = {entry["identity"].size_key: entry["identity"] for entry in artifacts}
-    per_size: dict[str, dict[int, dict[str, Mapping[str, Any]]]] = {}
+    batches = sorted({int(entry["batch"]) for entry in artifacts})
+    if len(batches) != 1:
+        raise SidecarError(f"family '{FAMILY}' artifacts have more than one batch: {batches}; "
+                           "a sidecar lists one batch")
+    unknown = sorted({str(entry["precision"]) for entry in artifacts} - set(PRECISION_ORDER))
+    if unknown:  # V-common.sizes_and_artifacts-6: the precision keys are fp32 and fp16
+        raise SidecarError(f"family '{FAMILY}' artifacts have unknown precisions: {unknown}")
+    ordered = sorted(artifacts, key=lambda item: (item["identity"].size_rank,
+                                                  PRECISION_ORDER.index(item["precision"])))
+    per_size: dict[str, dict[str, Mapping[str, Any]]] = {}
     contracts: dict[str, dict[str, Any]] = {}
-    input_names: set[str] = set()
-    output_names: set[str] | None = None
-    for entry in sorted(artifacts, key=lambda item: (item["identity"].size_key, item["batch"], item["precision"])):
+    for entry in ordered:
         path = Path(entry["path"])
+        size_key, precision = entry["identity"].size_key, entry["precision"]
+        if precision in per_size.get(size_key, {}):
+            raise SidecarError(f"{path.name}: size {size_key} has two {precision} artifacts")
         contract = _graph_contract(path)
-        _check_outputs(path, contract["outputs"])
-        input_names.add(contract["input_name"])
-        names = set(contract["outputs"])
-        if output_names is None:
-            output_names = names
-        elif output_names != names:
-            raise SidecarError(f"{path.name}: output names {sorted(names)} do not match {sorted(output_names)}")
-        per_size.setdefault(entry["identity"].size_key, {}).setdefault(int(entry["batch"]), {})[entry["precision"]] = entry
-        contracts[entry["precision"]] = contract
-    if len(input_names) != 1:
-        raise SidecarError(f"family '{FAMILY}' artifacts disagree on the input name: {sorted(input_names)}")
+        known = contracts.setdefault(precision, contract)
+        if contract != known:
+            raise SidecarError(f"{path.name}: the input name or the dtypes differ from the other "
+                               f"{precision} artifacts of family '{FAMILY}'")
+        per_size.setdefault(size_key, {})[precision] = entry
+    if len({contract["input_name"] for contract in contracts.values()}) != 1:
+        raise SidecarError(f"family '{FAMILY}' artifacts disagree on the input name")
+    contracts = {precision: contracts[precision] for precision in PRECISION_ORDER if precision in contracts}
 
-    declared = list(next(iter(contracts.values()))["outputs"])
     return {
-        "schema_version": SCHEMA_VERSION,
-        "model_id": FAMILY,
+        "model_id": Path(SIDECAR_FILENAME).stem,  # V-common.identity-1: the sidecar basename
         "display_name": FAMILY_DISPLAY_NAME,
         "role": ["pose_estimator"],
         "input": _input_block(contracts),
-        "batching": {"batch_axis": 0},
-        "outputs": _output_blocks(contracts, declared),
+        "outputs": _output_blocks(contracts),
         "pose": pose_block(),
         "overlay": overlay_block(),
-        "sizes": _sizes_block(per_size, identity_by_size, declared),
+        "sizes": _sizes_block(per_size),
     }
 
 
-__all__ = ["SCHEMA_VERSION", "SidecarError", "build_sidecar"]
+__all__ = [
+    "CROP_PAD_VALUE",
+    "PRECISION_ORDER",
+    "SKELETON_NAME",
+    "SidecarError",
+    "build_sidecar",
+    "overlay_block",
+    "pose_block",
+    "resize_block",
+    "spec_normalization",
+]

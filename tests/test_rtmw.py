@@ -17,7 +17,10 @@ import yaml
 from exporter import docker_runner
 from pipeline.family import check_adapter
 from report_core.hashing import sha256_file
-from rtmw import ADAPTER, RtmwAdapter, contract, export, keypoints, model_report
+from pipeline import sidecar as pipeline_sidecar
+from pipeline.sidecar import PUBLISHED_BATCH
+from rtmw import ADAPTER, RtmwAdapter, contract, export, keypoints, model_report, preprocess
+from rtmw import sidecar as rtmw_sidecar
 from rtmw.identity import BY_SIZE, IDENTITIES
 from rtmw.sidecar import SidecarError
 from tests._graphs import simcc_pose_model
@@ -45,7 +48,8 @@ def _wh_pair(text: str, key: str) -> tuple[int, int]:
 def test_adapter_satisfies_the_family_interface() -> None:
     assert check_adapter(ADAPTER) == []
     assert ADAPTER.family == "rtmw-wholebody133"
-    assert ADAPTER.capabilities == {"accuracy": False, "performance": False, "sidecar": False}  # decision 0050
+    assert ADAPTER.capabilities == {"accuracy": False, "performance": False, "sidecar": False,
+                                    "sidecar_writer": True}  # decision 0050; spec 2.0.0 writer
     assert ADAPTER.precisions == ("fp32", "fp16")
 
 
@@ -305,85 +309,248 @@ def test_report_blocks(adapter) -> None:
     assert adapter.notes(M, "fp32") == {"accuracy_notes": None, "performance_notes": None}
 
 
-# --------------------------------------------------------------------------- sidecar
+# --------------------------------------------------------------------------- sidecar (spec 2.0.0)
+
+SIZE_ORDER = ["m", "l-256", "x-256", "l-384", "x-384"]
 
 
-def _artifacts(root: Path) -> list[dict]:
-    plan = [("m", 1, "fp32"), ("m", 1, "fp16"), ("m", 3, "fp32"), ("m", 3, "fp16"),
-            ("l-256", 1, "fp32"), ("x-384", 1, "fp32"), ("x-384", 1, "fp16")]
-    entries = []
-    for size, batch, precision in plan:
-        identity = BY_SIZE[size]
-        path = ADAPTER.family_dir(root) / f"{ADAPTER.artifact_stem(identity, batch, precision)}.onnx"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        onnx.save(_pose_graph(identity, batch), str(path))
-        entries.append({"identity": identity, "batch": batch, "precision": precision, "path": path, "sha256": sha256_file(path)})
-    return entries
+def _save_graph(root: Path, identity, batch: int, precision: str, *, symbolic_keypoints: bool = False, **kwargs) -> Path:
+    path = ADAPTER.family_dir(root) / f"{ADAPTER.artifact_stem(identity, batch, precision)}.onnx"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    model = _pose_graph(identity, batch, **kwargs)
+    if symbolic_keypoints:  # the real export (decision 0019)
+        for output in model.graph.output:
+            output.type.tensor_type.shape.dim[1].dim_param = "keypoints"
+    onnx.save(model, str(path))
+    return path
 
 
-def _dump(payload) -> str:
-    return yaml.safe_dump(payload, explicit_start=True, sort_keys=False, width=120)
+def _family(root: Path, *, sizes=SIZE_ORDER, batches=(1, 3), symbolic_keypoints: bool = False) -> list[dict]:
+    """Write the b1 and b3 graphs of *sizes* and return the b3 entries that the pipeline finds."""
+    for size in sizes:
+        for batch in batches:
+            for precision in ("fp32", "fp16"):
+                _save_graph(root, BY_SIZE[size], batch, precision, symbolic_keypoints=symbolic_keypoints)
+    return pipeline_sidecar.discover_artifacts(ADAPTER, ADAPTER.family_dir(root), batch=PUBLISHED_BATCH)
 
 
-def test_sidecar_schema(adapter, tmp_path: Path) -> None:
-    payload = adapter.sidecar(_artifacts(tmp_path))
-    assert list(payload) == ["schema_version", "model_id", "display_name", "role", "input", "batching",
-                             "outputs", "pose", "overlay", "sizes"]  # no top-level decode for pose
-    assert payload["model_id"] == "rtmw-wholebody133" and payload["role"] == ["pose_estimator"]
-    assert _dump(payload).startswith("---")
-    assert sorted(payload["sizes"]) == ["l-256", "m", "x-384"]
-    artifact = payload["sizes"]["m"]["onnx"]["batch_artifacts"]["3"]["precision_artifacts"]["fp16"]
-    assert artifact == {"filename": "rtmw-wholebody133-m_b3_fp16.onnx",
-                        "sha256": sha256_file(ADAPTER.family_dir(tmp_path) / artifact["filename"])}
+def _keys_everywhere(value, found=None) -> set[str]:
+    found = set() if found is None else found
+    if isinstance(value, dict):
+        for key, item in value.items():
+            found.add(key)
+            _keys_everywhere(item, found)
+    elif isinstance(value, list):
+        for item in value:
+            _keys_everywhere(item, found)
+    return found
 
-    # SimCC outputs use the spec semantics and omit the (size-dependent) shape.
-    assert [o["semantic"] for o in payload["outputs"]] == ["simcc_x", "simcc_y"]
-    assert all(o["keypoint_axis"] == 1 and o["keypoint_count"] == 133 for o in payload["outputs"])
-    assert "shape" not in payload["outputs"][0]
 
-    inp = payload["input"]
-    assert "shape" not in inp and inp["color_format"] == "rgb"
-    assert inp["resize"]["method"] == "affine_person_crop"  # required for top-down
-    assert inp["resize"]["crop_policy"]["expand_ratio"] == 1.25
-    size_m = payload["sizes"]["m"]["input"]
-    assert size_m["shape"] == [-1, 3, 256, 192] and size_m["resize"]["target_size"] == [256, 192]
-    size_x = payload["sizes"]["x-384"]["input"]
-    assert size_x["shape"] == [-1, 3, 384, 288] and size_x["resize"]["target_size"] == [384, 288]
+def test_adapter_is_a_2_0_0_writer_with_no_run_sidecar() -> None:
+    assert ADAPTER.capabilities["sidecar"] is False  # decision 0050: the run writes no sidecar
+    assert ADAPTER.capabilities["sidecar_writer"] is True
+    assert check_adapter(ADAPTER) == []
+    assert not hasattr(rtmw_sidecar, "SCHEMA_VERSION")  # the pipeline writes schema_version
 
-    pose = payload["pose"]
+
+def test_sidecar_key_allow_list(adapter, tmp_path: Path) -> None:
+    """Every level has exactly the keys that spec 2.0.0 defines for this model, in this order."""
+    document = adapter.sidecar(_family(tmp_path))
+    assert list(document) == ["model_id", "display_name", "role", "input", "outputs", "pose", "overlay", "sizes"]
+    inp = document["input"]
+    assert list(inp) == ["name", "dtype", "color_format", "normalization", "resize"]
+    assert list(inp["dtype"]) == ["fp32", "fp16"]
+    assert list(inp["resize"]) == ["method", "interpolation", "crop_policy"]
+    assert list(inp["resize"]["crop_policy"]) == ["expand_ratio", "maintain_aspect_ratio", "pad_value"]
+    for output in document["outputs"]:
+        assert list(output) == ["name", "dtype", "semantic", "keypoint_axis", "keypoint_count"]
+        assert list(output["dtype"]) == ["fp32", "fp16"]
+    pose = document["pose"]
+    assert list(pose) == ["estimator_type", "requires_object_detector", "geometry", "landmark_schema",
+                          "tracked_points", "connections", "decode"]
+    assert [list(connection) for connection in pose["connections"]] == [["name", "edges"]]
+    assert list(pose["decode"]) == ["method"]
+    overlay = document["overlay"]
+    assert list(overlay) == ["skeleton", "keypoint_color", "groups"]
+    assert list(overlay["groups"]) == ["body", "left_hand", "right_hand"]
+    for group in overlay["groups"].values():
+        assert list(group) == ["connections", "connection_color"]
+    for size in document["sizes"].values():
+        assert list(size) == ["input", "onnx"]
+        assert list(size["input"]) == ["shape", "resize"]
+        assert list(size["input"]["resize"]) == ["target_size"]
+        assert list(size["onnx"]) == ["precision_artifacts", "output_shapes"]
+        assert list(size["onnx"]["precision_artifacts"]) == ["fp32", "fp16"]
+        for artifact in size["onnx"]["precision_artifacts"].values():
+            assert list(artifact) == ["filename", "sha256"]
+    removed = {"schema_version", "source", "batching", "layout", "rank", "batch_axis", "batch_artifacts",
+               "is_3d", "visibility", "flip_test", "decode_visibility"}
+    assert not removed & _keys_everywhere(document)
+    assert all("shape" not in output for output in document["outputs"])  # SimCC bins change with the size
+
+
+def test_sidecar_values(adapter, tmp_path: Path) -> None:
+    document = adapter.sidecar(_family(tmp_path))
+    assert document["model_id"] == "rtmw-wholebody133" == Path(ADAPTER.sidecar_filename()).stem  # 0039
+    assert document["display_name"] == "RTMW WholeBody"
+    assert document["role"] == ["pose_estimator"]
+    assert document["input"] == {
+        "name": "input",
+        "dtype": {"fp32": "float32", "fp16": "float32"},
+        "color_format": "rgb",
+        "normalization": "imagenet",
+        "resize": {"method": "affine_person_crop", "interpolation": "linear",
+                   "crop_policy": {"expand_ratio": 1.25, "maintain_aspect_ratio": True, "pad_value": 0}},
+    }
+    assert document["outputs"] == [
+        {"name": "simcc_x", "dtype": {"fp32": "float32", "fp16": "float32"}, "semantic": "simcc_x",
+         "keypoint_axis": 1, "keypoint_count": 133},
+        {"name": "simcc_y", "dtype": {"fp32": "float32", "fp16": "float32"}, "semantic": "simcc_y",
+         "keypoint_axis": 1, "keypoint_count": 133},
+    ]
+    pose = document["pose"]
     assert pose["estimator_type"] == "top_down_single_person"
     assert pose["requires_object_detector"] is True
+    assert pose["geometry"] == "2d"
+    assert pose["landmark_schema"] == "COCO_WholeBody"
+    assert pose["tracked_points"] == list(keypoints.WHOLEBODY133_TRACKED_POINTS)
+    assert pose["connections"] == [{"name": "wholebody", "edges": keypoints.edge_names(keypoints.WHOLEBODY133_EDGES)}]
     assert pose["decode"] == {"method": "simcc"}
-    assert len(pose["tracked_points"]) == 133 and pose["tracked_points"][0] == "nose"
-    connections = pose["connections"]
-    assert len(connections) == 1 and connections[0]["name"] == "wholebody"
-    assert sum(len(c["edges"]) for c in connections) == len(keypoints.WHOLEBODY133_EDGES)
-    tracked = set(pose["tracked_points"])
-    for edge in connections[0]["edges"]:  # name pairs that reference tracked points
-        assert len(edge) == 2 and all(isinstance(e, str) and e in tracked for e in edge)
-    overlay = payload["overlay"]
-    assert overlay["skeleton"] == "wholebody"
-    assert all(group.get("connections") for group in overlay["groups"].values())
+    groups = keypoints.overlay_groups()
+    assert document["overlay"] == {
+        "skeleton": "wholebody",
+        "keypoint_color": [0, 183, 235],
+        "groups": {
+            "body": {"connections": groups["body"], "connection_color": [0, 200, 83]},
+            "left_hand": {"connections": groups["left_hand"], "connection_color": [0, 130, 200]},
+            "right_hand": {"connections": groups["right_hand"], "connection_color": [255, 82, 82]},
+        },
+    }
+    for size_key, size in document["sizes"].items():
+        identity = BY_SIZE[size_key]
+        height, width = identity.input_height, identity.input_width
+        assert size["input"] == {"shape": [-1, 3, height, width], "resize": {"target_size": [height, width]}}
+        assert size["onnx"]["output_shapes"] == [[3, 133, 2 * width], [3, 133, 2 * height]]
+        for precision, artifact in size["onnx"]["precision_artifacts"].items():
+            filename = f"rtmw-wholebody133-{size_key}_b3_{precision}.onnx"
+            assert artifact == {"filename": filename, "sha256": sha256_file(ADAPTER.family_dir(tmp_path) / filename)}
 
 
-def test_sidecar_single_batch_has_no_output_shapes(adapter, tmp_path: Path) -> None:
-    entries = [e for e in _artifacts(tmp_path) if e["batch"] == 1]
-    actual = adapter.sidecar(entries)
-    assert "output_shapes" not in actual["sizes"]["m"]["onnx"]["batch_artifacts"]["1"]
+def test_sidecar_maps_the_host_normalizer_in_the_writer_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert preprocess.NORMALIZATION == "imagenet_rgb"  # the host name does not change
+    assert rtmw_sidecar.spec_normalization() == "imagenet"
+    monkeypatch.setattr(preprocess, "COLOR_FORMAT", "bgr")
+    with pytest.raises(SidecarError, match="no spec normalization"):
+        rtmw_sidecar.spec_normalization()
+    monkeypatch.undo()
+    monkeypatch.setattr(preprocess, "IMAGENET_RGB_MEAN", (103.53, 116.28, 123.675))
+    with pytest.raises(SidecarError, match="statistics"):
+        rtmw_sidecar.spec_normalization()
 
 
-def test_sidecar_is_independent_of_the_entry_order(adapter, tmp_path: Path) -> None:
-    entries = _artifacts(tmp_path)
-    assert adapter.sidecar(entries) == adapter.sidecar(list(reversed(entries)))
+def test_sidecar_pose_and_overlay_rules(adapter, tmp_path: Path) -> None:
+    document = adapter.sidecar(_family(tmp_path, sizes=["m"]))
+    pose, overlay = document["pose"], document["overlay"]
+    tracked = pose["tracked_points"]
+    assert len(set(tracked)) == len(tracked) == 133  # V-post.pose.schema-4
+    assert all(output["keypoint_count"] == len(tracked) for output in document["outputs"])  # schema-8
+    names = [connection["name"] for connection in pose["connections"]]
+    assert len(set(names)) == len(names)  # V-post.pose.schema-5
+    assert all(endpoint in tracked for c in pose["connections"] for edge in c["edges"] for endpoint in edge)
+    assert sorted(o["semantic"] for o in document["outputs"]) == ["simcc_x", "simcc_y"]  # schema-7, 2d
+    assert overlay["skeleton"] in names  # V-post.overlay-1
+    skeleton = {tuple(edge) for edge in pose["connections"][0]["edges"]}
+    assert len(overlay["keypoint_color"]) == 3  # V-post.overlay-5
+    selected: list[tuple[str, str]] = []
+    for group in overlay["groups"].values():
+        assert len(group["connection_color"]) == 3 and "prefix" not in group  # V-post.overlay-2 and -5
+        assert {tuple(edge) for edge in group["connections"]} <= skeleton  # V-post.overlay-4
+        selected += [tuple(edge) for edge in group["connections"]]
+    assert [len(g["connections"]) for g in overlay["groups"].values()] == [25, 20, 20]
+    assert sorted(selected) == sorted(skeleton)  # every edge in exactly one group
 
 
-def test_sidecar_rejects_empty_and_wrong_outputs(adapter, tmp_path: Path) -> None:
-    with pytest.raises(SidecarError):
+def test_sidecar_sizes_follow_the_size_rank(adapter, tmp_path: Path) -> None:
+    entries = _family(tmp_path)
+    document = adapter.sidecar(entries)
+    assert list(document["sizes"]) == SIZE_ORDER
+    assert adapter.sidecar(list(reversed(entries))) == document
+    subset = [entry for entry in entries if entry["identity"].size_key in {"x-384", "m", "l-384"}]
+    assert list(adapter.sidecar(list(reversed(subset)))["sizes"]) == ["m", "l-384", "x-384"]
+
+
+def test_sidecar_keeps_a_symbolic_keypoint_axis(adapter, tmp_path: Path) -> None:
+    document = adapter.sidecar(_family(tmp_path, sizes=["m", "x-384"], symbolic_keypoints=True))
+    assert document["sizes"]["m"]["onnx"]["output_shapes"] == [[3, -1, 384], [3, -1, 512]]
+    assert document["sizes"]["x-384"]["onnx"]["output_shapes"] == [[3, -1, 576], [3, -1, 768]]
+
+
+def test_sidecar_lists_only_the_given_precisions(adapter, tmp_path: Path) -> None:
+    _save_graph(tmp_path, M, 3, "fp32")
+    entries = pipeline_sidecar.discover_artifacts(ADAPTER, ADAPTER.family_dir(tmp_path), batch=3)
+    document = adapter.sidecar(entries)
+    assert list(document["sizes"]["m"]["onnx"]["precision_artifacts"]) == ["fp32"]
+    assert list(document["input"]["dtype"]) == ["fp32"]
+
+
+def test_sidecar_passes_the_pipeline_checks(adapter, tmp_path: Path) -> None:
+    """The core builds, checks and renders the document (pipeline.sidecar, spec 2.0.0)."""
+    entries = _family(tmp_path)
+    document, reason = pipeline_sidecar.build_family_sidecar(adapter, tmp_path, batch_conversion=True)
+    assert reason is None
+    assert list(document) == ["schema_version", "source", "model_id", "display_name", "role", "input", "batching",
+                              "outputs", "pose", "overlay", "sizes"]
+    assert document["batching"] == {"batch": 3, "batch_conversion": {"profile_id": "static-batch-v1"}}
+    pipeline_sidecar.check_sidecar_artifacts(document, entries, PUBLISHED_BATCH)
+    names = {artifact["filename"] for size in document["sizes"].values()
+             for artifact in size["onnx"]["precision_artifacts"].values()}
+    assert len(names) == 10 and all("_b3_" in name for name in names)  # no verification batch
+
+    text, reason = pipeline_sidecar.render_family_sidecar(adapter, tmp_path, batch_conversion=True)
+    assert reason is None
+    assert text.startswith('---\nschema_version: "2.0.0"\n')
+    assert yaml.safe_load(text) == document
+    path, reason = pipeline_sidecar.write_family_sidecar(adapter, tmp_path, batch_conversion=True)
+    assert reason is None and path == ADAPTER.family_dir(tmp_path) / "rtmw-wholebody133.yaml"
+    data = path.read_bytes()
+    assert b"\r" not in data and not data.startswith(b"\xef\xbb\xbf")
+    assert data.decode("utf-8") == text
+
+
+def test_sidecar_without_the_conversion_verdict_is_not_built(adapter, tmp_path: Path) -> None:
+    _family(tmp_path, sizes=["m"])
+    document, reason = pipeline_sidecar.build_family_sidecar(adapter, tmp_path, batch_conversion=False)
+    assert document is None and "V-common.sizes_and_artifacts-12" in reason
+
+
+def test_sidecar_rejects_bad_entries(adapter, tmp_path: Path) -> None:
+    with pytest.raises(SidecarError, match="no artifacts"):
         adapter.sidecar([])
-    path = tmp_path / "bad.onnx"
-    onnx.save(_pose_graph(M, 1, outputs=["simcc_x", "boxes"]), str(path))
-    with pytest.raises(SidecarError, match="SimCC layout"):
-        adapter.sidecar([{"identity": M, "batch": 1, "precision": "fp32", "path": path, "sha256": sha256_file(path)}])
+    entries = _family(tmp_path, sizes=["m"])
+    b1 = pipeline_sidecar.discover_artifacts(ADAPTER, ADAPTER.family_dir(tmp_path), batch=1)
+    with pytest.raises(SidecarError, match="more than one batch"):
+        adapter.sidecar(entries + b1)
+    with pytest.raises(SidecarError, match="two fp32 artifacts"):
+        adapter.sidecar(entries + [entries[0]])
+    with pytest.raises(SidecarError, match="unknown precisions"):
+        adapter.sidecar([{**entries[0], "precision": "int8"}])
+    fp32 = next(entry for entry in entries if entry["precision"] == "fp32")
+    fp16 = next(entry for entry in entries if entry["precision"] == "fp16")
+    with pytest.raises(SidecarError, match="output shapes"):
+        adapter.sidecar([fp32, {**fp16, "output_shapes": [[3, 133, 1], [3, 133, 2]]}])
+
+
+@pytest.mark.parametrize(("kwargs", "match"), [
+    ({"outputs": ["simcc_y", "simcc_x"]}, "SimCC layout"),
+    ({"outputs": ["simcc_x", "boxes"]}, "SimCC layout"),
+    ({"in_type": onnx.TensorProto.INT64}, "INT64"),
+])
+def test_sidecar_rejects_a_bad_graph(adapter, tmp_path: Path, kwargs, match) -> None:
+    path = _save_graph(tmp_path, M, 3, "fp32", **kwargs)
+    entry = {"identity": M, "batch": 3, "precision": "fp32", "path": path, "sha256": sha256_file(path),
+             "output_shapes": [[3, 133, 384], [3, 133, 512]]}
+    with pytest.raises(SidecarError, match=match):
+        adapter.sidecar([entry])
 
 
 # (config, checkpoint) pairs from mmpose v1.3.2 configs/wholebody_2d_keypoint/rtmpose/cocktail14/

@@ -14,7 +14,9 @@ plain data: ``onnx_input``, ``category_map``, ``thresholds``, ``reference_ap`` (
 
 ``sidecar`` is False (decision 0050). The pipeline writes no sidecar for this family for now.
 ``sidecar_filename`` and ``sidecar`` stay, because the interface requires them and the later sidecar
-round uses them.
+round uses them. ``sidecar`` is a draft writer from before sidecar spec 2.0.0.
+``capabilities["sidecar_writer"]`` is False (the default), so the run and the hand-over tool never call
+it (decision 9JQK).
 
 The checkpoint hashes come from the weights label of the Docker image (D24, D30). The adapter reads
 them through ``image_weights``, a function without arguments that returns ``{filename: sha256}``.

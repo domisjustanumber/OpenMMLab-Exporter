@@ -13,10 +13,12 @@ from pathlib import Path
 
 import onnx
 import pytest
+import yaml
 from onnx import helper, numpy_helper
 
 from exporter import docker_runner
 from onnx_convert import nms_cut
+from pipeline import sidecar as core_sidecar
 from pipeline.family import check_adapter
 from pipeline.orchestrator import has
 from report_core.hashing import sha256_file
@@ -115,15 +117,19 @@ def _test_resize_wh(identity) -> tuple[int, int]:
 def test_adapter_satisfies_the_family_interface() -> None:
     assert check_adapter(ADAPTER) == []
     assert ADAPTER.family == "yolox-person"
-    assert ADAPTER.capabilities == {"accuracy": False, "performance": False, "sidecar": False}
+    assert ADAPTER.capabilities == {"accuracy": False, "performance": False, "sidecar": False, "sidecar_writer": True}
     assert ADAPTER.precisions == ("fp32", "fp16")
 
 
 def test_writes_no_sidecar_while_the_spec_is_pending() -> None:
-    """Decision 0050 item 7: a new family whose sidecar spec is pending sets ``sidecar`` to False explicitly."""
+    """Decision 0050 item 7: a new family whose sidecar spec is pending sets ``sidecar`` to False explicitly.
+
+    The writer follows spec 2.0.0 (``sidecar_writer`` True), but the run does not write the file yet.
+    """
     assert "sidecar" in ADAPTER.capabilities  # the default of a missing key is True
     assert ADAPTER.capabilities["sidecar"] is False
     assert has(ADAPTER, "sidecar") is False
+    assert has(ADAPTER, "sidecar_writer") is True
     assert has(ADAPTER, "accuracy") is False and has(ADAPTER, "performance") is False
     assert ADAPTER.sidecar_filename() == "yolox-person.yaml"
 
@@ -474,7 +480,7 @@ def test_accuracy_methods_follow_d6(adapter, tmp_path: Path) -> None:
     for call in calls:
         with pytest.raises(NotImplementedError, match=r"yolox-person is an export-only family \(D6, 0058\)"):
             call()
-    with pytest.raises(NotImplementedError, match="0050"):
+    with pytest.raises(ValueError, match="at least one artifact"):
         adapter.sidecar([])
     assert adapter.reference_ap(M) is None
     assert adapter.thresholds("fp32") == {"warn_ap": 0.005, "fail_ap": 0.005}
@@ -511,3 +517,205 @@ def test_report_blocks(adapter) -> None:
                                           "head_classes": 80, "score_class": 0}
     assert adapter.model_block(X, None, None)["outputs"] == []
     assert adapter.notes(T, "fp32") == {"accuracy_notes": None, "performance_notes": None}
+
+
+# --------------------------------------------------------------------------- sidecar (spec 2.0.0)
+
+# Allow-lists copied from the Fields tables of skellytracker specs/model-sidecar (spec 2.0.0).
+# Top level of an object_detector sidecar: common/identity.md, common/input.md, common/batching.md,
+# common/outputs.md and post/detection-decode.md. The pipeline writes schema_version, source and batching.
+SPEC_TOP_KEYS = {"schema_version", "source", "model_id", "display_name", "role", "sizes", "input", "batching",
+                 "outputs", "decode"}
+# common/input.md (Fields) and pre/normalization.md (Fields).
+SPEC_INPUT_KEYS = {"name", "dtype", "color_format", "resize", "normalization", "normalization_by_precision"}
+# common/input.md (input.resize), pre/resize-letterbox.md and pre/interpolation.md. target_size is per size.
+SPEC_LETTERBOX_KEYS = {"method", "pad_value", "pad_position", "rounding", "interpolation", "compute_dtype"}
+# common/outputs.md and post/detection-outputs.md (outputs (detection)).
+SPEC_OUTPUT_KEYS = {"name", "dtype", "shape", "semantic", "fields", "class_axis", "packed_keypoints"}
+# post/detection-decode.md (decode (detection)) and post/selection-nms.md. A boxes primary output has no
+# score_field and no class_field (V-post.det.decode-2). selection nms has no class_logits_output, top_k or
+# max_detections (V-post.det.selection.nms-1).
+SPEC_NMS_DECODE_KEYS = {"selection", "boxes_output", "scores_output", "box_format", "box_scale", "class_id_base",
+                        "class_id_map", "is_person_only", "person_class_id", "confidence_threshold_default",
+                        "clamp_boxes", "min_box_size", "nms"}
+SPEC_NMS_KEYS = {"iou_threshold", "score_threshold", "class_agnostic", "post_nms_top_k"}
+# common/sizes-and-artifacts.md (sizes, sizes.<size>.onnx and the per-precision artifact fields).
+SPEC_SIZE_KEYS = {"input", "onnx"}
+SPEC_SIZE_INPUT_KEYS = {"shape", "resize"}
+SPEC_SIZE_RESIZE_KEYS = {"target_size"}
+SPEC_ONNX_KEYS = {"precision_artifacts", "output_shapes"}
+SPEC_ARTIFACT_KEYS = {"filename", "sha256", "url", "url_sha256"}
+
+
+def _fake_entries(batch: int = 3, identities=IDENTITIES, precisions=("fp32", "fp16")) -> list[dict]:
+    """Return sidecar entries (``pipeline.family.SidecarArtifact``) without files, in a mixed order."""
+    entries = []
+    for index, identity in enumerate(reversed(identities)):
+        for precision in reversed(precisions):
+            entries.append({
+                "identity": identity,
+                "batch": batch,
+                "precision": precision,
+                "path": Path("nowhere") / f"{ADAPTER.artifact_stem(identity, batch, precision)}.onnx",
+                "sha256": f"{index:x}{precision[-1]}".ljust(64, "a"),
+                "output_shapes": [[batch, identity.anchors, 4], [batch, identity.anchors]],
+            })
+    return entries
+
+
+def test_sidecar_document_has_the_exact_spec_keys_and_values(adapter) -> None:
+    entries = _fake_entries()
+    document = adapter.sidecar(entries)
+
+    assert list(document) == ["model_id", "display_name", "role", "input", "outputs", "decode", "sizes"]
+    assert set(document) <= SPEC_TOP_KEYS
+    assert not {"schema_version", "source", "batching"} & set(document)  # the pipeline writes these
+    assert (document["model_id"], document["display_name"], document["role"]) == (
+        "yolox-person", "YOLOX Person", ["object_detector"])
+    assert document["model_id"] == Path(adapter.sidecar_filename()).stem  # V-common.identity-1
+
+    inp = document["input"]
+    assert list(inp) == ["name", "dtype", "color_format", "normalization", "resize"]
+    assert set(inp) <= SPEC_INPUT_KEYS
+    assert inp["name"] == contract.INPUT_NAME == "input"
+    assert inp["dtype"] == {"fp32": "float32", "fp16": "float32"}
+    assert (inp["color_format"], inp["normalization"]) == ("bgr", "none")
+    assert set(inp["resize"]) <= SPEC_LETTERBOX_KEYS
+    assert inp["resize"] == {"method": "letterbox", "pad_position": "top_left", "rounding": "half_up",
+                             "pad_value": 114, "interpolation": "linear"}
+
+    assert [output["name"] for output in document["outputs"]] == contract.OUTPUT_NAMES
+    for output in document["outputs"]:
+        assert list(output) == ["name", "dtype", "shape", "semantic"]
+        assert set(output) <= SPEC_OUTPUT_KEYS
+    assert document["outputs"] == [
+        {"name": "boxes", "dtype": {"fp32": "float32", "fp16": "float32"}, "shape": [-1, -1, 4],
+         "semantic": "boxes"},
+        {"name": "scores", "dtype": {"fp32": "float32", "fp16": "float32"}, "shape": [-1, -1],
+         "semantic": "scores"},
+    ]
+
+    decode = document["decode"]
+    assert set(decode) <= SPEC_NMS_DECODE_KEYS
+    assert set(decode["nms"]) <= SPEC_NMS_KEYS
+    assert decode == {
+        "selection": "nms",
+        "boxes_output": "boxes",
+        "scores_output": "scores",
+        "box_format": "xyxy",
+        "box_scale": "pixel",
+        "class_id_base": 0,
+        "person_class_id": 0,
+        "is_person_only": True,
+        "confidence_threshold_default": 0.7,
+        "clamp_boxes": False,  # YOLOXHead._bbox_post_process does not clip (mmdet 3.3.0)
+        "nms": {"iou_threshold": 0.65, "score_threshold": 0.01, "class_agnostic": False},
+    }
+    assert "min_box_size" not in decode and "post_nms_top_k" not in decode["nms"]
+    assert decode["nms"]["iou_threshold"] == TEST_CFG["nms"]["iou_threshold"]
+    assert decode["nms"]["score_threshold"] == TEST_CFG["score_thr"]
+    assert decode["person_class_id"] == decode["class_id_base"] + SCORE_CLASS
+
+    sizes = document["sizes"]
+    assert list(sizes) == ["n", "t", "s", "m", "l", "x"]  # the size rank, not alphabetical
+    by_name = {entry["path"].name: entry for entry in entries}
+    for identity in IDENTITIES:
+        size = sizes[identity.size_key]
+        assert set(size) == SPEC_SIZE_KEYS
+        assert set(size["input"]) == SPEC_SIZE_INPUT_KEYS
+        assert set(size["input"]["resize"]) == SPEC_SIZE_RESIZE_KEYS
+        side = identity.input_height
+        assert size["input"] == {"shape": [-1, 3, side, side], "resize": {"target_size": [side, side]}}
+        assert list(size["onnx"]) == ["precision_artifacts", "output_shapes"]
+        assert set(size["onnx"]) == SPEC_ONNX_KEYS
+        artifacts = size["onnx"]["precision_artifacts"]
+        assert list(artifacts) == ["fp32", "fp16"]
+        for precision, artifact in artifacts.items():
+            assert list(artifact) == ["filename", "sha256"]
+            assert set(artifact) <= SPEC_ARTIFACT_KEYS
+            assert artifact["filename"] == f"yolox-person-{identity.size_key}_b3_{precision}.onnx"
+            assert artifact["sha256"] == by_name[artifact["filename"]]["sha256"]
+        assert size["onnx"]["output_shapes"] == [[3, identity.anchors, 4], [3, identity.anchors]]
+
+
+def test_sidecar_lists_only_the_sizes_and_precisions_it_gets(adapter) -> None:
+    document = adapter.sidecar(_fake_entries(identities=(M, T), precisions=("fp32",)))
+    assert list(document["sizes"]) == ["t", "m"]
+    assert document["input"]["dtype"] == {"fp32": "float32"}
+    assert all(output["dtype"] == {"fp32": "float32"} for output in document["outputs"])
+    assert list(document["sizes"]["m"]["onnx"]["precision_artifacts"]) == ["fp32"]
+
+
+def test_sidecar_returns_new_data_at_each_call(adapter) -> None:
+    first = adapter.sidecar(_fake_entries())
+    first["input"]["resize"]["pad_value"] = 0
+    first["decode"]["nms"]["iou_threshold"] = 0.1
+    second = adapter.sidecar(_fake_entries())
+    assert second["input"]["resize"]["pad_value"] == 114
+    assert second["decode"]["nms"]["iou_threshold"] == 0.65
+
+
+def test_sidecar_rejects_bad_entries(adapter) -> None:
+    with pytest.raises(ValueError, match="more than one batch"):
+        adapter.sidecar(_fake_entries(batch=3) + _fake_entries(batch=1, identities=(M,)))
+    with pytest.raises(ValueError, match="two artifacts for size m fp32"):
+        adapter.sidecar(_fake_entries(identities=(M,), precisions=("fp32",)) * 2)
+    with pytest.raises(ValueError, match="precision 'int8'"):
+        adapter.sidecar(_fake_entries(identities=(M,), precisions=("int8",)))
+    other = _fake_entries(identities=(M,))
+    other[0]["identity"] = "rtmdet-person-m"
+    with pytest.raises(ValueError, match="not an identity of the family"):
+        adapter.sidecar(other)
+
+
+def _write_artifacts(family_dir: Path, batches=(1, 3)) -> None:
+    """Write a valid synthetic artifact for each size, batch and precision. The fp16 bytes differ from fp32."""
+    family_dir.mkdir(parents=True, exist_ok=True)
+    for identity in IDENTITIES:
+        for batch in batches:
+            for precision in ("fp32", "fp16"):
+                model = _artifact_graph(batch, identity)
+                model.doc_string = precision
+                onnx.save(model, str(family_dir / f"{ADAPTER.artifact_stem(identity, batch, precision)}.onnx"))
+
+
+def test_pipeline_builds_a_valid_sidecar_from_the_family_dir(adapter, tmp_path: Path) -> None:
+    """The core path (build, render, write) gives a document that passes ``check_sidecar_artifacts``."""
+    family_dir = adapter.family_dir(tmp_path)
+    _write_artifacts(family_dir)
+    assert len(list(family_dir.glob("*.onnx"))) == 6 * 2 * 2
+
+    document, reason = core_sidecar.build_family_sidecar(adapter, tmp_path, batch_conversion=True)
+    assert reason is None and document is not None
+    assert list(document) == ["schema_version", "source", "model_id", "display_name", "role", "input",
+                              "batching", "outputs", "decode", "sizes"]
+    assert set(document) <= SPEC_TOP_KEYS
+    assert document["batching"] == {"batch": 3, "batch_conversion": {"profile_id": "static-batch-v1"}}
+    assert list(document["sizes"]) == ["n", "t", "s", "m", "l", "x"]
+    found = core_sidecar.discover_artifacts(adapter, family_dir, batch=core_sidecar.PUBLISHED_BATCH)
+    assert len(found) == 12 and {entry["batch"] for entry in found} == {3}
+    core_sidecar.check_sidecar_artifacts(document, found, core_sidecar.PUBLISHED_BATCH)
+    for identity in IDENTITIES:
+        artifacts = document["sizes"][identity.size_key]["onnx"]["precision_artifacts"]
+        for precision, artifact in artifacts.items():
+            assert artifact["filename"] == f"{adapter.artifact_stem(identity, 3, precision)}.onnx"
+            assert artifact["sha256"] == sha256_file(family_dir / artifact["filename"])
+        assert artifacts["fp32"]["sha256"] != artifacts["fp16"]["sha256"]
+
+    text, reason = core_sidecar.render_family_sidecar(adapter, tmp_path, batch_conversion=True)
+    assert reason is None
+    assert text.startswith('---\nschema_version: "2.0.0"\n')
+    assert yaml.safe_load(text) == document
+    assert not (family_dir / adapter.sidecar_filename()).exists()  # render writes nothing
+
+    path, reason = core_sidecar.write_family_sidecar(adapter, tmp_path, batch_conversion=True)
+    assert reason is None and path == family_dir / "yolox-person.yaml"
+    raw = path.read_bytes()
+    assert b"\r\n" not in raw and not raw.startswith(b"\xef\xbb\xbf")
+    assert yaml.safe_load(raw.decode("utf-8")) == document
+
+
+def test_pipeline_writes_no_sidecar_without_the_conversion_verdict(adapter, tmp_path: Path) -> None:
+    _write_artifacts(adapter.family_dir(tmp_path))
+    document, reason = core_sidecar.build_family_sidecar(adapter, tmp_path, batch_conversion=False)
+    assert document is None and "V-common.sizes_and_artifacts-12" in reason

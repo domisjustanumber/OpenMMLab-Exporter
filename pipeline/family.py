@@ -30,14 +30,26 @@ class Capabilities(TypedDict):
     An export-only family has ``accuracy`` and ``performance`` set to False. ``sidecar`` is optional.
     Its default is True (:data:`CAPABILITY_DEFAULTS`). An adapter sets ``sidecar`` to False while the
     sidecar spec of its family is pending (decision 0050). The run then writes no sidecar for the family.
+
+    ``sidecar_writer`` is optional. Its default is False. True means that ``FamilyAdapter.sidecar``
+    follows the current sidecar spec (``pipeline.sidecar.SCHEMA_VERSION``) and the interface of
+    :meth:`FamilyAdapter.sidecar`. False means a draft writer of an earlier spec form. The generic code
+    never calls a draft writer. An adapter with ``sidecar`` True must also set ``sidecar_writer`` to True
+    (:func:`check_adapter`).
     """
 
     accuracy: bool
     performance: bool
     sidecar: NotRequired[bool]
+    sidecar_writer: NotRequired[bool]
 
 
-CAPABILITY_DEFAULTS: dict[str, bool] = {"accuracy": False, "performance": False, "sidecar": True}
+CAPABILITY_DEFAULTS: dict[str, bool] = {
+    "accuracy": False,
+    "performance": False,
+    "sidecar": True,
+    "sidecar_writer": False,
+}
 """The value of each capability that an adapter does not declare. The keys are all known capabilities."""
 
 
@@ -78,6 +90,22 @@ class RawExport(TypedDict):
 
     path: Path
     steps: list[CreationStep]
+
+
+class SidecarArtifact(TypedDict):
+    """One discovered artifact that the pipeline gives to ``FamilyAdapter.sidecar``.
+
+    ``path`` is the local file. Do not write it into the sidecar: write ``path.name`` as ``filename``.
+    ``sha256`` is the lowercase hex SHA-256 of the file. ``output_shapes`` has one list for each graph
+    output, in the graph output order. A dim that is not a number in the graph is ``-1``.
+    """
+
+    identity: Any
+    batch: int
+    precision: Precision
+    path: Path
+    sha256: str
+    output_shapes: list[list[int]]
 
 
 class OnnxDecode(TypedDict):
@@ -262,10 +290,37 @@ class FamilyAdapter(Protocol):
     def sidecar_filename(self) -> str:
         """Return the family sidecar file name, for example ``rtmdet-person.yaml``."""
 
-    def sidecar(self, artifacts: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-        """Build the family sidecar from the valid, unblocked artifacts.
+    def sidecar(self, artifacts: Sequence[SidecarArtifact]) -> dict[str, Any]:
+        """Build the family sidecar from the valid, unblocked artifacts of the published batch.
 
-        Each entry has ``identity``, ``batch``, ``precision``, ``path`` and ``sha256``.
+        The pipeline calls this method only when ``capabilities["sidecar_writer"]`` is True. Each entry
+        of *artifacts* has ``identity``, ``batch``, ``precision``, ``path``, ``sha256`` and
+        ``output_shapes`` (:class:`SidecarArtifact`). Every entry has the batch
+        ``pipeline.sidecar.PUBLISHED_BATCH``.
+
+        Return the document without ``schema_version``, ``source`` and ``batching``. The pipeline adds
+        these three keys. It refuses a document that has one of them.
+        """
+
+
+@runtime_checkable
+class HandoverHooks(Protocol):
+    """The optional hand-over hook of an adapter (``pipeline.handover``, ``export_all.py --handover``).
+
+    The hook is not part of :class:`FamilyAdapter`, and :func:`check_adapter` does not require it. An
+    adapter with ``capabilities["sidecar_writer"]`` True supplies it, so that the hand-over tool can
+    run for its family. The tool reports a family without the hook as an error.
+
+    The tool takes the other inputs from the interface: input B uses ``onnx_input`` (the host
+    preprocessing), and the draft sidecar uses ``sidecar``.
+    """
+
+    def sidecar_sections(self) -> Sequence[str]:
+        """Return the ID of each spec section that the family sidecar uses, for example ``pre.normalize``.
+
+        The list is the manifest ``sections`` of the ``model`` bundle. The tool runs the numeric vector
+        cases of each section. Use the ``id`` of the front matter of each section file. List a section
+        when its selectors match the sidecar, and list the sections without selectors. Do not repeat an ID.
         """
 
 
@@ -281,8 +336,9 @@ def check_adapter(adapter: object) -> list[str]:
     """Return the problems of *adapter*. An empty list means it conforms.
 
     A problem is a name that the adapter does not supply, a ``capabilities`` key that is not in
-    :data:`CAPABILITY_DEFAULTS` (for example a misspelled ``sidecar``), or a capability value that is
-    not a ``bool``.
+    :data:`CAPABILITY_DEFAULTS` (for example a misspelled ``sidecar``), a capability value that is
+    not a ``bool``, or ``sidecar`` True with ``sidecar_writer`` False (a draft writer that the run
+    would have to call). An undeclared capability takes its default value.
     """
     missing = [name for name in _REQUIRED_ATTRIBUTES if not hasattr(adapter, name)]
     missing += [name for name in _REQUIRED_METHODS if not callable(getattr(adapter, name, None))]
@@ -293,6 +349,11 @@ def check_adapter(adapter: object) -> list[str]:
                 missing.append(f"capabilities[{key!r}]: unknown capability")
             elif not isinstance(value, bool):
                 missing.append(f"capabilities[{key!r}]: the value is not a bool")
+        sidecar = capabilities.get("sidecar", CAPABILITY_DEFAULTS["sidecar"])
+        writer = capabilities.get("sidecar_writer", CAPABILITY_DEFAULTS["sidecar_writer"])
+        if sidecar is True and writer is False:
+            missing.append("capabilities['sidecar'] is True but capabilities['sidecar_writer'] is False: "
+                           "the run does not call a draft sidecar writer")
     return missing
 
 
@@ -306,12 +367,14 @@ __all__ = [
     "DatasetDescription",
     "Detection",
     "FamilyAdapter",
+    "HandoverHooks",
     "ModelIdentity",
     "Notes",
     "OnnxDecode",
     "OnnxInput",
     "Precision",
     "RawExport",
+    "SidecarArtifact",
     "SourceResult",
     "Thresholds",
     "check_adapter",

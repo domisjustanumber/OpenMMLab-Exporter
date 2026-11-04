@@ -82,13 +82,15 @@ class FakeAdapter:
     precisions = ("fp32", "fp16")
 
     def __init__(self, settings: Settings, *, family: str = "fake-det", accuracy: bool = True,
-                 performance: bool = True, sidecar: bool | None = None, image_weights=None,
-                 sizes: tuple[str, ...] | None = None) -> None:
+                 performance: bool = True, sidecar: bool | None = None, sidecar_writer: bool | None = True,
+                 image_weights=None, sizes: tuple[str, ...] | None = None) -> None:
         self.settings = settings
         self.family = family
         self.capabilities = {"accuracy": accuracy, "performance": performance}
         if sidecar is not None:
             self.capabilities["sidecar"] = sidecar
+        if sidecar_writer is not None:
+            self.capabilities["sidecar_writer"] = sidecar_writer
         self._image_weights = image_weights
         if sizes is None:
             self._identities = (
@@ -253,8 +255,55 @@ class FakeAdapter:
         return f"{self.family}.yaml"
 
     def sidecar(self, artifacts):
-        return {"model_id": self.family,
-                "artifacts": sorted(Path(entry["path"]).name for entry in artifacts)}
+        """Return a spec 2.0.0 document without schema_version, source and batching."""
+        sizes = {}
+        for identity in sorted({entry["identity"] for entry in artifacts}, key=lambda item: item.size_rank):
+            entries = [entry for entry in artifacts if entry["identity"] == identity]
+            sizes[identity.size_key] = {
+                "input": {"shape": [-1, 3, identity.input_height, identity.input_width],
+                          "resize": {"target_size": [identity.input_height, identity.input_width]}},
+                "onnx": {
+                    "precision_artifacts": {
+                        entry["precision"]: {"filename": Path(entry["path"]).name, "sha256": entry["sha256"]}
+                        for entry in sorted(entries, key=lambda item: self.precisions.index(item["precision"]))
+                    },
+                    "output_shapes": entries[0]["output_shapes"],
+                },
+            }
+        dtype = {"fp32": "float32", "fp16": "float32"}
+        return {
+            "model_id": self.family,
+            "display_name": "Fake Detector",
+            "role": ["object_detector"],
+            "input": {"name": "input", "dtype": dict(dtype), "color_format": "bgr", "normalization": "imagenet",
+                      "resize": {"method": "letterbox", "pad_position": "top_left", "rounding": "half_up",
+                                 "pad_value": 114, "interpolation": "linear"}},
+            "outputs": [
+                {"name": "boxes", "dtype": dict(dtype), "shape": [-1, -1, 4], "semantic": "boxes"},
+                {"name": "scores", "dtype": dict(dtype), "shape": [-1, -1], "semantic": "scores"},
+            ],
+            "decode": {"selection": "nms", "boxes_output": "boxes", "scores_output": "scores"},
+            "sizes": sizes,
+        }
+
+
+def sidecar_filenames(document) -> list[str]:
+    """Return the sorted artifact file names of a 2.0.0 sidecar document."""
+    return sorted(artifact["filename"] for size in document["sizes"].values()
+                  for artifact in size["onnx"]["precision_artifacts"].values())
+
+
+def write_conversion_verdict(handover_root: Path, model_id: str, verdict: str = "converts",
+                             reason: str | None = None) -> Path:
+    """Write the output of a fake hand-over batch check, as ``tools/intake_bundle.py batch`` writes it."""
+    folder = Path(handover_root) / f"model-{model_id}@openmmlab-exporter" / "payload" / "batch"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "report.json").write_text(json.dumps({"batch_conversion": verdict, "batch_conversion_reason": reason}),
+                                        encoding="utf-8")
+    if verdict == "converts":
+        (folder / "conversion.yaml").write_text(
+            json.dumps({"batching": {"batch_conversion": {"profile_id": "static-batch-v1"}}}), encoding="utf-8")
+    return folder
 
 
 class FakeImage:

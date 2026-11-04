@@ -5,16 +5,19 @@ This document uses ASD-STE100 Simplified Technical English.
 OpenMMLab-Exporter converts OpenMMLab models to ONNX.
 It writes fp32 and fp16 artifacts with a static batch size.
 It writes one skellytracker sidecar beside the artifacts for each model family that declares one.
-No family writes a sidecar for now, because each sidecar spec is pending (decision 0050).
+No family writes a sidecar for now, because no sidecar intake has the verdict `describes` (decision 0050).
+`yolox-person` and `rtmw-wholebody133` have sidecar writers for the sidecar spec 2.0.0. The other four
+families have draft writers ([ADR-9JQK](decisions/entries/9JQK-sidecar-spec-2-0-0-writers.md)). See
+[Skellytracker sidecars](#skellytracker-sidecars).
 
-| Family | Models | What the exporter does |
-|---|---|---|
-| `rtmdet-person` | nano (320x320), medium (640x640) | Export, accuracy on COCO val2017, performance, model reports |
-| `yolox-person` | n, t (416x416), s, m, l, x (640x640) | Export only |
-| `rtmw-wholebody133` | m, l-256, x-256 (256x192), l-384, x-384 (384x288) | Export only |
-| `rtmo-coco17-body7` | t (416x416), s, m, l (640x640) | Export only |
-| `rtmpose-halpe26` | t, s, m-256, l-256 (256x192), m-384, l-384, x (384x288) | Export only |
-| `dwpose-wholebody133-ubody` | t, s, m, l-256 (256x192), l-384 (384x288) | Export only |
+| Family | Models | What the exporter does | Sidecar writer |
+|---|---|---|---|
+| `rtmdet-person` | nano (320x320), medium (640x640) | Export, accuracy on COCO val2017, performance, model reports | Draft |
+| `yolox-person` | n, t (416x416), s, m, l, x (640x640) | Export only | Spec 2.0.0 |
+| `rtmw-wholebody133` | m, l-256, x-256 (256x192), l-384, x-384 (384x288) | Export only | Spec 2.0.0 |
+| `rtmo-coco17-body7` | t (416x416), s, m, l (640x640) | Export only | Draft |
+| `rtmpose-halpe26` | t, s, m-256, l-256 (256x192), m-384, l-384, x (384x288) | Export only | Draft |
+| `dwpose-wholebody133-ubody` | t, s, m, l-256 (256x192), l-384 (384x288) | Export only | Draft |
 
 Pose families are export only until skellybench supports pose scoring (decision D6).
 `yolox-person` is the second person detector family. It is also export only (decisions D6 and 0058).
@@ -176,7 +179,7 @@ Published images:
 
 The layers are reproducible: a rebuild from the same Dockerfile and weights on any machine gives the
 same digest ([0031](decisions/entries/0031-per-checkpoint-layers-evidence.md)).
-The workflow is in [0030](decisions/entries/0030-published-image-workflow.md).
+The workflow is in [ADR-F5VE](decisions/entries/F5VE-docker-image.md).
 
 ## Dataset
 
@@ -225,6 +228,12 @@ uv run python export_all.py --models "rtmw-*-m,rtmo-*-m"
 # The full person matrix: rtmdet-person and yolox-person at batch 1, 2 and 3
 uv run python export_all.py --detectors --batch 1,2,3 --fp32 --fp16
 
+# The verification batches 1, 2, 3 and 4 of the two families with a spec 2.0.0 sidecar writer
+uv run python export_all.py --models "yolox-person-*,rtmw-wholebody133-*" --batch 1,2,3,4
+
+# The local hand-over folders of the same two families. It exports nothing.
+uv run python export_all.py --models "yolox-person-*,rtmw-wholebody133-*" --handover
+
 # Add benchmark reports. Only rtmdet-person has performance passes.
 uv run --group benchmark python export_all.py --models "rtmdet-person-*" --benchmark-providers all
 ```
@@ -259,6 +268,7 @@ uv run --group benchmark python export_all.py --models "rtmdet-person-*" --bench
 | `--benchmark-only` | off | Benchmark published artifacts after a contract check. No export, no accuracy. It needs `--benchmark-providers`. |
 | `--render-reports` | off | Render every HTML page again from the JSON reports, then exit. Writes no JSON. |
 | `--dry-run` | off | Print the plan. Change nothing. |
+| `--handover [ROOT]` | off | Write the local hand-over folder of each selected family with a spec 2.0.0 sidecar writer. Export nothing. `ROOT` replaces `plans/handover/`. See [Hand-over](#hand-over). |
 
 Rules:
 
@@ -289,7 +299,11 @@ Rules:
   `--benchmark-only` without `--benchmark-providers`, `--benchmark-only` with `--render-reports`,
   `--render-reports` with `--benchmark-providers`, `--models` with `--sizes`, `--detectors` or `--pose`,
   and `--rebuild-docker`
-  with `--no-docker-build`, `--dry-run` or `--render-reports`.
+  with `--no-docker-build`, `--dry-run` or `--render-reports`. `--handover` cannot combine with
+  `--dry-run`, `--render-reports`, `--benchmark-only`, `--rebuild-docker` or `--benchmark-providers`.
+- `--handover` uses the family of each selected model and covers all sizes of that family. `--batch`
+  and the precision flags have no effect on it. It exits with 2 when no selected family has a spec
+  2.0.0 sidecar writer.
 - Exit code 1 means a failed accuracy comparison, a lineage error, a claimed run ID or another stop
   condition.
 
@@ -314,8 +328,8 @@ exports/
 │   │   ├── <subject>.accuracy.cuda.<run_id>.predictions.json
 │   │   └── <subject>.performance.<slug>.<run_id>.json/.html
 │   └── superseded/<created_run_id>/                (only after --force)
-├── detectors/object_detectors/yolox-person/        ONNX files only (no sidecar for now, decision 0050)
-├── detectors/keypoint_detectors/rtmw/wholebody133/ ONNX files only (no sidecar for now, decision 0050)
+├── detectors/object_detectors/yolox-person/        ONNX files b1 to b4 only (no sidecar for now, decision 0050)
+├── detectors/keypoint_detectors/rtmw/wholebody133/ ONNX files b1 to b4 only (no sidecar for now, decision 0050)
 ├── detectors/keypoint_detectors/rtmo/coco17/       ONNX files only (no sidecar for now, decision 0050)
 ├── detectors/keypoint_detectors/rtmpose/halpe26/   ONNX files only (no sidecar for now, decision 0050)
 ├── detectors/keypoint_detectors/dwpose/wholebody133/ ONNX files only (no sidecar for now, decision 0050)
@@ -327,10 +341,16 @@ build/                                              disposable
 ├── source/<model_id>_b<batch>/                     container work files of a source pass
 ├── docker/                                         image build files (layers.json)
 └── cache/                                          execution provider caches
+
+plans/handover/                                     local, git ignores it (only --handover writes it)
+└── model-<model_id>@openmmlab-exporter/            one hand-over folder for each family
 ```
 
 - Artifacts are named `<model_id>_b<batch>_<precision>.onnx`, for example
   `rtmdet-person-medium_b3_fp16.onnx`.
+- The family folders of `yolox-person` and `rtmw-wholebody133` hold each size and precision at the
+  verification batches 1, 2, 3 and 4. A sidecar lists only b3. See
+  [Verification batches](#verification-batches).
 - The `<slug>` in a report name is the provider slug: `cpu`, `cuda`, `openvino-gpu` or `tensorrt-rtx`
   (a hyphen, where the CLI key has an underscore).
 - The source checkpoint subject is `<model_id>_source`. Its accuracy reports use the slug `torch-cuda`
@@ -356,7 +376,7 @@ stages. The protocol records the text of each stage (`protocol.stage_definitions
 | `device` | Normalize, stack, IO binding set-up, input copy to the device | `run_with_iobinding` only | Output copy to the host, then the sidecar decode |
 | `host` | Normalize, stack | `session.run` only (with its internal copies) | The sidecar decode |
 
-- The boundaries follow the Ultralytics validator, so the figures stay comparable with YOLO26 (0018).
+- The boundaries follow the Ultralytics validator, so the figures stay comparable with YOLO26 ([ADR-W9RE](decisions/entries/W9RE-fps-and-stage-timings.md)).
 - `timing.stage_providers` names the provider of each stage. A TensorRT RTX pass decodes on CUDA. An
   OpenVINO pass decodes on CPU.
 - The letterbox is not in the time. `timing.excluded_ms_per_image.letterbox` gives its time.
@@ -379,10 +399,10 @@ creating `exports/runs/<run_id>.html`. A claimed ID stops the run. A failed run 
 The raw export is made in the container with mmdeploy from the upstream OpenMMLab configs, unchanged
 (decision 0007). The host then does these steps:
 
-1. For `rtmdet-person` and `yolox-person`: cut the NMS tail of the mmdeploy graph (decisions 0008
-   and 0058). The graph outputs `boxes` and `scores`. The YOLOX head has 80 classes. The cut keeps
+1. For `rtmdet-person` and `yolox-person`: cut the NMS tail of the mmdeploy graph
+   ([ADR-T05Z](decisions/entries/T05Z-person-detectors-and-nms-cut.md) and decision 0058). The graph outputs `boxes` and `scores`. The YOLOX head has 80 classes. The cut keeps
    only the class-0 (person) score of each anchor (decision 0058). RTMO keeps its in-graph NMS
-   (decision 0020). For RTMO, put the masked score of each row in `dets`
+   ([ADR-5MH4](decisions/entries/5MH4-pose-family-contracts.md), item 5, and decision 0060). For RTMO, put the masked score of each row in `dets`
    (`onnx_convert.masked_score`, decision 0060). Without this step, the rows are wrong at batch > 1.
    RTMW, RTMPose Halpe26 and DWPose have no NMS.
 2. Fix the batch dimension (`specialize_batch`).
@@ -438,7 +458,7 @@ Each artifact is compared with its parent. The lineage is checkpoint, then fp32,
 There is no warn band. A failed comparison leaves the artifact and every artifact made from it out of
 the sidecar. The run exits with code 1 after it writes all reports.
 
-The source pass must also reproduce the published model-zoo AP within 0.01 (decision 0002). A source
+The source pass must also reproduce the published model-zoo AP within 0.01 ([ADR-04Q8](decisions/entries/04Q8-accuracy-gates-and-reuse.md)). A source
 AP that is farther away stops the run.
 
 ### Notes (D23)
@@ -460,7 +480,7 @@ only with measured accuracy. It writes none for `--limit` or `--skip-validation`
 available, or that fails, writes a report with the status `unavailable` or `error`.
 
 - The timing scope is `end_to_end`: preprocessing, inference and the sidecar NMS decode at the
-  run-time threshold (decision 0018). The letterbox is not in the time. The protocol records this as
+  run-time threshold ([ADR-W9RE](decisions/entries/W9RE-fps-and-stage-timings.md)). The letterbox is not in the time. The protocol records this as
   `excluded_stages: ["letterbox"]`.
 - The default protocol uses 120 stride-sampled images, one warmup pass and five timed passes.
 - Throughput depends on the batch size. Compare runs at the same batch size only.
@@ -478,20 +498,38 @@ fails the pass. The program does not time a CPU fallback.
 
 ## Skellytracker sidecars
 
-Each run writes one YAML sidecar beside the artifacts for each family that declares one, after the model
-reports. The sidecars follow the
-[skellytracker sidecar spec](https://github.com/freemocap/skellytracker/blob/philip/sidecar_implementation/specs/sidecar-spec.md).
-`schema_version` is the placeholder `vNEXT` until skellytracker publishes a version.
+The sidecars follow the skellytracker sidecar spec 2.0.0. The spec is `specs/model-sidecar/` of the
+skellytracker checkout beside this repository (`../freemocap/skellytracker`). It is normative.
+The pipeline writes `schema_version: "2.0.0"` in quotes
+([ADR-9JQK](decisions/entries/9JQK-sidecar-spec-2-0-0-writers.md)).
+[Artifact contract, Sidecar](pipeline/ARTIFACT_CONTRACT.md#sidecar) has the full rules.
+
+### When a family gets a sidecar
+
+A run writes the sidecar of a family after the model reports only when all three conditions are true:
+
+1. The adapter sets `capabilities["sidecar"]` to True. Every family sets it to False for now, because
+   no sidecar intake has the verdict `describes` (decision
+   [0050](decisions/entries/0050-no-sidecar-while-spec-pending.md)).
+2. The adapter sets `capabilities["sidecar_writer"]` to True: its writer follows spec 2.0.0. Only
+   `yolox-person` and `rtmw-wholebody133` do this.
+3. The batch-conversion check of the hand-over folder gave the verdict `converts`. See
+   [Hand-over](#hand-over).
+
+Else the run writes no sidecar, and the run summary tells why. The run does not remove a sidecar of an
+earlier run.
+
+`rtmdet-person`, `rtmo-coco17-body7`, `rtmpose-halpe26` and `dwpose-wholebody133-ubody` have draft
+writers. A draft writer has the pre-2.0.0 form (`schema_version: vNEXT`), and the pipeline never calls
+it. These four families get no further sidecar work until `yolox-person` and `rtmw-wholebody133`
+complete the export and `describes` process
+([ADR-9JQK](decisions/entries/9JQK-sidecar-spec-2-0-0-writers.md)).
+
+### Sidecar content
 
 The run scans the family directory. It checks each artifact against the artifact contract. The sidecar
-lists only the valid artifacts. It leaves out an artifact whose accuracy comparison failed, and every
-artifact made from it. Do not edit a sidecar by hand.
-
-A family can set `capabilities["sidecar"]` to False while its sidecar spec is pending. Then the run
-writes no sidecar for it, and the run summary tells why. Every family does this for now (decision
-[0050](decisions/entries/0050-no-sidecar-while-spec-pending.md)). A family writes its sidecar again when
-its sidecar intake has the verdict `describes`. The items below describe the content that each
-`sidecar.py` builds for that later round.
+lists only the valid artifacts of batch 3. It leaves out an artifact whose accuracy comparison failed,
+and every artifact made from it. Do not edit a sidecar by hand.
 
 The `model_id` of a pose family is `{family}-{keypoints}` or `{family}-{keypoints}-{training}`
 (decision [0039](decisions/entries/0039-keypoint-model-id-format.md)). `{keypoints}` is the keypoint
@@ -503,35 +541,77 @@ output, so it is `rtmw-wholebody133` in `rtmw/wholebody133/`. RTMO body7 is `rtm
 `rtmo/coco17/`, because the COCO-only RTMO model gets the bare id `rtmo-coco17`. skellytracker has not
 accepted this format.
 
-A family shares one input contract. The channel order is a property of the family (decision 0004):
-`rtmdet-person` BGR, `yolox-person` BGR, `rtmw-wholebody133` RGB, `rtmo-coco17-body7` BGR.
+A family shares one input contract. The channel order is a property of the family
+([ADR-5MH4](decisions/entries/5MH4-pose-family-contracts.md)): `rtmdet-person` BGR, `yolox-person` BGR, `rtmw-wholebody133` RGB,
+`rtmo-coco17-body7` BGR, `rtmpose-halpe26` RGB, `dwpose-wholebody133-ubody` RGB.
 
-- **`rtmdet-person.yaml`** (`role: [object_detector]`) declares the NMS-free outputs `boxes`
-  (`[-1, -1, 4]`, xyxy in model-input pixels) and `scores` (`[-1, -1]`, sigmoid). `decode` declares
-  `selection: nms` with the upstream values (score 0.05, IoU 0.6, top 100) and
-  `confidence_threshold_default: 0.7`. The input declares the mmdet letterbox (`top_left`, `half_up`,
-  pad 114). See [0009](decisions/entries/0009-detector-output-layout-and-decode.md).
-- **`rtmw-wholebody133.yaml`** (`role: [pose_estimator]`) declares `simcc_x` and `simcc_y`. Under `pose`
-  it declares `top_down_single_person`, `requires_object_detector: true`, `affine_person_crop`, the
-  SimCC decode, 133 tracked points and a `wholebody` skeleton, plus an `overlay` block. See
-  [0019](decisions/entries/0019-rtmw-real-export-sidecar-contract.md).
-- **`rtmo-coco17-body7.yaml`** (`role: [object_detector, pose_estimator]`) declares `dets`
-  (`[-1, -1, 5]`) and `keypoints` (`[-1, -1, 17, 3]`). The NMS is in the graph (`selection: none`).
-  The input uses `fit`, `normalization: none` and BGR. The row axis is dynamic. A row with score 0 is
-  a masked row, and the score threshold removes it. See
-  [0020](decisions/entries/0020-rtmo-sidecar-contract.md) and
-  [0060](decisions/entries/0060-rtmo-masked-score.md).
-- `input` carries a map of the dtype for each precision and a named `normalization`. The shape and
+- The pipeline writes `schema_version`, `source` (`name` and `version` of this package) and
+  `batching: {batch: 3, batch_conversion: {profile_id: static-batch-v1}}` directly after `input`.
+  The adapter writes the other keys.
+- `input` has a map of the dtype for each precision and a named `normalization`. The shape and
   `resize.target_size` of each size are under `sizes.<size>.input`.
-  `sizes.<size>.onnx.batch_artifacts.<batch>.precision_artifacts.<precision>.filename` names each
-  artifact. Each batch entry adds `output_shapes` when a size has more than one batch.
-- `batching` is only `{batch_axis: 0}`. The sidecar does not describe a batch conversion.
+- `sizes.<size>.onnx.precision_artifacts.<precision>` has the `filename` and the `sha256` of each b3
+  artifact. `sizes.<size>.onnx.output_shapes` has the graph output shapes, with -1 for a symbolic dim.
+- **`yolox-person.yaml`** (`role: [object_detector]`) declares the NMS-free outputs `boxes`
+  (`[-1, -1, 4]`, xyxy in model-input pixels) and `scores` (`[-1, -1]`). `decode` declares
+  `selection: nms` with the upstream `test_cfg` (score 0.01, IoU 0.65, per class),
+  `clamp_boxes: false` and `confidence_threshold_default: 0.7`. The input declares the mmdet letterbox
+  (`top_left`, `half_up`, pad 114, `linear`), `normalization: none` and BGR.
+- **`rtmw-wholebody133.yaml`** (`role: [pose_estimator]`) declares `simcc_x` and `simcc_y`. The input
+  declares `affine_person_crop` (expand ratio 1.25, aspect ratio kept, pad 0, `linear`),
+  `normalization: imagenet` and RGB. Under `pose` it declares `top_down_single_person`,
+  `requires_object_detector: true`, `geometry: 2d`, the SimCC decode, 133 tracked points and a
+  `wholebody` skeleton, plus an `overlay` block.
+- The draft writers: `rtmdet-person.yaml` declares `boxes` and `scores` with `selection: nms` (see
+  [ADR-CT0V](decisions/entries/CT0V-detector-output-and-decode.md)). `rtmo-coco17-body7.yaml`
+  declares `dets` and `keypoints` with the NMS in the graph (`selection: none`) and `fit` (see
+  [ADR-5MH4](decisions/entries/5MH4-pose-family-contracts.md) and
+  [0060](decisions/entries/0060-rtmo-masked-score.md)).
+
+### Verification batches
+
+The batch-conversion check of the spec needs each size and precision at the batches 1, 2, 3 and 4. Thus
+`yolox-person` and `rtmw-wholebody133` export these four batches into their family folders:
+
+```powershell
+uv run python export_all.py --models "yolox-person-*,rtmw-wholebody133-*" --batch 1,2,3,4
+```
+
+The sidecar lists only b3. The b1, b2 and b4 files stay in the family folder, because they are
+benchmarked later. They are removed before the bundle is published
+([ADR-3Y2Y](decisions/entries/3Y2Y-verification-batches-and-handover.md)). The default batch stays 3.
+
+### Hand-over
+
+`--handover` writes the local draft of a skellytracker `model` bundle for each selected family with a
+spec 2.0.0 writer. It exports nothing. It writes
+`plans/handover/model-<model_id>@openmmlab-exporter/`:
+
+- `fields.json`: the manifest fields. `external` lists each valid b1 to b4 file, with a path from the
+  skellytracker root. Only b3 has `published: true`. `verdict` is `pending` and `batch_conversion` is
+  `to run` until the intake sets them.
+- `payload/batch/inputs/<size>.npy`: input B, 4 different COCO val2017 images with a person, made by
+  the host preprocessing of the family.
+- `payload/batch/`: the output of the batch-conversion check. The tool runs
+  `tools/intake_bundle.py batch` of the skellytracker checkout as a subprocess. The tool first removes
+  the batch files of an earlier run. It reads the verdict only when the check of this run exits with
+  code 0.
+- `payload/vector-runs.yaml`: the result of each spec section with numeric vector cases, run through
+  the host functions of `onnx_runtime`. A section has one run for each host function that ran its
+  cases.
+- `sidecar/<family folder>/<model_id>.yaml`: the draft sidecar, only for the verdict `converts`.
+- `summary.txt`: the lines that the tool prints.
+
+The tool never runs `pack`. Pack is a manual step. The user permits a pack into
+`../freemocap/skellytracker/intakes/` only for `yolox-person` and `rtmw-wholebody133`
+([ADR-3Y2Y](decisions/entries/3Y2Y-verification-batches-and-handover.md)).
 
 ## Migration status
 
-The repository moved to the skellybench schema-3 architecture ([0021](decisions/entries/0021-adopt-schema3-architecture.md), decisions D1 to D32 in [migration-decisions.md](decisions/migration-decisions.md)).
+The repository moved to the skellybench schema-3 architecture ([ADR-8RJP](decisions/entries/8RJP-architecture-and-legacy-cutover.md), decisions D1 to D32 in [migration-decisions.md](decisions/migration-decisions.md)).
 The legacy code is removed. The cutover (plan P8) is done
-([0033](decisions/entries/0033-partial-p8-cutover.md), [0035](decisions/entries/0035-published-artifact-reuse-and-p8-reexport.md)):
+([ADR-8RJP](decisions/entries/8RJP-architecture-and-legacy-cutover.md), [ADR-04Q8](decisions/entries/04Q8-accuracy-gates-and-reuse.md); the re-export figures are in
+[0035](decisions/entries/0035-published-artifact-reuse-and-p8-reexport.md)):
 
 - The legacy `exporter/` modules are removed, and the documentation is new.
 - The full re-export with `--force` of 2026-10-21 made all 66 artifacts again: `rtmdet-person` nano
@@ -539,7 +619,7 @@ The legacy code is removed. The cutover (plan P8) is done
 - The pre-schema-3 reports and overviews are removed from `exports/`, and `eval_cache/` is removed.
   A backup of the old `exports/` is outside the repository.
 - The three evidence scripts that needed the removed modules are retired
-  ([0036](decisions/entries/0036-retire-legacy-evidence-scripts.md)). Commit `38ed76f` holds the last
+  ([ADR-8RJP](decisions/entries/8RJP-architecture-and-legacy-cutover.md)). Commit `38ed76f` holds the last
   legacy state.
 
 ## Decision log and contracts
@@ -561,7 +641,7 @@ The legacy code is removed. The cutover (plan P8) is done
 
 The person detectors are the person-only RTMDet nano and medium, and the six mmpose HumanArt YOLOX
 sizes `n` to `x` ([0058](decisions/entries/0058-yolox-person-export-only.md)). The COCO 80-class RTMDet
-models are not exported ([0017](decisions/entries/0017-person-detectors-only.md)). The YOLOX head has 80
+models are not exported ([ADR-T05Z](decisions/entries/T05Z-person-detectors-and-nms-cut.md)). The YOLOX head has 80
 classes, but only class 0 (person) is trained. The export keeps only the class-0 score. Checkpoints
 come from the OpenMMLab
 model zoo at the URLs in `mmdeploy-convert/download_files.py`. The configs and their sources are in

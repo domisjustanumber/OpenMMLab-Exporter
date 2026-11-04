@@ -7,11 +7,13 @@ This package does not import ``pipeline``, ``onnx_runtime``, ``onnxruntime`` or 
 Every value that crosses the boundary is plain data.
 
 The family is export only (D6, decision 0058): ``accuracy`` and ``performance`` are False. ``sidecar``
-is False too: the sidecar spec of the family is pending, so the pipeline writes no sidecar for it
-(decision 0050, item 7). The accuracy methods exist because the interface requires them. These raise
-``NotImplementedError`` because nothing meaningful exists for them yet: ``source_key``,
-``run_source_validation``, ``evaluation``, ``dataset``, ``onnx_decode``, ``category_map`` and
-``sidecar``. These return data: ``onnx_input``, ``thresholds`` and ``reference_ap`` (``None``).
+is False too: the family has no sidecar intake with the verdict ``describes`` yet, so the run writes no
+sidecar for it (decision 0050). ``sidecar_writer`` is True: ``sidecar`` returns a sidecar spec 2.0.0
+document (``yolox_person/sidecar.py``). The pipeline uses it for the hand-over draft. The accuracy
+methods exist because the interface requires them. These raise ``NotImplementedError`` because nothing
+meaningful exists for them yet: ``source_key``, ``run_source_validation``, ``evaluation``, ``dataset``,
+``onnx_decode`` and ``category_map``. These return data: ``onnx_input``, ``thresholds``,
+``reference_ap`` (``None``) and ``sidecar``.
 
 The checkpoint hashes come from the weights label of the Docker image (D24, D30). The adapter reads
 them through ``image_weights``, a function without arguments that returns ``{filename: sha256}``.
@@ -39,12 +41,32 @@ from .identity import (
 )
 from .sidecar import build_sidecar
 
+SIDECAR_SECTIONS: tuple[str, ...] = (
+    "format.file_layout",
+    "format.composition",
+    "format.versioning",
+    "common.identity",
+    "common.sizes_and_artifacts",
+    "common.batching",
+    "common.batch_conversion",
+    "common.input",
+    "common.outputs",
+    "pre.resize.letterbox",
+    "pre.resize.interpolation",
+    "pre.normalize",
+    "post.det.outputs",
+    "post.det.decode",
+    "post.det.selection.nms",
+    "post.unprojection",
+)
+"""The spec sections of ``yolox-person.yaml``, in the order of the spec section map (hand-over ``sections``)."""
+
 
 class YoloxPersonAdapter:
     """The adapter of the ``yolox-person`` family (n and t at 416; s, m, l and x at 640)."""
 
     family = FAMILY
-    capabilities = {"accuracy": False, "performance": False, "sidecar": False}
+    capabilities = {"accuracy": False, "performance": False, "sidecar": False, "sidecar_writer": True}
     precisions = ("fp32", "fp16")
 
     def __init__(self, image_weights: Callable[[], Mapping[str, str]] | None = None) -> None:
@@ -174,8 +196,15 @@ class YoloxPersonAdapter:
         return SIDECAR_FILENAME
 
     def sidecar(self, artifacts: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-        """Raise ``NotImplementedError``: the sidecar spec is pending (decision 0050)."""
-        return build_sidecar(artifacts)
+        """Return the spec 2.0.0 document without ``schema_version``, ``source`` and ``batching``.
+
+        See :func:`yolox_person.sidecar.build_sidecar`. The run does not call it while ``sidecar`` is False.
+        """
+        return build_sidecar(artifacts, self.precisions)
+
+    def sidecar_sections(self) -> tuple[str, ...]:
+        """Return :data:`SIDECAR_SECTIONS` (the hand-over hook ``pipeline.family.HandoverHooks``)."""
+        return SIDECAR_SECTIONS
 
 
 ADAPTER = YoloxPersonAdapter()

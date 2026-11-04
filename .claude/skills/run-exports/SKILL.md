@@ -33,6 +33,29 @@ The Readme sections "Docker image", "Dataset", "Usage" and "Output layout" have 
 - Benchmarks on existing artifacts: add `--benchmark-only`.
 - Pages from JSON: `uv run python export_all.py --render-reports`
 
+## Sidecar hand-over
+
+Only `yolox-person` and `rtmw-wholebody133` have a sidecar spec 2.0.0 writer. The other four families
+have draft writers. Do no sidecar work on them (decision 9JQK).
+
+1. Export the verification batches 1, 2, 3 and 4 of each size and precision:
+   `uv run python export_all.py --models "yolox-person-*,rtmw-wholebody133-*" --batch 1,2,3,4`.
+   The files stay in the family folder. The sidecar lists only b3. Do not delete b1, b2 or b4 by
+   hand (decision 3Y2Y).
+2. Write the hand-over folders:
+   `uv run python export_all.py --models "yolox-person-*,rtmw-wholebody133-*" --handover`.
+   It exports nothing. It writes `plans/handover/model-<model_id>@openmmlab-exporter/`: `fields.json`,
+   input B, the batch check output, `payload/vector-runs.yaml`, the draft sidecar and `summary.txt`.
+   It needs the COCO val2017 data and the skellytracker checkout in `../freemocap/skellytracker`.
+3. Read `summary.txt`. A draft sidecar exists only when the batch check gives `converts`.
+4. The tool never runs `pack`. Pack is a manual stop point. Pack into
+   `../freemocap/skellytracker/intakes/` only for `yolox-person` and `rtmw-wholebody133`. Do not
+   write anything else in that checkout (decision 3Y2Y).
+
+`--handover` cannot combine with `--dry-run`, `--render-reports`, `--benchmark-only`,
+`--rebuild-docker` or `--benchmark-providers`. It exits with code 2 when no selected family has a spec
+2.0.0 writer.
+
 ## Docker
 
 - The published image is the only source of weights. Do not read weights from `mmdeploy-convert/pth/`.

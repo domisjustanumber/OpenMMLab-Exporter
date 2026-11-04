@@ -1,6 +1,6 @@
 # 0042 — The sidecar writes `source` and the `sha256` of each artifact
 
-**Status:** accepted, 2026-10-24 (user). Code: `pipeline/sidecar.py`, `rtmdet_person/sidecar.py`,
+**Status:** accepted, 2026-10-24 (user); superseded by [9JQK](9JQK-sidecar-spec-2-0-0-writers.md), 2026-11-04 (main). Code: `pipeline/sidecar.py`, `rtmdet_person/sidecar.py`,
 `rtmw/sidecar.py`. Amends the "Sidecar" section of
 [`pipeline/ARTIFACT_CONTRACT.md`](../../pipeline/ARTIFACT_CONTRACT.md).
 

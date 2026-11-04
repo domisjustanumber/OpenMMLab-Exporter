@@ -8,7 +8,8 @@ value that crosses the boundary is plain data.
 
 The family is export only (D6): ``accuracy`` and ``performance`` are False. ``sidecar`` is False too:
 the sidecar spec of the family is pending, so the pipeline writes no sidecar for it (decision 0050,
-item 7). The accuracy methods exist because the interface requires them. These raise ``NotImplementedError`` because nothing meaningful
+item 7). ``sidecar`` is a draft writer from before sidecar spec 2.0.0. ``capabilities["sidecar_writer"]``
+is False (the default), so the run and the hand-over tool never call it (decision 9JQK). The accuracy methods exist because the interface requires them. These raise ``NotImplementedError`` because nothing meaningful
 exists for them: ``source_key``, ``run_source_validation``, ``evaluation``, ``dataset`` and
 ``category_map``.
 These return data: ``onnx_input``, ``onnx_decode`` (the sidecar declaration), ``thresholds`` and

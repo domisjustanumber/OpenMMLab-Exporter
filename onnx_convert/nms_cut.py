@@ -14,7 +14,8 @@ of the runtime of the small models.
 
 The cut keeps the graph up to those two tensors and removes the rest. The host then decodes the
 dense outputs as the sidecar declares (``decode.selection: nms``). For RTMDet, this gives the PyTorch AP
-(decision 0008). The outputs are:
+(measurement: decision 0008). The cut is a rule of
+[ADR-T05Z](../decisions/entries/T05Z-person-detectors-and-nms-cut.md). The YOLOX rules are in decision 0058. The outputs are:
 
 - ``boxes`` [N, A, 4] float32: the decoded box of each anchor point.
 - ``class_logits`` [N, A, C] float32 when C > 1: the score of each class. The scores are already

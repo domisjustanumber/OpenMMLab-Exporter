@@ -20,12 +20,15 @@ This module uses ASD-STE100 Simplified Technical English.
 8. Performance: one report for each artifact and provider.
 9. Model reports (not with ``--skip-validation`` or ``--limit``).
 10. The sidecar of each family that declares one (``capabilities['sidecar']``, default True), without
-    blocked lineages.
+    blocked lineages. The family must also set ``capabilities['sidecar_writer']`` to True, and its
+    batch-conversion verdict must be ``converts`` (``pipeline.sidecar.batch_conversion_verdict``).
 11. Render the pages and the run summary. Exit 1 when a comparison failed.
 
 Export-only families (``capabilities`` both False) skip steps 7 to 9 (D6, 0058).
 The run summary tells why.
 A family with ``sidecar`` False gets no sidecar. The run summary tells why.
+The run never calls a sidecar writer with ``sidecar_writer`` False (a draft writer).
+A family without the verdict ``converts`` gets no sidecar. The run summary tells why.
 :func:`describe_plan` does steps 1, 3 and 4 as read-only checks for ``--dry-run``.
 """
 
@@ -73,7 +76,7 @@ from .reports import (
     write_source_model_report,
 )
 from .run_context import RunContext, capture_run_context
-from .sidecar import write_family_sidecar
+from .sidecar import CONVERTS, batch_conversion_verdict, write_family_sidecar
 
 LOGGER = logging.getLogger("openmmlab_exporter")
 
@@ -84,6 +87,14 @@ EXPORT_ONLY_REASON = (
 NO_SIDECAR_REASON = (
     "{family}: no sidecar. The adapter sets capabilities['sidecar'] to False while the sidecar spec of "
     "this family is pending (decision 0050), so the run writes no {filename}."
+)
+DRAFT_WRITER_REASON = (
+    "{family}: no sidecar. capabilities['sidecar'] is True, but capabilities['sidecar_writer'] is False. "
+    "The run does not call a draft sidecar writer, so it writes no {filename}."
+)
+NO_CONVERSION_REASON = (
+    "{family}: no sidecar. A batch 3 sidecar needs the batch-conversion verdict 'converts', but the verdict "
+    "is '{verdict}': {detail}. The run writes no {filename}."
 )
 EARLIER_SIDECAR_REASON = (
     "{family}: {filename} from an earlier run is on disk. The run does not write it and does not remove "
@@ -99,6 +110,23 @@ def has(adapter: Any, capability: str) -> bool:
     """
     default = CAPABILITY_DEFAULTS[capability]
     return bool((getattr(adapter, "capabilities", None) or {}).get(capability, default))
+
+
+def sidecar_skip_reason(adapter: Any) -> str | None:
+    """Return why the run writes no sidecar for the family, or ``None`` when it can write one.
+
+    The order of the checks: ``sidecar`` False, then ``sidecar_writer`` False (the run never calls a
+    draft writer), then a batch-conversion verdict that is not ``converts``. Read only.
+    """
+    filename = adapter.sidecar_filename()
+    if not has(adapter, "sidecar"):
+        return NO_SIDECAR_REASON.format(family=adapter.family, filename=filename)
+    if not has(adapter, "sidecar_writer"):
+        return DRAFT_WRITER_REASON.format(family=adapter.family, filename=filename)
+    verdict, detail = batch_conversion_verdict(Path(filename).stem)
+    if verdict != CONVERTS:
+        return NO_CONVERSION_REASON.format(family=adapter.family, verdict=verdict, detail=detail, filename=filename)
+    return None
 
 
 def expand_specs(specs: Sequence[ArtifactSpec], *, exports_root: Path, force: bool) -> list[ArtifactSpec]:
@@ -619,15 +647,17 @@ def _model_reports(args: Any, ctx: RunContext, state: _State, specs: Sequence[Ar
 def _sidecars_and_pages(ctx: RunContext, specs: Sequence[ArtifactSpec], exports_root: Path) -> None:
     for adapter in _adapters(specs):
         family_dir = Path(adapter.family_dir(exports_root))
-        if not has(adapter, "sidecar"):
+        reason = sidecar_skip_reason(adapter)
+        if reason is not None:
             filename = adapter.sidecar_filename()
-            ctx.warn(NO_SIDECAR_REASON.format(family=adapter.family, filename=filename))
+            ctx.warn(reason)
             if (family_dir / filename).is_file():
                 ctx.warn(EARLIER_SIDECAR_REASON.format(family=adapter.family, filename=filename))
         else:
-            sidecar = write_family_sidecar(adapter, exports_root, blocked=blocked_artifacts(family_dir))
+            sidecar, why = write_family_sidecar(adapter, exports_root, blocked=blocked_artifacts(family_dir),
+                                                batch_conversion=True)
             if sidecar is None:
-                ctx.warn(f"no sidecar written for {adapter.family}: no valid artifacts")
+                ctx.warn(f"no sidecar written for {adapter.family}: {why}")
             else:
                 LOGGER.info("sidecar: %s", sidecar.name)
         if family_dir.is_dir():
@@ -720,8 +750,9 @@ def describe_plan(
     for adapter in _adapters(run_specs):
         if not has(adapter, "accuracy") and not has(adapter, "performance"):
             lines.append(EXPORT_ONLY_REASON.format(family=adapter.family))
-        if not has(adapter, "sidecar"):
-            lines.append(NO_SIDECAR_REASON.format(family=adapter.family, filename=adapter.sidecar_filename()))
+        reason = sidecar_skip_reason(adapter)
+        if reason is not None:
+            lines.append(reason)
     missing = sorted(needed - set(checkpoints))
     reasons = [f"checkpoint of {family} {size} is not in the image weights label" for family, size in missing]
     reasons += plan.container_reasons
@@ -736,8 +767,10 @@ def describe_plan(
 
 __all__ = [
     "AccuracySetup",
+    "DRAFT_WRITER_REASON",
     "EARLIER_SIDECAR_REASON",
     "EXPORT_ONLY_REASON",
+    "NO_CONVERSION_REASON",
     "NO_SIDECAR_REASON",
     "RunPlan",
     "SourcePlan",
@@ -748,4 +781,5 @@ __all__ = [
     "plan_run",
     "prepare_accuracy",
     "resolve_checkpoints",
+    "sidecar_skip_reason",
 ]

@@ -8,6 +8,8 @@ Every value that crosses the boundary is plain data.
 
 ``capabilities["sidecar"]`` is False: the sidecar spec of the family is pending (decision 0050). The
 pipeline writes no sidecar for this family for now. ``sidecar()`` still builds the content.
+``sidecar()`` is a draft writer from before sidecar spec 2.0.0. ``capabilities["sidecar_writer"]`` is
+False (the default), so the run and the hand-over tool never call it (decision 9JQK).
 
 The checkpoint hashes come from the weights label of the Docker image (D24, D30). The adapter reads
 them through ``image_weights``, a function without arguments that returns ``{filename: sha256}``.

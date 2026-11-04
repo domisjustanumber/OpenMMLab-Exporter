@@ -35,7 +35,6 @@ These entries are `accepted` or `evidence`.
 | [0037](entries/0037-openvino-gpu-device-only.md) | Pass only the OpenVINO GPU device to the session; the iGPU speed has two states, so fp16 is not slower than fp32 | accepted |
 | [0039](entries/0039-keypoint-model-id-format.md) | Keypoint model ids are `{family}-{keypoints}[-{training}]` in `{family}/{keypoints}/`, for example `rtmw-wholebody133` and `rtmo-coco17-body7` | accepted |
 | [0041](entries/0041-rtmw-wrist-gate.md) | The RTMW raw wrist score is a suitable `score_gate` for the hand ROI refiner at every size, fp32 and fp16; the decoded RTMW visibility is dropped; H3 confirmed | evidence |
-| [0042](entries/0042-sidecar-source-and-artifact-hashes.md) | The sidecar has a top-level `source` (written by the pipeline) and the `sha256` of each artifact; the pipeline checks each hash before it writes the file | accepted |
 | [0050](entries/0050-no-sidecar-while-spec-pending.md) | No family writes a sidecar while its sidecar intake is not `describes`: `rtmdet-person`, RTMW and RTMO set `capabilities["sidecar"]` to False | accepted |
 | [0052](entries/0052-hand-handedness-upstream.md) | The MediaPipe hand label `Right` names the right hand of the person in an image that is not mirrored (upstream `HandLandmarker` +0.861 / −0.862) | evidence |
 | [0053](entries/0053-pose-sidecar-parity-runs.md) | Parity runs of five pose sidecar proposals: SimCC and normalize pass; affine, flip test and heatmap fail only on ViTPose (ORT CUDA is not deterministic) | evidence |
@@ -55,6 +54,8 @@ These entries are `accepted` or `evidence`.
 | [8RJP](entries/8RJP-architecture-and-legacy-cutover.md) | Consolidation: the schema-3 layout (adapters, `pipeline/`, generic packages, Docker bridge only); legacy modules and scripts removed; commit `38ed76f` | accepted |
 | [M4HF](entries/M4HF-cli-and-model-selection.md) | Consolidation: batch 3, fp16 default, role flags, size keys and `m-<suffix>`, `--models` patterns, exit 2, `--force`, the dataset lookup | accepted |
 | [CT0V](entries/CT0V-detector-output-and-decode.md) | Consolidation: `rtmdet-person` `boxes` + `scores` outputs, the sidecar input and decode block, the NMS decode semantics, no `nms_pre`, the letterbox | accepted |
+| [9JQK](entries/9JQK-sidecar-spec-2-0-0-writers.md) | Spec 2.0.0 sidecar writers for `yolox-person` and `rtmw-wholebody133` (`sidecar_writer`); b3 only, with `batch_conversion`; four draft writers; 0042 rules kept | accepted |
+| [3Y2Y](entries/3Y2Y-verification-batches-and-handover.md) | Verification batches b1 to b4 in the family folder; `--handover` writes `plans/handover/`; pack in skellytracker `intakes/` only for yolox and rtmw | accepted |
 
 ### Proposed
 

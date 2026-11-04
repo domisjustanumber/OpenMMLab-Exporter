@@ -15,12 +15,18 @@ inherit from `s`, and `n` inherits from `t` and `s`. See `mmdeploy-convert/CONFI
 The family is a detector family with the role `detectors`. `--detectors` and a run with no role flag
 select it (decision 0058 extends D17). Select it alone with `--models "yolox-person-*"`.
 
-It is export only (D6, decision 0058). It exports fp32 and fp16 artifacts at the static batches 1, 2
-and 3 (`--batch 1,2,3`). The default batch stays 3 (D15). It writes no sidecar: the sidecar spec of
-the family is pending (decision 0050, item 7). It has no accuracy pass, no performance pass and no
-model report. `capabilities` is `{"accuracy": False, "performance": False, "sidecar": False}`.
+It is export only (D6, decision 0058). It exports fp32 and fp16 artifacts at the verification batches
+1, 2, 3 and 4 (`--batch 1,2,3,4`, [ADR-3Y2Y](../decisions/entries/3Y2Y-verification-batches-and-handover.md)).
+The default batch stays 3 (D15). It has no accuracy pass, no performance pass and no model report.
+
+`sidecar.py` writes the sidecar in the form of the sidecar spec 2.0.0
+([ADR-9JQK](../decisions/entries/9JQK-sidecar-spec-2-0-0-writers.md)). The run still writes no
+sidecar file: the sidecar intake of the family does not have the verdict `describes` yet (decision
+0050, item 7). `capabilities` is
+`{"accuracy": False, "performance": False, "sidecar": False, "sidecar_writer": True}`. `--handover`
+makes the local hand-over folder and the draft sidecar (see [Sidecar](#sidecar)).
 `reference_ap` is `None`: the published AP is on the Human-Art combined validation set, not on COCO
-val2017 (decision 0002). `published_ap_humanart` keeps the upstream values for the docs only.
+val2017 ([ADR-04Q8](../decisions/entries/04Q8-accuracy-gates-and-reuse.md)). `published_ap_humanart` keeps the upstream values for the docs only.
 
 The family folder is `exports/detectors/object_detectors/yolox-person/`. The id follows the form of
 `rtmdet-person`: the model name, then `person`, with no training set.
@@ -33,7 +39,7 @@ The family folder is `exports/detectors/object_detectors/yolox-person/`. The id 
 | `export.py` | Dynamic export in the container with mmdeploy, the NMS cut with `score_class=0`, then `specialize_batch` |
 | `contract.py` | The artifact contract |
 | `preprocess.py` | The declared `input` values: top-left letterbox with 114, no normalization, BGR. No resize code |
-| `sidecar.py` | A stub. It raises `NotImplementedError` while the spec is pending (decision 0050) |
+| `sidecar.py` | The spec 2.0.0 sidecar document without `schema_version`, `source` and `batching` (the pipeline adds them) |
 | `model_report.py` | Plain data for subject and model blocks |
 
 ## Export chain
@@ -44,7 +50,7 @@ The family folder is `exports/detectors/object_detectors/yolox-person/`. The id 
 2. `nms_cut` (host): `onnx_convert.nms_cut.cut_nms(..., score_class=0, head_classes=80)`. The cut is
    the same cut as for `rtmdet-person`. The head has 80 classes, and only class 0 is trained, so the
    cut keeps the class-0 scores only. The cut stops when the head does not have 80 classes.
-3. `specialize_batch` (host): the batch axis is fixed to 1, 2 or 3.
+3. `specialize_batch` (host): the batch axis is fixed to the batch of the artifact (1, 2, 3 or 4).
 4. fp16 (pipeline): the fp16 artifact is converted from the published fp32 artifact.
 
 `GRAPH_VERSION` is `nmscut1-class1`: `DETECTOR_GRAPH_VERSION`, then `SCORE_CLASS_VERSION` of
@@ -55,7 +61,7 @@ every size that inherits from it (D10).
 ## Artifact contract
 
 - Input `input`: float32, `[B, 3, H, W]`, static, with `H` and `W` of the identity (416 or 640). `B` is
-  1, 2 or 3.
+  the batch of the artifact: 1, 2, 3 or 4.
 - Outputs, in this order: `boxes` float32 `[B, A, 4]` and `scores` float32 `[B, A]`, static. `A` is
   3549 at 416 and 8400 at 640 (strides 8, 16 and 32).
 - `boxes` is xyxy in model-input pixels. `scores` is sigmoid(cls_0) x sigmoid(obj), in [0, 1], with no
@@ -75,18 +81,48 @@ The values come from the mmdet test pipeline of the configs:
 
 The upstream `test_cfg` is `score_thr=0.01` and `nms iou_threshold=0.65`, with no `nms_pre` and no
 `max_per_img`. rtmlib uses other runtime values: `nms_thr=0.45` and `score_thr=0.7`, then it keeps
-a score above 0.3. The sidecar round must choose one set.
+a score above 0.3. The sidecar uses the upstream `test_cfg` (see [Sidecar](#sidecar)).
+
+## Sidecar
+
+`sidecar.build_sidecar` returns the document of `yolox-person.yaml` without `schema_version`, `source`
+and `batching`. The pipeline adds them
+([ADR-9JQK](../decisions/entries/9JQK-sidecar-spec-2-0-0-writers.md)). The sidecar lists only the b3
+artifacts. The values:
+
+- `model_id: yolox-person`, `display_name: YOLOX Person`, `role: [object_detector]`.
+- `input`: name `input`, dtype float32 for each precision, `color_format: bgr`, `normalization: none`,
+  `resize` letterbox with `pad_position: top_left`, `rounding: half_up`, `pad_value: 114` and
+  `interpolation: linear`.
+- `outputs`: `boxes` (`[-1, -1, 4]`, semantic `boxes`) and `scores` (`[-1, -1]`, semantic `scores`).
+- `decode`: `selection: nms`, xyxy boxes in pixels, `class_id_base: 0`, `person_class_id: 0`,
+  `is_person_only: true`, `confidence_threshold_default: 0.7`, `clamp_boxes: false` and
+  `nms: {iou_threshold: 0.65, score_threshold: 0.01, class_agnostic: false}`. There is no
+  `min_box_size` and no `post_nms_top_k`.
+- `sizes`: `n`, `t`, `s`, `m`, `l` and `x`, in the size-rank order. Each size has `input.shape`,
+  `input.resize.target_size`, `onnx.precision_artifacts` and `onnx.output_shapes`.
+
+The decode values come from the upstream `YOLOXHead` of mmdet 3.3.0. `_bbox_post_process` does not
+clip the boxes, and it has no minimum box size and no cap after the NMS. `confidence_threshold_default`
+is the spec default and a host value. The upstream has no such value.
+
+`SIDECAR_SECTIONS` of `adapter.py` names the spec sections of the sidecar. `--handover` uses them for
+the vector runs ([ADR-3Y2Y](../decisions/entries/3Y2Y-verification-batches-and-handover.md)).
 
 ## Use in rtmlib and skellytracker
 
 Our artifacts do not replace the `onnx_sdk` files of rtmlib or skellytracker directly. The output
 names differ, the batch is fixed, and the graph has no NMS. rtmlib reads output 0 (`dets`) only. The
-sidecar round declares the host decode later (decision 0050).
+sidecar declares the host decode (see [Sidecar](#sidecar)).
 
 ## Open items
 
-- The sidecar: it needs a sidecar intake with the verdict `describes` and a spec revision (decision
-  0050). Then `onnx_decode`, `category_map` and `sidecar()` return data.
+- The sidecar file: the run writes it only when the sidecar intake has the verdict `describes`
+  (decision 0050) and the batch-conversion check gives `converts`. `onnx_decode` and `category_map`
+  still raise `NotImplementedError`.
+- Intake facts: the upstream score filter is `>=` `score_thr`, and the spec `nms.score_threshold` is
+  `>`. The upstream takes the argmax over 80 classes. The graph keeps class 0 only (decisions 0058 and
+  0059).
 - Accuracy: no D5 gate applies until a later decision. The published AP is on Human-Art combined val.
   A COCO val2017 pass needs a YOLOX letterbox with no normalization and its copy in `onnx_runtime`.
 - The class-0 slice and the upstream argmax class can differ a little. The parity script measures it

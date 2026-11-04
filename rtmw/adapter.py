@@ -6,9 +6,10 @@ This module uses ASD-STE100 Simplified Technical English.
 package does not import ``pipeline``, ``onnx_runtime``, ``onnxruntime`` or ``skellybench``. Every
 value that crosses the boundary is plain data.
 
-The family is export only (D6): ``accuracy`` and ``performance`` are False. ``sidecar`` is False too:
-the sidecar spec of the family is pending (decision 0050), so the pipeline writes no sidecar for it
-for now. The accuracy methods exist because the interface requires them. These raise ``NotImplementedError`` because nothing meaningful
+The family is export only (D6): ``accuracy`` and ``performance`` are False. ``sidecar`` is False too
+(decision 0050), so the run writes no sidecar for the family. ``sidecar_writer`` is True:
+:meth:`RtmwAdapter.sidecar` follows sidecar spec 2.0.0 and the interface of
+``pipeline.family.FamilyAdapter.sidecar``. The accuracy methods exist because the interface requires them. These raise ``NotImplementedError`` because nothing meaningful
 exists for them: ``source_key``, ``run_source_validation``, ``evaluation``, ``dataset`` and
 ``category_map``.
 These return data: ``onnx_input``, ``onnx_decode`` (the sidecar declaration), ``thresholds`` and
@@ -33,12 +34,36 @@ from . import contract, export, model_report
 from .identity import FAMILY, FAMILY_BRANCH, IDENTITIES, SIDECAR_FILENAME, RtmwIdentity, artifact_stem
 from .sidecar import build_sidecar
 
+SIDECAR_SECTIONS: tuple[str, ...] = (
+    "format.file_layout",
+    "format.composition",
+    "format.versioning",
+    "common.identity",
+    "common.sizes_and_artifacts",
+    "common.batching",
+    "common.batch_conversion",
+    "common.input",
+    "common.outputs",
+    "pre.resize.affine_person_crop",
+    "pre.resize.interpolation",
+    "pre.normalize",
+    "post.pose.schema",
+    "post.pose.decode.simcc",
+    "post.overlay",
+    "post.unprojection",
+)
+"""The spec sections of ``rtmw-wholebody133.yaml``, in the order of the spec section map (hand-over ``sections``).
+
+``pre.resize.interpolation`` is in the list. One of its selectors is ``input.resize.method=affine_person_crop``,
+and the sidecar writes ``input.resize.interpolation``.
+"""
+
 
 class RtmwAdapter:
     """The adapter of the ``rtmw-wholebody133`` family (M, L and X at 256x192; L and X at 384x288)."""
 
     family = FAMILY
-    capabilities = {"accuracy": False, "performance": False, "sidecar": False}
+    capabilities = {"accuracy": False, "performance": False, "sidecar": False, "sidecar_writer": True}
     precisions = ("fp32", "fp16")
 
     def __init__(self, image_weights: Callable[[], Mapping[str, str]] | None = None) -> None:
@@ -168,8 +193,16 @@ class RtmwAdapter:
         return SIDECAR_FILENAME
 
     def sidecar(self, artifacts: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-        """Build the sidecar content from the valid artifacts. No directory scan."""
+        """Build the 2.0.0 sidecar document from the valid artifacts of one batch. No directory scan.
+
+        The document has no ``schema_version``, ``source`` or ``batching``: the pipeline adds them.
+        See :func:`rtmw.sidecar.build_sidecar`.
+        """
         return build_sidecar(artifacts)
+
+    def sidecar_sections(self) -> tuple[str, ...]:
+        """Return :data:`SIDECAR_SECTIONS` (the hand-over hook ``pipeline.family.HandoverHooks``)."""
+        return SIDECAR_SECTIONS
 
 
 ADAPTER = RtmwAdapter()

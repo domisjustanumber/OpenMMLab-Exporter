@@ -24,8 +24,10 @@ import pipeline.artifacts as artifacts_module
 import pipeline.benchmark as benchmark_module
 import pipeline.coco_dataset as coco_dataset_module
 import pipeline.devices as devices_module
+import pipeline.sidecar as sidecar_module
 from pipeline import ImageWeights
 from pipeline.orchestrator import EXPORT_ONLY_REASON
+from pipeline.sidecar import SCHEMA_VERSION
 from skellybench import read_json, validate_benchmark_report, validate_model_report
 from skellybench.render import read_run_state
 from skellybench.schema import reject_local_paths
@@ -42,7 +44,9 @@ from tests._pipeline_fakes import (
     local_probe,
     make_capture,
     make_dataset,
+    sidecar_filenames,
     weights_index,
+    write_conversion_verdict,
 )
 
 
@@ -89,6 +93,10 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     data = make_dataset(tmp_path / "data")
     monkeypatch.setattr(coco_dataset_module, "EXPECTED_IMAGE_COUNT", IMAGE_COUNT)
     monkeypatch.setattr(devices_module, "loaded_libraries", lambda _provider: {})
+    handover = tmp_path / "handover"
+    monkeypatch.setattr(sidecar_module, "HANDOVER_ROOT", handover)
+    for family in ("fake-det", "fake-pose"):
+        write_conversion_verdict(handover, family)
 
     def create_session(path, *, provider, precision, batch_size, **_kwargs):
         settings.events.append(("load", Path(path).stem))
@@ -125,7 +133,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
 
     return World(settings=settings, adapter=adapter, pose=pose, adapters=[adapter], image=image,
                  data=data, exports=tmp_path / "exports", build=tmp_path / "build", capture=make_capture(),
-                 converted=converted, weights=weights, index=index)
+                 converted=converted, weights=weights, index=index, handover=handover)
 
 
 FAST_BENCH = ["--benchmark-images", "3", "--benchmark-passes", "1", "--benchmark-warmup-passes", "0",
@@ -154,8 +162,10 @@ def test_full_run_writes_valid_reports_without_local_paths(world: World) -> None
         assert (family / f"{stem}.model.json").is_file()
     assert (family / "fake-det-nano_source.model.json").is_file()
     sidecar = yaml.safe_load((family / "fake-det.yaml").read_text(encoding="utf-8"))
-    assert sidecar["artifacts"] == ["fake-det-nano_b3_fp16.onnx", "fake-det-nano_b3_fp32.onnx"]
+    assert sidecar_filenames(sidecar) == ["fake-det-nano_b3_fp16.onnx", "fake-det-nano_b3_fp32.onnx"]
     assert sidecar["source"]["name"] == "openmmlab-exporter"
+    assert sidecar["schema_version"] == SCHEMA_VERSION
+    assert sidecar["batching"] == {"batch": 3, "batch_conversion": {"profile_id": "static-batch-v1"}}
     _no_absolute_paths_and_valid(world)
     assert world.summary()["status"] == "finished"
 
@@ -316,7 +326,7 @@ def test_failed_comparison_blocks_the_sidecar_and_exits_1(world: World) -> None:
     report = read_json(world.family() / "fake-det-nano_b3_fp16.model.json")
     assert report["accuracy"]["comparison"]["status"] == "fail"
     sidecar = yaml.safe_load((world.family() / "fake-det.yaml").read_text(encoding="utf-8"))
-    assert sidecar["artifacts"] == ["fake-det-nano_b3_fp32.onnx"]
+    assert sidecar_filenames(sidecar) == ["fake-det-nano_b3_fp32.onnx"]
 
 
 def test_published_ap_gate_stops_the_run(world: World) -> None:
@@ -567,7 +577,7 @@ def test_export_only_family_gets_a_sidecar_and_no_reports(world: World) -> None:
     assert world.run("--sizes", "nano", "--benchmark-providers", "cpu", *FAST_BENCH, adapters=adapters) == 0
     pose_dir = world.family(world.pose)
     assert (pose_dir / "fake-pose-nano_b3_fp32.onnx").is_file()
-    assert yaml.safe_load((pose_dir / "fake-pose.yaml").read_text(encoding="utf-8"))["artifacts"] == [
+    assert sidecar_filenames(yaml.safe_load((pose_dir / "fake-pose.yaml").read_text(encoding="utf-8"))) == [
         "fake-pose-nano_b3_fp16.onnx", "fake-pose-nano_b3_fp32.onnx"]
     assert not (pose_dir / "benchmarks").exists()
     assert not list(pose_dir.glob("*.model.json"))
@@ -616,6 +626,46 @@ def test_switching_the_sidecar_off_leaves_an_earlier_sidecar(world: World) -> No
     warnings = world.summary()["warnings"]
     assert any("fake-pose: no sidecar" in warning for warning in warnings)
     assert any("fake-pose.yaml" in warning and "earlier run" in warning for warning in warnings)
+
+
+def test_draft_writer_is_never_called(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    pose = FakeAdapter(world.settings, family="fake-pose", accuracy=False, performance=False,
+                       sidecar_writer=False, image_weights=world.weights)
+
+    def draft_writer(_artifacts):
+        raise AssertionError("the run called a draft sidecar writer")
+
+    monkeypatch.setattr(pose, "sidecar", draft_writer)
+    assert world.run("--sizes", "nano", adapters=[pose]) == 0
+    assert (world.family(pose) / "fake-pose-nano_b3_fp32.onnx").is_file()
+    assert not (world.family(pose) / "fake-pose.yaml").exists()
+    warnings = world.summary()["warnings"]
+    assert any("fake-pose: no sidecar" in warning and "sidecar_writer" in warning for warning in warnings)
+
+
+@pytest.mark.parametrize("verdict", ["does not convert", "to run", None])
+def test_no_converts_verdict_writes_no_sidecar_and_warns(world: World, verdict: str | None) -> None:
+    shutil.rmtree(world.handover / "model-fake-pose@openmmlab-exporter")
+    if verdict is not None:
+        write_conversion_verdict(world.handover, "fake-pose", verdict,
+                                 "missing-verification-batch" if verdict == "to run" else None)
+    assert world.run("--sizes", "nano", adapters=[world.pose]) == 0
+    assert (world.family(world.pose) / "fake-pose-nano_b3_fp16.onnx").is_file()
+    assert not (world.family(world.pose) / "fake-pose.yaml").exists()
+    (warning,) = [warning for warning in world.summary()["warnings"] if "fake-pose: no sidecar" in warning]
+    assert f"'{verdict or 'missing'}'" in warning
+    assert "converts" in warning and "fake-pose.yaml" in warning
+    if verdict == "to run":
+        assert "missing-verification-batch" in warning
+
+
+def test_sidecar_lists_only_the_published_batch(world: World) -> None:
+    assert world.run("--sizes", "nano", "--batch", "1,3", adapters=[world.pose]) == 0
+    pose_dir = world.family(world.pose)
+    assert (pose_dir / "fake-pose-nano_b1_fp32.onnx").is_file()
+    sidecar = yaml.safe_load((pose_dir / "fake-pose.yaml").read_text(encoding="utf-8"))
+    assert sidecar_filenames(sidecar) == ["fake-pose-nano_b3_fp16.onnx", "fake-pose-nano_b3_fp32.onnx"]
+    assert sidecar["sizes"]["nano"]["onnx"]["output_shapes"] == [[3, 6, 4], [3, 6]]
 
 
 def test_dry_run_tells_that_a_family_writes_no_sidecar(world: World, capsys) -> None:
