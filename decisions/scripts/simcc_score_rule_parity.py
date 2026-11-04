@@ -45,13 +45,13 @@ results folder, or container paths.
 
 usage (from the repository root)::
 
-    uv run python notes/decisions/scripts/simcc_score_rule_parity.py gates --out <results>
-    uv run python notes/decisions/scripts/simcc_score_rule_parity.py dump --family rtmpose-halpe26 \
+    uv run python decisions/scripts/simcc_score_rule_parity.py gates --out <results>
+    uv run python decisions/scripts/simcc_score_rule_parity.py dump --family rtmpose-halpe26 \
         --size m-256 --set <full box set> --threads 6
-    uv run python notes/decisions/scripts/simcc_score_rule_parity.py analyze --out <results> \
+    uv run python decisions/scripts/simcc_score_rule_parity.py analyze --out <results> \
         --run <work>/runs/rtmpose-halpe26-m-256-full-noflip
-    uv run python notes/decisions/scripts/simcc_score_rule_parity.py ap --out <results>
-    uv run python notes/decisions/scripts/simcc_score_rule_parity.py summary --out <results>
+    uv run python decisions/scripts/simcc_score_rule_parity.py ap --out <results>
+    uv run python decisions/scripts/simcc_score_rule_parity.py summary --out <results>
 """
 
 from __future__ import annotations
@@ -155,7 +155,7 @@ GATES: dict[str, Any] = {
             "quantity": "body OKS AP on the full image set",
             "gate": "abs(AP_host - AP_upstream) <= 0.005",
             "source": "part 5: the fp32 gate of this exporter, OpenMMLab-Exporter D5 "
-                      "(notes/decisions/migration-decisions.md:55)",
+                      "(decisions/migration-decisions.md:55)",
             "evaluation": "pycocotools COCOeval iouType keypoints on COCO val2017 person_keypoints_val2017.json, the "
                           "images of the 6352 GT persons, the 17 body points, the instance score = mean of the body "
                           "keypoint scores > 0.2 (mmpose CocoMetric score_mode bbox_keypoint, box score 1), no OKS "

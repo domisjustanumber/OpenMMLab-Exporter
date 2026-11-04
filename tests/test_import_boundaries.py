@@ -65,7 +65,7 @@ def test_providers_does_not_import_onnxruntime_at_module_scope() -> None:
 
 
 def test_only_decision_scripts_import_faster_coco_eval() -> None:
-    allowed = REPO / "notes" / "decisions" / "scripts"
+    allowed = REPO / "decisions" / "scripts"
     offenders = []
     for source_file in REPO.rglob("*.py"):
         relative = source_file.relative_to(REPO)
@@ -73,7 +73,7 @@ def test_only_decision_scripts_import_faster_coco_eval() -> None:
             continue
         if "faster_coco_eval" in _imports(source_file):
             offenders.append(str(relative))
-    assert not offenders, f"faster_coco_eval imported outside notes/decisions/scripts: {offenders}"
+    assert not offenders, f"faster_coco_eval imported outside decisions/scripts: {offenders}"
 
 
 def test_pipeline_and_cli_import_no_torch_or_scorer() -> None:

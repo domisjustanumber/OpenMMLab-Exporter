@@ -2,7 +2,7 @@
 
 This file uses ASD-STE100 Simplified Technical English.
 
-The host script ``notes/decisions/scripts/interim_vitpose_export.py`` starts this worker in the local
+The host script ``decisions/scripts/interim_vitpose_export.py`` starts this worker in the local
 scratch image ``vitae-keycheck:scratch``. That image has Python 3.8, torch 1.9.0+cpu, torchvision
 0.10.0+cpu, mmcv 1.3.9 (lite) and the ViTAE-Transformer/ViTPose clone at ``/vitae`` (commit
 ``c050ed2``, installed as mmpose 0.24.0). Keep this file compatible with Python 3.8: no ``X | Y`` types,
@@ -324,7 +324,7 @@ def parse_args(argv):
 def main(argv):
     args = parse_args(argv)
     started = time.time()
-    record = {"worker": "notes/decisions/scripts/interim_vitpose_export_worker.py",
+    record = {"worker": "decisions/scripts/interim_vitpose_export_worker.py",
               "worker_sha256": sha256_file(os.path.abspath(__file__))}
     record["vitae"] = vitae_state()
     record["versions"] = versions()

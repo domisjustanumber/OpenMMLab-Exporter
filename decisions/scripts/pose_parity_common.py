@@ -55,11 +55,11 @@ from typing import Any
 
 import numpy as np
 
-REPO = Path(__file__).resolve().parents[3]
+REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-SCRIPTS = REPO / "notes" / "decisions" / "scripts"
+SCRIPTS = REPO / "decisions" / "scripts"
 PLANS = REPO / "plans"
 BOXSET_CPU = SCRIPTS / "pose_parity_boxes.json"
 """The recorded default set (CPU size). ``pose_parity_boxes.py`` writes it."""

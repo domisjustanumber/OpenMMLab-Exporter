@@ -15,7 +15,7 @@ It also keeps the crop check: the body point error over the box long side (label
 
 Command::
 
-    uv run --group benchmark python notes/decisions/scripts/rtmw_wrist_gate_measure.py \
+    uv run --group benchmark python decisions/scripts/rtmw_wrist_gate_measure.py \
         --subset <dir>/subset.json --coco-root <path>/_datasets/coco_data/coco_val2017 \
         --artifacts-dir <checkout>/exports/detectors/keypoint_detectors/rtmw \
         --provider tensorrt_rtx --cache-root <dir>/cache --out <dir>/rtmw
@@ -41,7 +41,7 @@ With ``--probe``: ``probe.json``.
 Every session comes from ``onnx_runtime.session.create_session``, which calls
 ``ort.preload_dlls()`` first. The probe session is built the same way.
 
-Decision entry: ``notes/decisions/<NNNN>-rtmw-wrist-gate.md``.
+Decision entry: ``decisions/<NNNN>-rtmw-wrist-gate.md``.
 """
 
 from __future__ import annotations
@@ -58,7 +58,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 

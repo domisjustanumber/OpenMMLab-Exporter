@@ -2,7 +2,7 @@
 
 This file uses ASD-STE100 Simplified Technical English.
 
-The host script ``notes/decisions/scripts/heatmap_decode_refinement_parity.py`` (subcommand ``ap``)
+The host script ``decisions/scripts/heatmap_decode_refinement_parity.py`` (subcommand ``ap``)
 starts this worker in the exporter image ``domscott/openmmlab-exporter:df-dcab32049439`` with
 ``docker run --rm --pull never --network none`` and no GPU. The host has no pycocotools
 (``AGENTS.md``, section 4), so the AP scorer runs in the container. Keep this file compatible with
@@ -96,7 +96,7 @@ def main(argv):
         coco_gt = COCO(annotation)
     record = {
         "format": "heatmap-decode-refinement-ap-1",
-        "worker": "notes/decisions/scripts/heatmap_decode_refinement_parity_scorer.py",
+        "worker": "decisions/scripts/heatmap_decode_refinement_parity_scorer.py",
         "worker_sha256": sha256_file(os.path.abspath(__file__)),
         "environment": {"python": platform.python_version(), "pycocotools": package_version("pycocotools"),
                         "numpy": package_version("numpy")},

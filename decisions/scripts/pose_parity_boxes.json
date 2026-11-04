@@ -3,28 +3,28 @@
   "set": "cpu",
   "created_utc": "2026-10-25T21:26:15Z",
   "purpose": "The fixed image and person-box set of the top-down pose parity harness (the part 5 plans of affine-crop-arithmetic, normalize-arithmetic, simcc-score-rule, pose-decode-flip-test and heatmap-decode-refinement).",
-  "builder": "notes/decisions/scripts/pose_parity_boxes.py",
+  "builder": "decisions/scripts/pose_parity_boxes.py",
   "repo": {
     "commit": "8b3df4cfb1e5dfeb52e037697ddafbe6564418dc",
     "branch": "rtmo-model-id-variant",
     "files": {
-      "notes/decisions/scripts/pose_parity_common.py": {
+      "decisions/scripts/pose_parity_common.py": {
         "sha256": "2e7fcef3c0127235a17cf67851fcd7cb93a76070572d8fb43cb6bba0c38cab36",
         "git": "untracked"
       },
-      "notes/decisions/scripts/pose_parity_mmpose_worker.py": {
+      "decisions/scripts/pose_parity_mmpose_worker.py": {
         "sha256": "580249d94c55d7a5c12ca289afc35926798005d381bdb1a56df893eac7fadeb3",
         "git": "untracked"
       },
-      "notes/decisions/scripts/pose_parity_vitae_worker.py": {
+      "decisions/scripts/pose_parity_vitae_worker.py": {
         "sha256": "def990de893102a451893fbc8247f500941ce5bd5d3190ccf85a805f47d325bb",
         "git": "untracked"
       },
-      "notes/decisions/scripts/pose_parity.py": {
+      "decisions/scripts/pose_parity.py": {
         "sha256": "1cc4220b62e1856b1490233d4c6b23ba44be7239c426428b9b5ff3e43a697dde",
         "git": "untracked"
       },
-      "notes/decisions/scripts/pose_parity_boxes.py": {
+      "decisions/scripts/pose_parity_boxes.py": {
         "sha256": "5f32316451fb5e55253ab4ad8f2435650a61a4549851c0bf23d5bce6f262f379",
         "git": "untracked"
       }

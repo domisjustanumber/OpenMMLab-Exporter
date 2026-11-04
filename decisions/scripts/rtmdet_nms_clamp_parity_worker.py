@@ -2,7 +2,7 @@
 
 This file uses ASD-STE100 Simplified Technical English.
 
-The host script ``notes/decisions/scripts/rtmdet_nms_clamp_parity.py`` (subcommand ``container``)
+The host script ``decisions/scripts/rtmdet_nms_clamp_parity.py`` (subcommand ``container``)
 starts this worker in the exporter image ``domscott/openmmlab-exporter:df-dcab32049439`` (Python 3.8,
 mmdet 3.3.0, mmcv 2.1.0, mmengine 0.10.3, mmdeploy 1.3.1, torch 2.0.0). Keep this file compatible
 with Python 3.8. The host mounts the repository read-only at ``/repo``, COCO val2017 read-only at

@@ -67,7 +67,7 @@ Gates. They were set on 2026-10-25, before the first run. The source of each gat
   mmdet rows with no partner, and no fewer images with an equal row count.
 - (d) [proposal part 5]: ``FULL`` keeps the same rows (row indices) in the same order as ``MM64`` on
   every image. ``MM64`` is a copy of ``decode()`` of the secondary source
-  ``notes/decisions/scripts/onnx_coco_eval_dense.py:91-112`` (commit ``c955162``): the clip, the
+  ``decisions/scripts/onnx_coco_eval_dense.py:91-112`` (commit ``c955162``): the clip, the
   per-level filter ``score > score_thr`` and the stable top ``nms_pre``, the concatenation of the
   levels, the rescale, the filter ``w > 0`` and ``h > 0``, the class-wise NMS (it suppresses
   ``IoU > iou_thr``), the stable sort and the top ``max_per_img``. The copy has two changes, as part 5
@@ -148,11 +148,11 @@ History:
 
 usage::
 
-    uv run python notes/decisions/scripts/rtmdet_nms_clamp_parity.py all
+    uv run python decisions/scripts/rtmdet_nms_clamp_parity.py all
         --reference plans/sidecar-reference-post_det_selection_nms.py --out <out_dir>
-    uv run python notes/decisions/scripts/rtmdet_nms_clamp_parity.py container --size nano --out <out_dir>
-    uv run python notes/decisions/scripts/rtmdet_nms_clamp_parity.py host --size nano --out <out_dir>
-    uv run python notes/decisions/scripts/rtmdet_nms_clamp_parity.py analyze
+    uv run python decisions/scripts/rtmdet_nms_clamp_parity.py container --size nano --out <out_dir>
+    uv run python decisions/scripts/rtmdet_nms_clamp_parity.py host --size nano --out <out_dir>
+    uv run python decisions/scripts/rtmdet_nms_clamp_parity.py analyze
         --reference plans/sidecar-reference-post_det_selection_nms.py --out <out_dir>
 
 The exit code of ``analyze`` and ``all`` is 0 when each gate passes, and 1 when a gate fails.
@@ -177,13 +177,13 @@ from typing import Any
 
 import numpy as np
 
-REPO = Path(__file__).resolve().parents[3]
+REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 FAMILY_DIR = REPO / "exports" / "detectors" / "object_detectors" / "rtmdet-person"
 BENCHMARKS = FAMILY_DIR / "benchmarks"
-SCRIPTS = REPO / "notes" / "decisions" / "scripts"
+SCRIPTS = REPO / "decisions" / "scripts"
 WORKER = SCRIPTS / "rtmdet_nms_clamp_parity_worker.py"
 SECONDARY_SOURCE = SCRIPTS / "onnx_coco_eval_dense.py"
 DEFAULT_IMAGE = "domscott/openmmlab-exporter:df-dcab32049439"

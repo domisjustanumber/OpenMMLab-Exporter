@@ -2,7 +2,7 @@
 
 This file uses ASD-STE100 Simplified Technical English.
 
-The host CLI ``notes/decisions/scripts/pose_parity.py`` (subcommand ``dump``) starts this worker in the
+The host CLI ``decisions/scripts/pose_parity.py`` (subcommand ``dump``) starts this worker in the
 local scratch image ``vitae-keycheck:scratch`` (Python 3.8, torch 1.9.0+cpu, torchvision 0.10.0+cpu,
 mmcv 1.3.9, OpenCV 5.0.0, the ViTAE-Transformer/ViTPose clone at ``/vitae``, commit ``c050ed2``,
 installed as mmpose 0.24.0). Keep this file compatible with Python 3.8: no ``X | Y`` types, no type
@@ -67,7 +67,7 @@ import traceback
 
 import numpy as np
 
-WORKER = "notes/decisions/scripts/pose_parity_vitae_worker.py"
+WORKER = "decisions/scripts/pose_parity_vitae_worker.py"
 VITAE_ROOT = "/vitae"
 VITAE_COMMIT = "c050ed29112da7704797cc1a65af0234b525010d"
 DUMP_FORMAT = "pose-parity-dump-1"

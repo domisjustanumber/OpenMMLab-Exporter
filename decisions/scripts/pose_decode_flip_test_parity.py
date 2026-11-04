@@ -31,10 +31,10 @@ variables ``POSE_PARITY_INTERIM``, ``POSE_PARITY_WEIGHTS`` and ``POSE_PARITY_GPU
 
 usage::
 
-    uv run python notes/decisions/scripts/pose_decode_flip_test_parity.py gates
-    uv run python notes/decisions/scripts/pose_decode_flip_test_parity.py run --family rtmpose-halpe26 --size m-256
-    uv run python notes/decisions/scripts/pose_decode_flip_test_parity.py run --family <family> --size <size> --set full
-    uv run python notes/decisions/scripts/pose_decode_flip_test_parity.py report
+    uv run python decisions/scripts/pose_decode_flip_test_parity.py gates
+    uv run python decisions/scripts/pose_decode_flip_test_parity.py run --family rtmpose-halpe26 --size m-256
+    uv run python decisions/scripts/pose_decode_flip_test_parity.py run --family <family> --size <size> --set full
+    uv run python decisions/scripts/pose_decode_flip_test_parity.py report
 """
 
 from __future__ import annotations
@@ -110,7 +110,7 @@ GATES: dict[str, Any] = {
         "Box rule f32_xyxy (the harness default): every side gets the float32 values of the source box.",
     ],
     "image_sets": [
-        "CPU set: notes/decisions/scripts/pose_parity_boxes.json (318 persons: 300 GT persons in 278 COCO "
+        "CPU set: decisions/scripts/pose_parity_boxes.json (318 persons: 300 GT persons in 278 COCO "
         "val2017 images and 18 synthetic boxes). It holds the persons that part 5 names: 448609 (image 311394, "
         "border crop), 521392 (173830, portrait box), 188312 (80932, wide box), 2203726 and 2203727 (413552, "
         "crowded). The dump keeps every array (save all). Gates G2 to G12 use this set.",
@@ -227,7 +227,7 @@ GATES: dict[str, Any] = {
 
 
 WORKER = common.SCRIPTS / "pose_decode_flip_test_parity_worker.py"
-WORKER_CONTAINER = "/repo/notes/decisions/scripts/pose_decode_flip_test_parity_worker.py"
+WORKER_CONTAINER = "/repo/decisions/scripts/pose_decode_flip_test_parity_worker.py"
 FULL_SET_FILE = "pose-parity-full.json"
 COCO_ANN_DEFAULT = common.COCO_ROOT_DEFAULT / "annotations" / common.COCO_ANN_NAME
 EVAL_DIR = "flip_parity"

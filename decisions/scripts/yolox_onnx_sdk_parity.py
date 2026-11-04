@@ -78,12 +78,12 @@ script reads the zip members in memory. It does not extract them. It writes noth
 
 Usage (parity)::
 
-    uv run python notes/decisions/scripts/yolox_onnx_sdk_parity.py parity \\
+    uv run python decisions/scripts/yolox_onnx_sdk_parity.py parity \\
         --zips-dir <folder with the six zips> --out <folder outside the repository>
 
 Usage (inspect)::
 
-    uv run python notes/decisions/scripts/yolox_onnx_sdk_parity.py inspect \\
+    uv run python decisions/scripts/yolox_onnx_sdk_parity.py inspect \\
         --zips-dir <folder with the six zips> \\
         --our-onnx n=<probe out>/n/run1/mmdeploy.onnx t=<probe out>/t/run1/mmdeploy.onnx \\
         --out <folder outside the repository>
@@ -107,7 +107,7 @@ import numpy as np
 import onnx
 from onnx import helper, numpy_helper
 
-REPO = Path(__file__).resolve().parents[3]
+REPO = Path(__file__).resolve().parents[2]
 URL_BASE = "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/onnx_sdk/"
 NUM_HEAD_CLASSES = 80
 GRAY = 114.0
@@ -816,7 +816,7 @@ def cmd_inspect(args: argparse.Namespace) -> int:
     import onnxruntime as ort
 
     result = {
-        "script": "notes/decisions/scripts/yolox_onnx_sdk_parity.py",
+        "script": "decisions/scripts/yolox_onnx_sdk_parity.py",
         "script_sha256": _sha256_file(Path(__file__)),
         "subcommand": "inspect",
         "started_utc": started,
@@ -1470,10 +1470,10 @@ def cmd_parity(args: argparse.Namespace) -> int:
         sizes[code] = _parity_size(code, zips[code], artifacts_dir, preprocess_records[hw]["inputs"])
 
     result = {
-        "script": "notes/decisions/scripts/yolox_onnx_sdk_parity.py",
+        "script": "decisions/scripts/yolox_onnx_sdk_parity.py",
         "script_sha256": _sha256_file(Path(__file__)),
         "subcommand": "parity",
-        "command": " ".join(["uv run python", "notes/decisions/scripts/yolox_onnx_sdk_parity.py", *sys.argv[1:]]),
+        "command": " ".join(["uv run python", "decisions/scripts/yolox_onnx_sdk_parity.py", *sys.argv[1:]]),
         "argv": sys.argv,
         "started_utc": started,
         "finished_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),

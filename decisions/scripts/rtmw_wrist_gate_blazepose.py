@@ -16,7 +16,7 @@ The control (``--control``) runs Holistic also on the full image of each single-
 This script runs in an isolated environment with ``mediapipe`` 1.1.1 (not a dependency of this
 repo). It imports no ONNX Runtime. Command::
 
-    <venv>/Scripts/python.exe -I notes/decisions/scripts/rtmw_wrist_gate_blazepose.py \
+    <venv>/Scripts/python.exe -I decisions/scripts/rtmw_wrist_gate_blazepose.py \
         --subset <dir>/subset.json --coco-root <path>/_datasets/coco_data/coco_val2017 \
         --task <MediaPipe-Exporter>/model_cache/assets/holistic_landmarker.task --pad 1.5 \
         [--persons parity] [--limit N] [--control] --out <dir>/blazepose
@@ -27,7 +27,7 @@ and with ``--control`` the same fields with the prefix ``full_`` for the persons
 single-person images (``full_ann_ids``). ``meta.json`` gives the task file SHA-256, the versions and
 the timings.
 
-Decision entry: ``notes/decisions/<NNNN>-rtmw-wrist-gate.md``.
+Decision entry: ``decisions/<NNNN>-rtmw-wrist-gate.md``.
 """
 
 from __future__ import annotations

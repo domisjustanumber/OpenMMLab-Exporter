@@ -19,7 +19,7 @@ The script has two parts, because the MediaPipe environment has the CPU build of
   writes ``handedness.json``.
 
 The chain is the path A chain of MediaPipe-Exporter 0006 and 0020. The script loads these files by
-path, read only: ``notes/decisions/scripts/hand_roi_reference.py``,
+path, read only: ``decisions/scripts/hand_roi_reference.py``,
 ``plans/sidecar-reference-pre_resize_rotated_roi_crop.py``, ``plans/sidecar-reference-post_roi_refiner.py``,
 ``model_cache/onnx/hand_roi_refinement.onnx`` and ``model_cache/onnx/hand_landmark_full.onnx``. It
 records the SHA-256 and the modification time of each file.
@@ -31,13 +31,13 @@ mirrored control the same difference is ``<= -0.6``.
 
 Commands::
 
-    <venv>/Scripts/python.exe -I notes/decisions/scripts/rtmw_wrist_gate_handedness.py pose \
+    <venv>/Scripts/python.exe -I decisions/scripts/rtmw_wrist_gate_handedness.py pose \
         --subset <dir>/subset.json --coco-root <path>/coco_val2017 --mpx <MediaPipe-Exporter> --out <dir>/handedness
-    uv run python notes/decisions/scripts/rtmw_wrist_gate_handedness.py hands \
+    uv run python decisions/scripts/rtmw_wrist_gate_handedness.py hands \
         --rois <dir>/handedness/handedness_rois.npz --coco-root <path>/coco_val2017 --mpx <MediaPipe-Exporter> \
         --out <dir>/handedness
 
-Decision entry: ``notes/decisions/<NNNN>-rtmw-wrist-gate.md``.
+Decision entry: ``decisions/<NNNN>-rtmw-wrist-gate.md``.
 """
 
 from __future__ import annotations
@@ -61,7 +61,7 @@ HAND_DECODE = {
     "rotation": {"start_point": 0, "end_point": 1, "target_angle_deg": -90.0},
     "transform": {"shift_y": -0.1, "square_long": True, "scale": 1.0},
 }
-MPX_FILES = ("notes/decisions/scripts/hand_roi_reference.py", "plans/sidecar-reference-pre_resize_rotated_roi_crop.py",
+MPX_FILES = ("decisions/scripts/hand_roi_reference.py", "plans/sidecar-reference-pre_resize_rotated_roi_crop.py",
              "plans/sidecar-reference-post_roi_refiner.py", "model_cache/onnx/hand_roi_refinement.onnx",
              "model_cache/onnx/hand_landmark_full.onnx", "model_cache/assets/holistic_landmarker.task")
 
@@ -142,14 +142,14 @@ def pose(args: argparse.Namespace) -> None:
 
 # ------------------------------------------------------------------------------------------ hands
 def hands(args: argparse.Namespace) -> None:
-    root = Path(__file__).resolve().parents[3]
+    root = Path(__file__).resolve().parents[2]
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
     from onnx_runtime.session import create_session
 
     rc = load("pre_resize_rotated_roi_crop", args.mpx / "plans/sidecar-reference-pre_resize_rotated_roi_crop.py")
     rr = load("post_roi_refiner", args.mpx / "plans/sidecar-reference-post_roi_refiner.py")
-    ref = load("hand_roi_reference", args.mpx / "notes/decisions/scripts/hand_roi_reference.py")
+    ref = load("hand_roi_reference", args.mpx / "decisions/scripts/hand_roi_reference.py")
     refiner = create_session(args.mpx / "model_cache/onnx/hand_roi_refinement.onnx", provider="cuda")
     landmark = create_session(args.mpx / "model_cache/onnx/hand_landmark_full.onnx", provider="cuda")
     lm_outputs = [o.name for o in landmark.session.get_outputs()]

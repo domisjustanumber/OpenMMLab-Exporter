@@ -51,17 +51,17 @@ host path: paths are relative to the results folder, or container paths.
 
 usage::
 
-    uv run python notes/decisions/scripts/heatmap_decode_refinement_parity.py gates
-    uv run python notes/decisions/scripts/pose_parity_boxes.py --set full --out <results>/work/boxsets/full.json
-    uv run python notes/decisions/scripts/heatmap_decode_refinement_parity.py dump --family vitposepp-wholebody133 \
+    uv run python decisions/scripts/heatmap_decode_refinement_parity.py gates
+    uv run python decisions/scripts/pose_parity_boxes.py --set full --out <results>/work/boxsets/full.json
+    uv run python decisions/scripts/heatmap_decode_refinement_parity.py dump --family vitposepp-wholebody133 \
         --size s --set <results>/work/boxsets/full.json --chunk-size 500 --label full
-    uv run python notes/decisions/scripts/heatmap_decode_refinement_parity.py select --family vitposepp-wholebody133 \
+    uv run python decisions/scripts/heatmap_decode_refinement_parity.py select --family vitposepp-wholebody133 \
         --size s --label full
-    uv run python notes/decisions/scripts/heatmap_decode_refinement_parity.py run --family vitposepp-wholebody133 \
+    uv run python decisions/scripts/heatmap_decode_refinement_parity.py run --family vitposepp-wholebody133 \
         --size s --label full
-    uv run python notes/decisions/scripts/heatmap_decode_refinement_parity.py ap --family vitposepp-wholebody133 \
+    uv run python decisions/scripts/heatmap_decode_refinement_parity.py ap --family vitposepp-wholebody133 \
         --size s --label full
-    uv run python notes/decisions/scripts/heatmap_decode_refinement_parity.py summary
+    uv run python decisions/scripts/heatmap_decode_refinement_parity.py summary
 """
 
 from __future__ import annotations
@@ -149,7 +149,7 @@ PART5_GATES = {
     },
     "G5_body_oks_ap": {
         "part5_text": "(5) Body OKS AP on the 17 COCO points of the full image set: abs(AP_host - AP_upstream) <= "
-                      "0.005 (the fp32 gate of this exporter, D5 in notes/decisions/migration-decisions.md:55). The "
+                      "0.005 (the fp32 gate of this exporter, D5 in decisions/migration-decisions.md:55). The "
                       "25-point family has no OKS sigmas for neck and mid hip, so gates (3) and (4) are per-point "
                       "differences.",
         "bound_ap": GATE5_AP,

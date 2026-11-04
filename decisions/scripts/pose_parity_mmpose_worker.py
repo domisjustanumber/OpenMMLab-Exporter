@@ -2,7 +2,7 @@
 
 This file uses ASD-STE100 Simplified Technical English.
 
-The host CLI ``notes/decisions/scripts/pose_parity.py`` (subcommand ``dump``) starts this worker in the
+The host CLI ``decisions/scripts/pose_parity.py`` (subcommand ``dump``) starts this worker in the
 exporter image ``domscott/openmmlab-exporter:df-dcab32049439`` (Python 3.8, torch 2.0.0, mmpose 1.3.2,
 mmengine 0.10.3, mmcv 2.1.0). Keep this file compatible with Python 3.8: no ``X | Y`` types, no type
 hints and no import of a host package. The container has no network. It has a GPU only when the host
@@ -61,7 +61,7 @@ import traceback
 
 import numpy as np
 
-WORKER = "notes/decisions/scripts/pose_parity_mmpose_worker.py"
+WORKER = "decisions/scripts/pose_parity_mmpose_worker.py"
 MMPOSE_CLONE = "/root/workspace/mmpose"
 DUMP_FORMAT = "pose-parity-dump-1"
 JOB_FORMAT = "pose-parity-job-1"

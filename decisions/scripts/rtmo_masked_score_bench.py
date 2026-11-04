@@ -11,7 +11,7 @@ runs and 100 timed runs. There are six rounds. Each round times the graphs in th
 the round before. The result is the median time of one batch. Two rounds are not sufficient: the
 rounds of the t batch-1 fp16 graphs go from 5 to 7 ms.
 
-Usage: uv run python notes/decisions/scripts/rtmo_masked_score_bench.py --work <folder>
+Usage: uv run python decisions/scripts/rtmo_masked_score_bench.py --work <folder>
     --images <val2017 folder> [--sizes t,m,l]
 """
 

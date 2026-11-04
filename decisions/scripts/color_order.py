@@ -4,14 +4,14 @@ The script reads the identities of the family adapters (rtmdet_person, rtmw, rtm
 each upstream model config with mmengine. The channel order that it prints must equal the
 identity's ``channel_order`` (decision 0004). It marks a difference with MISMATCH.
 
-usage (in the exporter image, repository at /repo): python3 /repo/notes/decisions/scripts/color_order.py
+usage (in the exporter image, repository at /repo): python3 /repo/decisions/scripts/color_order.py
 """
 import importlib
 import sys
 import types
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[3]
+REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
 FAMILY_PACKAGES = ("rtmdet_person", "rtmw", "rtmo")

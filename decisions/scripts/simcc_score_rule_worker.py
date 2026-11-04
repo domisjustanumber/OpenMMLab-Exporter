@@ -2,7 +2,7 @@
 
 This file uses ASD-STE100 Simplified Technical English.
 
-The host script ``notes/decisions/scripts/simcc_score_rule_parity.py`` (subcommand ``dump``) starts this
+The host script ``decisions/scripts/simcc_score_rule_parity.py`` (subcommand ``dump``) starts this
 file in the exporter image ``domscott/openmmlab-exporter:df-dcab32049439`` (Python 3.8). It loads the
 harness worker ``pose_parity_mmpose_worker.py`` by path and runs its ``main`` without a change to the
 upstream code path: the same ``inference_topdown`` call, the same wrappers and the same records. Two
@@ -35,8 +35,8 @@ import time
 
 import numpy as np
 
-HARNESS_WORKER = "/repo/notes/decisions/scripts/pose_parity_mmpose_worker.py"
-WORKER = "notes/decisions/scripts/simcc_score_rule_worker.py"
+HARNESS_WORKER = "/repo/decisions/scripts/pose_parity_mmpose_worker.py"
+WORKER = "decisions/scripts/simcc_score_rule_worker.py"
 DIGESTS = {
     "input": ("input_sha256", "N,32 uint8: SHA-256 of the data_preprocessor output (sha256_array rule)"),
     "crop": ("crop_sha256", "N,32 uint8: SHA-256 of the TopdownAffine crop, HWC BGR uint8 (sha256_array rule)"),

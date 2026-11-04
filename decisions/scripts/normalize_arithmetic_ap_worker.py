@@ -2,7 +2,7 @@
 
 This file uses ASD-STE100 Simplified Technical English.
 
-The host script ``notes/decisions/scripts/normalize_arithmetic_parity.py`` (subcommand ``ap``) starts this
+The host script ``decisions/scripts/normalize_arithmetic_parity.py`` (subcommand ``ap``) starts this
 worker in the exporter image ``domscott/openmmlab-exporter:df-dcab32049439`` with no network and no GPU.
 The host has no pycocotools (``AGENTS.md``), and the skellybench scorer gives box AP only. Keep this
 file compatible with Python 3.8.
@@ -97,7 +97,7 @@ def main(argv):
         print("{}: AP {:.6f}".format(item["label"], stats[0]), flush=True)
     payload = {
         "format": "normalize-arithmetic-ap-1",
-        "worker": "notes/decisions/scripts/normalize_arithmetic_ap_worker.py",
+        "worker": "decisions/scripts/normalize_arithmetic_ap_worker.py",
         "worker_sha256": sha256_file(os.path.abspath(__file__)),
         "annotation": {"file": os.path.basename(annotation), "sha256": annotation_sha},
         "environment": {"python": platform.python_version(), "pycocotools": package_version("pycocotools"),

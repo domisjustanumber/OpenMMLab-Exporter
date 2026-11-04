@@ -40,7 +40,7 @@ Folders: the options or the environment variables ``POSE_PARITY_WORK`` (the harn
 folder) and ``NA_EASY_VITPOSE`` (a clone of JunkyByte/easy_ViTPose). The script writes no host path, no
 host name and no user name into a result file.
 
-Subcommands (from the repository root, ``uv run python notes/decisions/scripts/normalize_arithmetic_parity.py``):
+Subcommands (from the repository root, ``uv run python decisions/scripts/normalize_arithmetic_parity.py``):
 
 - ``upstream``: the harness dumps of each family: the CPU set (flip mode, ``--save standard``, the
   sweep) and the full set (flip mode, ``--save minimal``). CPU only.

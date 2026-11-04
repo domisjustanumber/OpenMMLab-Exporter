@@ -32,7 +32,7 @@ A script that imports only torch, torchvision or pycocotools (plus numpy, onnxru
 runs in the project environment with the `evidence` dependency group:
 
 ```text
-uv run --group evidence python notes/decisions/scripts/<script>.py ...
+uv run --group evidence python decisions/scripts/<script>.py ...
 ```
 
 This applies to `onnx_coco_eval.py`, `onnx_coco_eval_dense.py` and `bench_capped_vs_dense.py`. The

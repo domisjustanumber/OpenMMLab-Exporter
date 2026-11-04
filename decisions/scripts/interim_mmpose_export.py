@@ -50,8 +50,8 @@ host path: the docker command is recorded with the placeholders ``<repo>``, ``<w
 
 usage::
 
-    uv run python notes/decisions/scripts/interim_mmpose_export.py all --weights-dir <folder> --out <folder>
-    uv run python notes/decisions/scripts/interim_mmpose_export.py export --family rtmpose-halpe26
+    uv run python decisions/scripts/interim_mmpose_export.py all --weights-dir <folder> --out <folder>
+    uv run python decisions/scripts/interim_mmpose_export.py export --family rtmpose-halpe26
         --sizes t --runs 2 --weights-dir <folder> --out <folder>
 """
 
@@ -69,7 +69,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-REPO = Path(__file__).resolve().parents[3]
+REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
@@ -78,12 +78,12 @@ import onnx  # noqa: E402
 from onnx_convert.batch import specialize_batch  # noqa: E402
 from report_core.hashing import sha256_file  # noqa: E402
 
-SCRIPTS = REPO / "notes" / "decisions" / "scripts"
+SCRIPTS = REPO / "decisions" / "scripts"
 KEYCHECK_WORKER = SCRIPTS / "interim_mmpose_keycheck_worker.py"
 EXPORT_WORKER = REPO / "exporter" / "worker" / "export_fp32.py"
 RECORDED_FILES = (
-    "notes/decisions/scripts/interim_mmpose_export.py",
-    "notes/decisions/scripts/interim_mmpose_keycheck_worker.py",
+    "decisions/scripts/interim_mmpose_export.py",
+    "decisions/scripts/interim_mmpose_keycheck_worker.py",
     "exporter/worker/export_fp32.py",
     "exporter/worker/collect_env.py",
     "onnx_convert/batch.py",

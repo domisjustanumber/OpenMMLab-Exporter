@@ -46,13 +46,13 @@ Subcommands (run from the repository root with ``uv run python``):
 
 usage::
 
-    uv run python notes/decisions/scripts/pose_parity.py dump --family rtmpose-halpe26 --size m-256 --limit 20
-    uv run python notes/decisions/scripts/pose_parity.py export-error --run <work>/runs/rtmpose-halpe26-m-256-cpu
-    uv run python notes/decisions/scripts/pose_parity.py host --run <run> --spec proposed
-    uv run python notes/decisions/scripts/pose_parity.py host --run <run> --spec current --label current
-    uv run python notes/decisions/scripts/pose_parity.py checks --run <run>
-    uv run python notes/decisions/scripts/pose_parity.py branches --run <run> --mode flip
-    uv run python notes/decisions/scripts/pose_parity.py smoke --persons 5
+    uv run python decisions/scripts/pose_parity.py dump --family rtmpose-halpe26 --size m-256 --limit 20
+    uv run python decisions/scripts/pose_parity.py export-error --run <work>/runs/rtmpose-halpe26-m-256-cpu
+    uv run python decisions/scripts/pose_parity.py host --run <run> --spec proposed
+    uv run python decisions/scripts/pose_parity.py host --run <run> --spec current --label current
+    uv run python decisions/scripts/pose_parity.py checks --run <run>
+    uv run python decisions/scripts/pose_parity.py branches --run <run> --mode flip
+    uv run python decisions/scripts/pose_parity.py smoke --persons 5
 """
 
 from __future__ import annotations

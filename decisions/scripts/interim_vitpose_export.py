@@ -39,7 +39,7 @@ For each model the script does these steps:
 
 usage (from the repository root)::
 
-    uv run python -I notes/decisions/scripts/interim_vitpose_export.py
+    uv run python -I decisions/scripts/interim_vitpose_export.py
         --weights-dir <folder with the six vitpose-*.pth files>
         --out-root <scratch folder>/interim-exports
         [--coco-root <COCO root with annotations/ and images/val2017/>]
@@ -63,7 +63,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-REPO = Path(__file__).resolve().parents[3]
+REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
 import numpy as np  # noqa: E402
@@ -71,7 +71,7 @@ import onnx  # noqa: E402
 
 from onnx_convert.batch import specialize_batch  # noqa: E402
 
-WORKER = REPO / "notes" / "decisions" / "scripts" / "interim_vitpose_export_worker.py"
+WORKER = REPO / "decisions" / "scripts" / "interim_vitpose_export_worker.py"
 BATCH_MODULE = REPO / "onnx_convert" / "batch.py"
 DEFAULT_IMAGE = "vitae-keycheck:scratch"
 DEFAULT_OPSET = 11
@@ -287,7 +287,7 @@ def dataset_info_text() -> str:
 
 CREATED_HEADER = """\
 # Created config of OpenMMLab-Exporter (no upstream file): ViTPose-@SIZE@ with 25 keypoints, pipeline B2.
-# Interim scratch file of 2026-10-25, written by notes/decisions/scripts/interim_vitpose_export.py.
+# Interim scratch file of 2026-10-25, written by decisions/scripts/interim_vitpose_export.py.
 # It is not in the repository. This file uses ASD-STE100 Simplified Technical English.
 #
 # Source of each value (plans/pose-models-PLAN.md section 4.4 and decision T9):

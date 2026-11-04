@@ -8,7 +8,7 @@ study plan (section 2.4) and writes the persons, boxes, labels and splits (secti
 
 Command::
 
-    uv run python notes/decisions/scripts/rtmw_wrist_gate_data.py \
+    uv run python decisions/scripts/rtmw_wrist_gate_data.py \
         --wholebody-ann <path>/coco_wholebody_val_v1.0.json \
         --coco-root <path>/_datasets/coco_data/coco_val2017 --out <dir>
 
@@ -30,7 +30,7 @@ Outputs (in ``--out``):
   (area ``>= 32 * 32``) by annotation id. ``single_person_image_ids`` are the images with exactly one
   person annotation and no crowd annotation.
 
-Decision entry: ``notes/decisions/<NNNN>-rtmw-wrist-gate.md``.
+Decision entry: ``decisions/<NNNN>-rtmw-wrist-gate.md``.
 """
 
 from __future__ import annotations

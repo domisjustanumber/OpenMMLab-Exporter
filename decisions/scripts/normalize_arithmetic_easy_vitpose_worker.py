@@ -2,7 +2,7 @@
 
 This file uses ASD-STE100 Simplified Technical English.
 
-The host script ``notes/decisions/scripts/normalize_arithmetic_parity.py`` (subcommand ``easy-sweep``)
+The host script ``decisions/scripts/normalize_arithmetic_parity.py`` (subcommand ``easy-sweep``)
 starts this worker in the local image ``vitae-keycheck:scratch`` (Python 3.8, NumPy and OpenCV of that
 image) with no network and no GPU. Keep this file compatible with Python 3.8: no ``X | Y`` types and no
 import of a host package.
@@ -43,7 +43,7 @@ import traceback
 
 import numpy as np
 
-WORKER = "notes/decisions/scripts/normalize_arithmetic_easy_vitpose_worker.py"
+WORKER = "decisions/scripts/normalize_arithmetic_easy_vitpose_worker.py"
 SOURCE_ROOT = "/easy"
 INFERENCE = "easy_ViTPose/inference.py"
 COMMON_CONFIG = "easy_ViTPose/configs/ViTPose_common.py"

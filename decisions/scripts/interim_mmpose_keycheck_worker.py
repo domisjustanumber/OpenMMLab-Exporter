@@ -2,7 +2,7 @@
 
 This file uses ASD-STE100 Simplified Technical English.
 
-The host driver ``notes/decisions/scripts/interim_mmpose_export.py`` (subcommand ``keycheck``) starts this
+The host driver ``decisions/scripts/interim_mmpose_export.py`` (subcommand ``keycheck``) starts this
 worker in the exporter image ``domscott/openmmlab-exporter:df-dcab32049439`` (Python 3.8, mmpose 1.3.2,
 mmdeploy 1.3.1, mmengine 0.10.3, mmcv 2.1.0, torch 2.0.0). Keep this file compatible with Python 3.8. Do
 not import a host package. The host mounts the repository read-only at ``/repo``, the weights read-only at
@@ -370,7 +370,7 @@ def key_check(case: dict) -> dict:
 def run(job: dict) -> dict:
     family = job["family"]
     output = {
-        "worker": "notes/decisions/scripts/interim_mmpose_keycheck_worker.py",
+        "worker": "decisions/scripts/interim_mmpose_keycheck_worker.py",
         "family": family,
         "python": platform.python_version(),
         "packages": package_versions(),

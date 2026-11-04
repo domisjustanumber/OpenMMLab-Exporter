@@ -21,7 +21,7 @@ All sessions use ``CPUExecutionProvider``, so the checks 2 and 3 can be exact. T
 ``fit`` of the first ``--count`` val2017 images (sorted by name). fp16 uses the first
 ``--fp16-count`` images, because fp16 is slow on the CPU.
 
-Usage: uv run python notes/decisions/scripts/rtmo_masked_score_check.py --work <folder>
+Usage: uv run python decisions/scripts/rtmo_masked_score_check.py --work <folder>
     --images <val2017 folder> [--sizes t,m] [--count 300] [--fp16-count 36]
 """
 
@@ -37,7 +37,7 @@ import numpy as np
 import onnx
 import onnxruntime as ort
 
-R = Path(__file__).resolve().parents[3]
+R = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(R))
 from onnx_convert import fp16, masked_score  # noqa: E402
 from onnx_convert.batch import specialize_batch  # noqa: E402

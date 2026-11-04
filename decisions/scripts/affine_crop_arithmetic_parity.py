@@ -82,7 +82,7 @@ Subcommands (run from the repository root with ``uv run python``):
 
 usage::
 
-    uv run python notes/decisions/scripts/affine_crop_arithmetic_parity.py all --out <folder>
+    uv run python decisions/scripts/affine_crop_arithmetic_parity.py all --out <folder>
 """
 
 from __future__ import annotations
@@ -241,7 +241,7 @@ RUNS = {
         {"family": "vitposepp-wholebody133", "size": "s", "target_hw": [256, 192]},
     ],
     "modes": ["flip", "noflip"],
-    "image_set": "notes/decisions/scripts/pose_parity_boxes.json (CPU set, 318 person boxes: 300 GT persons in 278 "
+    "image_set": "decisions/scripts/pose_parity_boxes.json (CPU set, 318 person boxes: 300 GT persons in 278 "
                  "COCO val2017 images and 18 synthetic boxes on images 311394 and 67315)",
     "information_only": [
         "vitpose-coco25 s with the box rule f64_xyxy (the float64 box of pixel_std_200), mode noflip: G-geom, G4 and "
@@ -1001,7 +1001,7 @@ def gate_verdicts(record: dict[str, Any]) -> dict[str, Any]:
 
 
 def input_hashes(paths: dict[str, Path | None]) -> dict[str, Any]:
-    files = [PROPOSAL, REFERENCE, "notes/decisions/scripts/pose_parity_boxes.json"]
+    files = [PROPOSAL, REFERENCE, "decisions/scripts/pose_parity_boxes.json"]
     return {name: c.sha256_file(c.REPO / name) for name in files}
 
 

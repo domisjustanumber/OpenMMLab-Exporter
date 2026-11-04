@@ -5,7 +5,7 @@ Compares the reference preprocessing with the spec's letterbox and `fit`
 method, and reports how the inputs change detections/keypoints.
 
 Usage (inside the container, repo mounted at /repo):
-    python3 /repo/notes/decisions/scripts/rtmo_sidecar_probe.py \
+    python3 /repo/decisions/scripts/rtmo_sidecar_probe.py \
         --onnx /repo/build/rtmo_probe/rtmo-m_b1_fp32.onnx \
         --image /repo/coco_cache/coco/images/val2017/000000000285.jpg
 """

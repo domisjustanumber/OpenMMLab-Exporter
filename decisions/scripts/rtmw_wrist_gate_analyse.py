@@ -24,18 +24,18 @@ Modes:
 
 Command::
 
-    uv run python notes/decisions/scripts/rtmw_wrist_gate_analyse.py full \
+    uv run python decisions/scripts/rtmw_wrist_gate_analyse.py full \
         --subset <dir>/subset.json --rtmw <dir>/rtmw_trt/values_rtmw.npz <dir>/rtmw_cuda/values_rtmw.npz \
         --blazepose <dir>/blazepose/values_blazepose.npz [--handedness <dir>/handedness.json] --out <dir>/analysis
 
-    uv run python notes/decisions/scripts/rtmw_wrist_gate_analyse.py parity \
+    uv run python decisions/scripts/rtmw_wrist_gate_analyse.py parity \
         --subset <dir>/subset.json --rtmw <dir>/parity_cuda/values_rtmw.npz \
         --rtmw-other <dir>/parity_trt/values_rtmw.npz --blazepose <dir>/pilot/values_blazepose.npz --out <dir>/parity
 
 Outputs (in ``--out``): ``results.json`` and ``tables.md`` (``full``), or ``parity.json`` (``parity``).
 It uses numpy only.
 
-Decision entry: ``notes/decisions/<NNNN>-rtmw-wrist-gate.md``.
+Decision entry: ``decisions/<NNNN>-rtmw-wrist-gate.md``.
 """
 
 from __future__ import annotations

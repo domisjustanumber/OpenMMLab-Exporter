@@ -13,7 +13,7 @@ few crops, not a full evaluation.
 
 usage (from the repository root)::
 
-    uv run python notes/decisions/scripts/simcc_score_rule_echeck.py --out <results> \
+    uv run python decisions/scripts/simcc_score_rule_echeck.py --out <results> \
         --run <work>/runs/rtmpose-halpe26-m-384-full-noflip --top 5 --provider cpu
 """
 

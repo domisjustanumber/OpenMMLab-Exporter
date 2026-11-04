@@ -49,7 +49,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-REPO = Path(__file__).resolve().parents[3] if (Path(__file__).resolve().parents[3] / "export_all.py").exists() \
+REPO = Path(__file__).resolve().parents[2] if (Path(__file__).resolve().parents[2] / "export_all.py").exists() \
     else Path.cwd().resolve()
 SCRIPTS = Path(__file__).resolve().parent
 DEFAULT_IMAGE = "domscott/openmmlab-exporter:df-dcab32049439"

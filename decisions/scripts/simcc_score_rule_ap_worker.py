@@ -2,7 +2,7 @@
 
 This file uses ASD-STE100 Simplified Technical English.
 
-The host script ``notes/decisions/scripts/simcc_score_rule_parity.py`` (subcommand ``ap``) starts this
+The host script ``decisions/scripts/simcc_score_rule_parity.py`` (subcommand ``ap``) starts this
 worker in the exporter image ``domscott/openmmlab-exporter:df-dcab32049439`` on the CPU (no ``--gpus``,
 no network). The host has no pycocotools (``AGENTS.md``, section 4), and the skellybench scorer gives
 only box AP. Thus the AP runs in the container.
@@ -37,7 +37,7 @@ import traceback
 
 import numpy as np
 
-WORKER = "notes/decisions/scripts/simcc_score_rule_ap_worker.py"
+WORKER = "decisions/scripts/simcc_score_rule_ap_worker.py"
 JOB_FORMAT = "simcc-score-rule-ap-job-1"
 STAT_KEYS = ("ap", "ap50", "ap75", "ap_m", "ap_l", "ar", "ar50", "ar75", "ar_m", "ar_l")
 """The ten keypoint statistics of ``COCOeval.summarize`` (iouType ``keypoints``)."""

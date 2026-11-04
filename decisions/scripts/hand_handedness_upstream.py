@@ -46,15 +46,15 @@ Rules, set before the first run (2026-10-25):
 
 Commands (from the OpenMMLab-Exporter root)::
 
-    uv run --script notes/decisions/scripts/hand_handedness_upstream.py models --mpx <MediaPipe-Exporter> --out <dir>
-    uv run --script notes/decisions/scripts/hand_handedness_upstream.py run --bundle hand \
+    uv run --script decisions/scripts/hand_handedness_upstream.py models --mpx <MediaPipe-Exporter> --out <dir>
+    uv run --script decisions/scripts/hand_handedness_upstream.py run --bundle hand \
         --subset <dir>/subset.json --coco-root <path>/coco_val2017 --mpx <MediaPipe-Exporter> --out <dir>
-    uv run --script notes/decisions/scripts/hand_handedness_upstream.py run --bundle holistic \
+    uv run --script decisions/scripts/hand_handedness_upstream.py run --bundle holistic \
         --subset <dir>/subset.json --coco-root <path>/coco_val2017 --mpx <MediaPipe-Exporter> --out <dir>
 
 ``subset.json`` is the output of ``rtmw_wrist_gate_data.py`` (OpenMMLab-Exporter 0041).
 
-Decision entry: ``notes/decisions/0052-hand-handedness-upstream.md``.
+Decision entry: ``decisions/0052-hand-handedness-upstream.md``.
 """
 
 from __future__ import annotations

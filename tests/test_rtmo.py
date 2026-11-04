@@ -27,7 +27,7 @@ from tests._graphs import bottom_up_pose_graph as _bottom_up_pose_graph
 from tests._graphs import make_masked_score_test_model
 
 REPO = Path(__file__).resolve().parent.parent
-UPSTREAM_YAML = REPO / "notes" / "decisions" / "rtmo-coco17-body7.yaml"
+UPSTREAM_YAML = REPO / "decisions" / "rtmo-coco17-body7.yaml"
 T = BY_SIZE["t"]
 M = BY_SIZE["m"]
 WEIGHTS = {identity.weights: f"{index}" * 64 for index, identity in enumerate(IDENTITIES)}

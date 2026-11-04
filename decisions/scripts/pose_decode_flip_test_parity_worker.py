@@ -2,13 +2,13 @@
 
 This file uses ASD-STE100 Simplified Technical English.
 
-The host script ``notes/decisions/scripts/pose_decode_flip_test_parity.py`` starts this worker with
+The host script ``decisions/scripts/pose_decode_flip_test_parity.py`` starts this worker with
 ``docker run --rm --pull never --network none``. Keep this file compatible with Python 3.8: no
 ``X | Y`` types, no type hints and no import of a host package.
 
 Subcommand ``dump`` (exporter image ``domscott/openmmlab-exporter:df-dcab32049439`` for mmpose 1.x, or
 ``vitae-keycheck:scratch`` for ViTAE). The worker loads the harness worker of the job by path
-(``/repo/notes/decisions/scripts/pose_parity_mmpose_worker.py`` or ``pose_parity_vitae_worker.py``) and
+(``/repo/decisions/scripts/pose_parity_mmpose_worker.py`` or ``pose_parity_vitae_worker.py``) and
 runs its ``main`` with the same job. The harness code does not change. The worker adds these
 pass-through captures and checks for the flip test (proposed section ``post.pose.flip_test``):
 
@@ -54,7 +54,7 @@ import traceback
 
 import numpy as np
 
-SCRIPTS = "/repo/notes/decisions/scripts"
+SCRIPTS = "/repo/decisions/scripts"
 HARNESS = {"mmpose1": "pose_parity_mmpose_worker.py", "vitae": "pose_parity_vitae_worker.py"}
 EXTENSION_FORMAT = "pose-decode-flip-test-extension-1"
 SCORE_FORMAT = "pose-decode-flip-test-ap-1"
@@ -277,9 +277,9 @@ def command_dump(args):
         dump = json.load(handle)
     dump["flip_test_extension"] = {
         "format": EXTENSION_FORMAT,
-        "worker": "notes/decisions/scripts/pose_decode_flip_test_parity_worker.py",
+        "worker": "decisions/scripts/pose_decode_flip_test_parity_worker.py",
         "worker_sha256": sha256_file(os.path.abspath(__file__)),
-        "harness_worker": "notes/decisions/scripts/" + HARNESS[upstream],
+        "harness_worker": "decisions/scripts/" + HARNESS[upstream],
         "harness_worker_sha256": sha256_file(harness_path),
         "mode_counts": state.mode_counts,
         "mirror_input": {
@@ -373,7 +373,7 @@ def command_score(args):
         results[entry["name"]] = record
         log("{}: AP {:.6f} ({} results, {} images)".format(entry["name"], record["stats"]["AP"], len(records),
                                                          record["images"]))
-    payload = {"format": SCORE_FORMAT, "worker": "notes/decisions/scripts/pose_decode_flip_test_parity_worker.py",
+    payload = {"format": SCORE_FORMAT, "worker": "decisions/scripts/pose_decode_flip_test_parity_worker.py",
                "worker_sha256": sha256_file(os.path.abspath(__file__)), "gt": gt_path, "gt_sha256": gt_sha256,
                "pycocotools": package_version("pycocotools", pycocotools),
                "pycocotools_file_sha256": sha256_file(sys.modules["pycocotools.cocoeval"].__file__),

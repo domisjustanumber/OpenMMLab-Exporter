@@ -26,7 +26,7 @@ Sets:
 - ``cpu`` (default, about 300 persons): the persons that the proposals name, then a quota of persons
   for each class, then a seeded random sample of ordinary persons, then the synthetic boxes. It is
   small enough for the ViTAE CPU worker. The script writes it to
-  ``notes/decisions/scripts/pose_parity_boxes.json`` by default.
+  ``decisions/scripts/pose_parity_boxes.json`` by default.
 - ``full`` (for the GPU families and the AP gates): all 6352 persons and the synthetic boxes, in
   image order. Write it to a scratch folder (it is large).
 
@@ -36,8 +36,8 @@ leave them out.
 
 usage::
 
-    uv run python notes/decisions/scripts/pose_parity_boxes.py --set cpu
-    uv run python notes/decisions/scripts/pose_parity_boxes.py --set full --out <scratch>/pose-parity-full.json
+    uv run python decisions/scripts/pose_parity_boxes.py --set cpu
+    uv run python decisions/scripts/pose_parity_boxes.py --set full --out <scratch>/pose-parity-full.json
 """
 
 from __future__ import annotations
@@ -599,7 +599,7 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
         "purpose": "The fixed image and person-box set of the top-down pose parity harness (the part 5 plans of "
                    "affine-crop-arithmetic, normalize-arithmetic, simcc-score-rule, pose-decode-flip-test and "
                    "heatmap-decode-refinement).",
-        "builder": "notes/decisions/scripts/pose_parity_boxes.py",
+        "builder": "decisions/scripts/pose_parity_boxes.py",
         "repo": repo_record(),
         "references": references_record(refs),
         "sources": {
