@@ -61,6 +61,7 @@ These entries are `accepted` or `evidence`.
 | [EC75](entries/EC75-sidecar-license-block.md) | yolox and rtmw write the skellytracker SE3Y `license` block after `role`; check of `V-common.license-1` to `-7` with SPDX list `v3.29.0`; 5 rtmw unknowns | accepted |
 | [VB67](entries/VB67-simcc-score-rule-bundle-rerun.md) | The simcc-score-rule parity passes with the 2D reference file of the bundle on 6 runs: decode-only 0 of 11160240 values differ; AP within 7.9e-4 | evidence |
 | [W2Y4](entries/W2Y4-intake-rulings-yolox-rtmw.md) | Intake rulings: rtmw F1/L1 `exact` (0039 id is a departure); yolox `>=`, rtmw flip test, visibility `out of scope`; rtmw T4b `near-miss`; supersedes 9JQK | accepted |
+| [6A8S](entries/6A8S-affine-crop-matrix-evidence.md) | The float32 crop matrix of the affine-crop-matrix proposal equals the mmpose `M` bit for bit on 38220 persons; the exact-math `M` differs by up to 3.6e-3 | evidence |
 
 ### Proposed
 
