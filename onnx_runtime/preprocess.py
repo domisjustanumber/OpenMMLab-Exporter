@@ -165,20 +165,37 @@ def _check_custom(normalization: Mapping[str, Any]) -> tuple[float, tuple[float,
     return float(scale), stats[0], stats[1]
 
 
+def _check_top_level(normalization: str | Mapping[str, Any] | None) -> None:
+    """Check the top-level ``input.normalization`` (``V-pre.normalize-1``).
+
+    The value must be present. It must be a mode of ``NORMALIZATION_MODES`` or a valid ``custom``
+    object. The check runs also when an override replaces the value for the selected precision.
+    """
+    if normalization is None:
+        raise ValueError("input.normalization must be present (V-pre.normalize-1)")
+    if isinstance(normalization, Mapping):
+        _check_custom(normalization)
+    elif not isinstance(normalization, str) or normalization not in NORMALIZATION_MODES:
+        raise ValueError(f"unsupported normalization: {normalization!r}")
+
+
 def resolve_normalization(
-    normalization: str | Mapping[str, Any],
+    normalization: str | Mapping[str, Any] | None,
     normalization_by_precision: Mapping[str, str] | None = None,
     precision: str = "fp32",
 ) -> str | Mapping[str, Any]:
     """Return the normalization of one precision (``pre.normalize``, Behaviour).
 
     The order is ``normalization_by_precision[precision]``, then the top-level
-    *normalization*. The keys of the override must be ``fp32`` or ``fp16``. Its values must be
-    spec mode strings (``SPEC_NORMALIZATION_MODES``, ``V-pre.normalize-2``). A ``custom`` object
-    is not a valid override. The host names ``imagenet_bgr`` and ``imagenet_rgb`` are not valid
-    overrides, because they ignore ``input.color_format``. They stay valid only as the top-level
-    *normalization*, for the existing callers.
+    *normalization*. The top-level *normalization* must be present and valid, also when the
+    override replaces it (``V-pre.normalize-1``). The keys of the override must be ``fp32`` or
+    ``fp16``. Its values must be spec mode strings (``SPEC_NORMALIZATION_MODES``,
+    ``V-pre.normalize-2``). A ``custom`` object is not a valid override. The host names
+    ``imagenet_bgr`` and ``imagenet_rgb`` are not valid overrides, because they ignore
+    ``input.color_format``. They stay valid only as the top-level *normalization*, for the
+    existing callers.
     """
+    _check_top_level(normalization)
     if precision not in PRECISION_KEYS:
         raise ValueError(f"unsupported precision: {precision!r}")
     overrides = normalization_by_precision or {}

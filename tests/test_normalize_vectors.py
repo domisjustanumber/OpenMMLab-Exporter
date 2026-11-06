@@ -162,6 +162,11 @@ def test_host_names_keep_their_old_computation() -> None:
         ("unit_float", {"dtype": "uint8"}, "uint8"),
         ("imagenet", {"dtype": "int64"}, "dtype"),
         ("bogus", {}, "unsupported normalization"),
+        # V-pre.normalize-1: the top-level value is required and checked, also when an override applies.
+        (None, {}, "must be present"),
+        (None, {"normalization_by_precision": {"fp32": "none"}}, "must be present"),
+        ("bogus", {"normalization_by_precision": {"fp32": "none"}}, "unsupported normalization"),
+        ({"mode": "custom", "scale": -1}, {"normalization_by_precision": {"fp32": "none"}}, "positive"),
     ],
 )
 def test_invalid_normalization_is_refused(normalization: Any, kwargs: dict[str, Any], match: str) -> None:
