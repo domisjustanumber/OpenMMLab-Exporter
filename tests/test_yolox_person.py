@@ -28,6 +28,7 @@ from pipeline.orchestrator import has
 from report_core.hashing import sha256_file
 from tests._graphs import make_yolox_test_model
 from yolox_person import ADAPTER, YoloxPersonAdapter, contract, export
+from yolox_person import license as yolox_license
 from yolox_person.identity import (
     BY_SIZE,
     IDENTITIES,
@@ -608,8 +609,9 @@ def test_report_blocks(adapter) -> None:
 # Allow-lists copied from the Fields tables of skellytracker specs/model-sidecar (spec 2.0.0).
 # Top level of an object_detector sidecar: common/identity.md, common/input.md, common/batching.md,
 # common/outputs.md and post/detection-decode.md. The pipeline writes schema_version, source and batching.
-SPEC_TOP_KEYS = {"schema_version", "source", "model_id", "display_name", "role", "sizes", "input", "batching",
-                 "outputs", "decode"}
+# license: skellytracker ADR-SE3Y item 2 (section common.license, not written yet; ADR-EC75).
+SPEC_TOP_KEYS = {"schema_version", "source", "model_id", "display_name", "role", "license", "sizes", "input",
+                 "batching", "outputs", "decode"}
 # common/input.md (Fields) and pre/normalization.md (Fields).
 SPEC_INPUT_KEYS = {"name", "dtype", "color_format", "resize", "normalization", "normalization_by_precision"}
 # common/input.md (input.resize), pre/resize-letterbox.md and pre/interpolation.md. target_size is per size.
@@ -651,7 +653,7 @@ def test_sidecar_document_has_the_exact_spec_keys_and_values(adapter) -> None:
     entries = _fake_entries()
     document = adapter.sidecar(entries)
 
-    assert list(document) == ["model_id", "display_name", "role", "input", "outputs", "decode", "sizes"]
+    assert list(document) == ["model_id", "display_name", "role", "license", "input", "outputs", "decode", "sizes"]
     assert set(document) <= SPEC_TOP_KEYS
     assert not {"schema_version", "source", "batching"} & set(document)  # the pipeline writes these
     assert (document["model_id"], document["display_name"], document["role"]) == (
@@ -722,6 +724,25 @@ def test_sidecar_document_has_the_exact_spec_keys_and_values(adapter) -> None:
         assert size["onnx"]["output_shapes"] == [[3, identity.anchors, 4], [3, identity.anchors]]
 
 
+def test_sidecar_license_block_is_the_family_constant_and_passes_the_pipeline_check(adapter) -> None:
+    """The writer writes the SE3Y license block (ADR-EC75). The pipeline check of -1 to -7 accepts it."""
+    document = adapter.sidecar(_fake_entries())
+    block = document["license"]
+    assert block == yolox_license.LICENSE
+    assert list(block) == ["model", "training_data"]
+    assert block["model"] == {"id": "Apache-2.0", "url": "https://github.com/open-mmlab/mmpose/blob/v1.3.2/LICENSE"}
+    assert [(entry["name"], entry["use"], entry["license"]["id"]) for entry in block["training_data"]] == [
+        ("COCO 2017 (train2017, person annotations)", "training", "CC-BY-4.0 AND LicenseRef-COCO-Images"),
+        ("Human-Art", "training", "CC-BY-NC-SA-4.0"),
+    ]
+    for entry in block["training_data"]:
+        assert list(entry) == ["name", "url", "use", "license"]
+        assert list(entry["license"]) == ["id", "url"]
+    core_sidecar.check_sidecar_license(document)
+    block["training_data"][0]["license"]["id"] = "changed"
+    assert adapter.sidecar(_fake_entries())["license"] == yolox_license.LICENSE  # a new copy at each call
+
+
 def test_sidecar_lists_only_the_sizes_and_precisions_it_gets(adapter) -> None:
     document = adapter.sidecar(_fake_entries(identities=(M, T), precisions=("fp32",)))
     assert list(document["sizes"]) == ["t", "m"]
@@ -771,8 +792,9 @@ def test_pipeline_builds_a_valid_sidecar_from_the_family_dir(adapter, tmp_path: 
 
     document, reason = core_sidecar.build_family_sidecar(adapter, tmp_path, batch_conversion=True)
     assert reason is None and document is not None
-    assert list(document) == ["schema_version", "source", "model_id", "display_name", "role", "input",
+    assert list(document) == ["schema_version", "source", "model_id", "display_name", "role", "license", "input",
                               "batching", "outputs", "decode", "sizes"]
+    assert document["license"] == yolox_license.LICENSE
     assert set(document) <= SPEC_TOP_KEYS
     assert document["batching"] == {"batch": 3, "batch_conversion": {"profile_id": "static-batch-v1"}}
     assert list(document["sizes"]) == ["n", "t", "s", "m", "l", "x"]

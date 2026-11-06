@@ -59,6 +59,7 @@ These entries are `accepted` or `evidence`.
 | [Y7JK](entries/Y7JK-yolox-person-argmax-score.md) | `yolox-person` (HumanArt YOLOX n to x) is export only; class-0 cut, then `onnx_convert.argmax_score`: 0 unless class 0 is the argmax; `nmscut1-class1-argmax1` | accepted |
 | [H1EF](entries/H1EF-host-code-passes-all-section-vectors.md) | The `onnx_runtime` host code passes every numeric vector case of the sidecar sections of yolox and rtmw, also unused modes; rtmdet decode bit-identical | accepted |
 | [TB5R](entries/TB5R-verification-batches-1-2-6-evidence.md) | `static-batch-v1` passes V3 and V5 at N = 1, 2 and 6 on all yolox and rtmw sizes (66/66, diff 0.0); evidence of the 1, 2, 3, 6 proposal | evidence |
+| [EC75](entries/EC75-sidecar-license-block.md) | yolox and rtmw write the skellytracker SE3Y `license` block after `role`; check of `V-common.license-1` to `-7` with SPDX list `v3.29.0`; 5 rtmw unknowns | accepted |
 
 ### Proposed
 

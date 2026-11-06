@@ -150,10 +150,36 @@ checkout). The spec is normative ([ADR-9JQK](../decisions/entries/9JQK-sidecar-s
   - `batching: {batch: 3, batch_conversion: {profile_id: static-batch-v1}}`, directly after `input`.
 - The order of the file is `schema_version`, `source`, then the adapter keys in their order, with
   `batching` after `input`.
+- A writer with `sidecar_writer` True writes the `license` block of skellytracker ADR-SE3Y item 2
+  directly after `role` and before `input` ([ADR-EC75](../decisions/entries/EC75-sidecar-license-block.md)). The block has `model` (a license object) and
+  `training_data` (an array of dataset entries, or `unknown` with `training_data_unknown_reason`). A
+  license object has `id` (an SPDX license expression or `unknown`), `url` and, only for `unknown`,
+  `unknown_reason`. A dataset entry has `name`, `url` (optional), `use` (`pretraining` or `training`)
+  and `license`. The values are constants of the adapter (`yolox_person/license.py`,
+  `rtmw/license.py`).
 
 ### Check before the write
 
-`pipeline.sidecar.check_sidecar_artifacts` checks the document against the files that the pipeline
+`pipeline.sidecar.check_sidecar_license` checks the `license` block first ([ADR-EC75](../decisions/entries/EC75-sidecar-license-block.md)). Each failure names
+its rule of skellytracker ADR-SE3Y:
+
+- `V-common.license-1`: `license` is a mapping with `model` and `training_data`.
+  `training_data_unknown_reason` is there only when `training_data` is `unknown`. There is no other
+  key.
+- `V-common.license-2`: each license object has a non-empty string `id`, and only `id`, `url` and
+  `unknown_reason`. A `url` is a non-empty string.
+- `V-common.license-3`: `id` is `unknown` or a valid SPDX license expression
+  (`pipeline.spdx.parse_expression`). The SPDX License List is the pinned copy of release `v3.29.0`
+  in `pipeline/spdx/` (its `README.md`). An `id` with a `LicenseRef-` id has a non-empty `url`.
+- `V-common.license-4`: an `unknown` id has a non-empty `unknown_reason`. A known id has no
+  `unknown_reason`.
+- `V-common.license-5`: `license.model.id` is not `unknown`.
+- `V-common.license-6`: `training_data` is a non-empty array, or `unknown` with a non-empty
+  `training_data_unknown_reason`.
+- `V-common.license-7`: each dataset entry has a non-empty string `name`, `use` with the value
+  `pretraining` or `training`, and `license`. Its only other key is `url`, a non-empty string.
+
+Then `pipeline.sidecar.check_sidecar_artifacts` checks the document against the files that the pipeline
 found ([ADR-9JQK](../decisions/entries/9JQK-sidecar-spec-2-0-0-writers.md)).
 
 For each `sizes.<size>`:
@@ -174,7 +200,7 @@ For each `sizes.<size>.onnx.precision_artifacts.<precision>`:
 - `output_shapes` has one shape for each output, with dim 0 equal to 3. It is equal to the graph
   output shapes of each precision of the size.
 
-The check does not examine the other keys of the document. The skellytracker intake validates the
+The two checks do not examine the other keys of the document. The skellytracker intake validates the
 full document.
 
 A failed check raises `SidecarError` and stops the run, because only a writer defect can cause it.

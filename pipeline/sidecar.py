@@ -21,9 +21,11 @@ batch-conversion check gave the verdict ``converts``. Without that verdict, the 
 sidecar and returns the reason. :func:`batch_conversion_verdict` reads the verdict from the output of
 the hand-over batch check.
 
-Before it writes the file, the pipeline checks the artifacts of the document against the files that
-it found (:func:`check_sidecar_artifacts`). It writes the text as UTF-8, with LF line endings and no
-byte order mark.
+Before it writes the file, the pipeline checks the ``license`` block of the document
+(:func:`check_sidecar_license`, rules ``V-common.license-1`` to ``-7`` of skellytracker ADR-SE3Y,
+ADR-EC75). Then it checks the artifacts of the document against the files that it found
+(:func:`check_sidecar_artifacts`). It writes the text as UTF-8, with LF line endings and no byte
+order mark.
 """
 
 from __future__ import annotations
@@ -40,6 +42,8 @@ import onnx
 import yaml
 
 from report_core import atomic_write_text, sha256_file
+
+from .spdx import SpdxExpressionError, parse_expression
 
 LOGGER = logging.getLogger("openmmlab_exporter")
 
@@ -70,6 +74,16 @@ _SIZE_KEYS = {"input", "onnx"}
 _SIZE_INPUT_KEYS = {"shape", "resize"}
 _SIZE_RESIZE_KEYS = {"target_size"}
 _ONNX_KEYS = {"precision_artifacts", "output_shapes"}
+
+UNKNOWN = "unknown"
+"""The value of a license ``id`` or of ``training_data`` that research did not find (ADR-SE3Y item 3)."""
+
+DATASET_USES = ("pretraining", "training")
+"""The values of ``use`` in a dataset entry (``V-common.license-7``)."""
+
+_LICENSE_KEYS = {"model", "training_data", "training_data_unknown_reason"}
+_LICENSE_OBJECT_KEYS = {"id", "url", "unknown_reason"}
+_DATASET_KEYS = {"name", "url", "use", "license"}
 
 
 class SidecarError(ValueError):
@@ -339,6 +353,98 @@ def check_sidecar_artifacts(document: Mapping[str, Any], artifacts: Sequence[Map
                                    f"not {output_shapes} (V-common.sizes_and_artifacts-8)")
 
 
+# --- the license block (skellytracker ADR-SE3Y, section common.license) ---------------------------
+
+
+def _non_empty_string(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _check_license_object(where: str, value: Any) -> str:
+    """Raise :class:`SidecarError` when the license object at *where* breaks a rule. Return its ``id``."""
+    if not isinstance(value, Mapping):
+        raise SidecarError(f"{where} is not a license object (V-common.license-2)")
+    # V-common.license-2: a non-empty string id, and only id, url and unknown_reason.
+    extra = sorted(set(value) - _LICENSE_OBJECT_KEYS)
+    if extra:
+        raise SidecarError(f"{where} has keys that a license object must not have: {extra} (V-common.license-2)")
+    license_id = value.get("id")
+    if not _non_empty_string(license_id):
+        raise SidecarError(f"{where}.id is not a non-empty string (V-common.license-2)")
+    if "url" in value and not _non_empty_string(value["url"]):
+        raise SidecarError(f"{where}.url is not a non-empty string (V-common.license-2)")
+    # V-common.license-4: unknown_reason only with the id unknown, and then a non-empty string.
+    if license_id == UNKNOWN:
+        if not _non_empty_string(value.get("unknown_reason")):
+            raise SidecarError(f"{where}.id is unknown, but unknown_reason is not a non-empty string "
+                               "(V-common.license-4)")
+        return license_id
+    if "unknown_reason" in value:
+        raise SidecarError(f"{where} has unknown_reason, but its id is not unknown (V-common.license-4)")
+    # V-common.license-3: a valid SPDX expression. A LicenseRef- id needs a url.
+    try:
+        expression = parse_expression(license_id)
+    except SpdxExpressionError as exc:
+        raise SidecarError(f"{where}.id: {exc} (V-common.license-3)") from exc
+    if expression.license_refs and not _non_empty_string(value.get("url")):
+        raise SidecarError(f"{where}.id has {', '.join(expression.license_refs)}, but url is not a non-empty "
+                           "string (V-common.license-3)")
+    return license_id
+
+
+def check_sidecar_license(document: Mapping[str, Any]) -> None:
+    """Raise :class:`SidecarError` when the ``license`` block of *document* breaks a rule.
+
+    The rules are ``V-common.license-1`` to ``-7`` of skellytracker ADR-SE3Y. The SPDX License List
+    of the check is the pinned copy in ``pipeline/spdx/``. Each error names its rule.
+    """
+    block = document.get("license")
+    # V-common.license-1: the license mapping with model and training_data, and
+    # training_data_unknown_reason only when training_data is unknown.
+    if not isinstance(block, Mapping):
+        raise SidecarError("the sidecar has no license mapping (V-common.license-1)")
+    missing = [key for key in ("model", "training_data") if key not in block]
+    if missing:
+        raise SidecarError(f"license has no {', '.join(missing)} (V-common.license-1)")
+    extra = sorted(set(block) - _LICENSE_KEYS)
+    if extra:
+        raise SidecarError(f"license has keys that the section does not define: {extra} (V-common.license-1)")
+    training_data = block["training_data"]
+    if "training_data_unknown_reason" in block and training_data != UNKNOWN:
+        raise SidecarError("license has training_data_unknown_reason, but training_data is not unknown "
+                           "(V-common.license-1)")
+    # V-common.license-5: the model license is known.
+    model_id = _check_license_object("license.model", block["model"])
+    if model_id == UNKNOWN:
+        raise SidecarError("license.model.id must not be unknown (V-common.license-5)")
+    # V-common.license-6: unknown with a reason, or a non-empty array.
+    if training_data == UNKNOWN:
+        if not _non_empty_string(block.get("training_data_unknown_reason")):
+            raise SidecarError("license.training_data is unknown, but training_data_unknown_reason is not a "
+                               "non-empty string (V-common.license-6)")
+        return
+    if not isinstance(training_data, list) or not training_data:
+        raise SidecarError("license.training_data is not unknown or a non-empty array (V-common.license-6)")
+    for index, entry in enumerate(training_data):
+        where = f"license.training_data[{index}]"
+        # V-common.license-7: name, use and license; the only other key is url.
+        if not isinstance(entry, Mapping):
+            raise SidecarError(f"{where} is not a dataset entry (V-common.license-7)")
+        extra = sorted(set(entry) - _DATASET_KEYS)
+        if extra:
+            raise SidecarError(f"{where} has keys that a dataset entry must not have: {extra} (V-common.license-7)")
+        if not _non_empty_string(entry.get("name")):
+            raise SidecarError(f"{where}.name is not a non-empty string (V-common.license-7)")
+        if entry.get("use") not in DATASET_USES:
+            raise SidecarError(f"{where}.use {entry.get('use')!r} is not one of {list(DATASET_USES)} "
+                               "(V-common.license-7)")
+        if "license" not in entry:
+            raise SidecarError(f"{where} has no license (V-common.license-7)")
+        if "url" in entry and not _non_empty_string(entry["url"]):
+            raise SidecarError(f"{where}.url is not a non-empty string (V-common.license-7)")
+        _check_license_object(f"{where}.license", entry["license"])
+
+
 # --- rendering ------------------------------------------------------------------------------------
 
 
@@ -381,7 +487,7 @@ def build_family_sidecar(
 
     *batch_conversion* is True only when the batch-conversion verdict is ``converts``. The function
     reads the family directory and writes nothing. It raises :class:`SidecarError` when the adapter
-    document breaks a rule, and ``ValueError`` when the adapter is a draft writer.
+    document breaks a rule (also a license rule), and ``ValueError`` when the adapter is a draft writer.
     """
     if not bool((getattr(adapter, "capabilities", None) or {}).get("sidecar_writer", False)):
         raise ValueError(f"{adapter.family}: capabilities['sidecar_writer'] is False, and the pipeline does "
@@ -395,6 +501,7 @@ def build_family_sidecar(
         return None, f"no valid artifacts of batch {PUBLISHED_BATCH}"
     document = assemble_sidecar(adapter.sidecar(artifacts), batching=batching_block(batch_conversion=True))
     reject_nulls(document)
+    check_sidecar_license(document)
     model_id = Path(adapter.sidecar_filename()).stem
     if document.get("model_id") != model_id:
         raise SidecarError(f"model_id {document.get('model_id')!r} does not match the file name "
@@ -490,17 +597,20 @@ def batch_conversion_verdict(model_id: str, *, handover_root: str | Path | None 
 __all__ = [
     "BATCH_CONVERSION_PROFILE",
     "CONVERTS",
+    "DATASET_USES",
     "HANDOVER_ROOT",
     "PIPELINE_KEYS",
     "PUBLISHED_BATCH",
     "SCHEMA_VERSION",
     "SOURCE_NAME",
     "SidecarError",
+    "UNKNOWN",
     "assemble_sidecar",
     "batch_conversion_verdict",
     "batching_block",
     "build_family_sidecar",
     "check_sidecar_artifacts",
+    "check_sidecar_license",
     "discover_artifacts",
     "graph_output_shapes",
     "handover_dir",

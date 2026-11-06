@@ -11,7 +11,8 @@ The function reads the graph of each path with ``onnx`` to get the input name an
 
 The function returns the document without ``schema_version``, ``source`` and ``batching``. The
 pipeline adds these three keys (``pipeline.sidecar``). The top-level keys are ``model_id``,
-``display_name``, ``role``, ``input``, ``outputs``, ``pose``, ``overlay`` and ``sizes``, in this order.
+``display_name``, ``role``, ``license``, ``input``, ``outputs``, ``pose``, ``overlay`` and ``sizes``, in
+this order. ``license`` is the constant of ``license.py`` (skellytracker ADR-SE3Y, ADR-EC75).
 The sidecar has no top-level ``decode``: the pose decode is ``pose.decode``.
 
 The ``model_id`` is ``rtmw-wholebody133`` (decision 0039). The values follow the upstream mmpose
@@ -41,6 +42,7 @@ from . import preprocess
 from .contract import OUTPUT_NAMES
 from .identity import FAMILY, FAMILY_DISPLAY_NAME, KEYPOINT_COUNT, SIDECAR_FILENAME
 from .keypoints import WHOLEBODY133_EDGES, WHOLEBODY133_TRACKED_POINTS, edge_names, overlay_groups
+from .license import license_block
 
 PRECISION_ORDER = ("fp32", "fp16")
 """The order of the precision keys in ``input.dtype``, ``outputs[].dtype`` and ``precision_artifacts``."""
@@ -249,6 +251,7 @@ def build_sidecar(artifacts: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         "model_id": Path(SIDECAR_FILENAME).stem,  # V-common.identity-1: the sidecar basename
         "display_name": FAMILY_DISPLAY_NAME,
         "role": ["pose_estimator"],
+        "license": license_block(),  # skellytracker ADR-SE3Y: after role, before input (ADR-EC75)
         "input": _input_block(contracts),
         "outputs": _output_blocks(contracts),
         "pose": pose_block(),

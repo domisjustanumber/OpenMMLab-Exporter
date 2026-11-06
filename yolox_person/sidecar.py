@@ -22,6 +22,8 @@ The values come from the constants of this package:
   YOLOX post-process. See :data:`CLAMP_BOXES`.
 - ``decode.confidence_threshold_default``: 0.7, the spec default. It is host policy, not an upstream
   value.
+- ``license``: the constant of ``license.py`` (skellytracker ADR-SE3Y, ADR-EC75). It comes directly
+  after ``role`` and before ``input``.
 
 The adapter sets ``capabilities["sidecar"]`` to False (decision 0050). Thus the run writes no
 ``yolox-person.yaml`` yet. ``capabilities["sidecar_writer"]`` is True: this writer follows spec 2.0.0.
@@ -35,6 +37,7 @@ from typing import Any
 from . import preprocess
 from .contract import INPUT_NAME, OUTPUT_NAMES
 from .identity import FAMILY, FAMILY_DISPLAY_NAME, IDENTITIES, SCORE_CLASS, TEST_CFG
+from .license import license_block
 
 ROLE = ("object_detector",)
 
@@ -171,6 +174,7 @@ def build_sidecar(
         "model_id": FAMILY,
         "display_name": FAMILY_DISPLAY_NAME,
         "role": list(ROLE),
+        "license": license_block(),  # skellytracker ADR-SE3Y: after role, before input (ADR-EC75)
         "input": _input_block(present),
         "outputs": _output_blocks(present),
         "decode": _decode_block(),

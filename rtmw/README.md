@@ -31,6 +31,7 @@ ADR-9JQK). The spec form is `{family}-{part}`, so the intake records them as a g
 | `preprocess.py` | The host `input` values: `imagenet_rgb`, `affine_person_crop`, expand ratio 1.25. The sidecar writes `imagenet` |
 | `keypoints.py` | The 133 COCO-WholeBody names, the skeleton edges and the overlay groups |
 | `sidecar.py` | The spec 2.0.0 sidecar document without `schema_version`, `source` and `batching` (the pipeline adds them) |
+| `license.py` | The `license` block of the sidecar (skellytracker ADR-SE3Y, [License and training data](#license-and-training-data)) |
 | `model_report.py` | Plain data for subject and model blocks |
 
 ## Artifact contract
@@ -52,6 +53,8 @@ consumer of the sidecar. This package does not decode them.
 `schema_version`, `source` and `batching` (ADR-9JQK). The values:
 
 - `model_id: rtmw-wholebody133`, `role: [pose_estimator]`.
+- `license`: the constant of `license.py`, directly after `role` ([ADR-EC75](../decisions/entries/EC75-sidecar-license-block.md)). See
+  [License and training data](#license-and-training-data).
 - `input`: name and dtype from the graph, `color_format: rgb`, `normalization: imagenet` and `resize`
   `{method: affine_person_crop, interpolation: linear, crop_policy: {expand_ratio: 1.25,
   maintain_aspect_ratio: true, pad_value: 0}}`. `spec_normalization()` maps the host `imagenet_rgb`
@@ -67,6 +70,62 @@ consumer of the sidecar. This package does not decode them.
 The crop values come from mmpose 1.3.2: `GetBBoxCenterScale(padding=1.25)` and `TopdownAffine` with
 `cv2.INTER_LINEAR` and a constant 0 border. `SIDECAR_SECTIONS` of `adapter.py` names the spec sections
 of the sidecar for the vector runs of `--handover`.
+
+## License and training data
+
+The sidecar `license` block follows skellytracker ADR-SE3Y item 2 ([ADR-EC75](../decisions/entries/EC75-sidecar-license-block.md)). The values come from the
+license research of 2026-11-06 and the rulings of the user on that date. All five sizes share the
+block.
+
+- **Model.** `Apache-2.0`, url `https://github.com/open-mmlab/mmpose/blob/v1.3.2/LICENSE`.
+  OpenMMLab gives no separate license for the weights. The mmpose repository license covers the model
+  zoo.
+- **Training data.** The five configs have the same 14 Cocktail14 datasets (`train_dataloader`, a
+  `CombinedDataset` of `dataset_wb`, `dataset_body`, `dataset_face` and `dataset_hand`). The upstream
+  `rtmw_cocktail14.md` lists the same 14 datasets.
+- **Start checkpoints.** RTMW-x starts from RTMPose-x UBody+COCO-WholeBody. RTMW-l and RTMW-m start
+  from DWPose-l and DWPose-m. Their chains go back through CSPNeXt UDP body7 or AIC+COCO to CSPNeXt
+  ImageNet-1k. These chains add COCO 2017 person keypoints and ImageNet-1k as `pretraining`. The
+  other body7 datasets are already in the list as `training`.
+- **Rulings.** A distillation teacher counts as a start checkpoint (Q4). Where a checkpoint name and
+  its config disagree, the list holds the union of both dataset sets (Q5). Neither rule adds a
+  dataset. The ImageNet-1k start of CSPNeXt-x is an assumption from the published `l` and `m` configs.
+
+| Dataset | Use | License id | License url | Note |
+|---|---|---|---|---|
+| COCO-WholeBody | training | `CC-BY-NC-4.0 AND LicenseRef-COCO-Images` | https://github.com/jin-s13/COCO-WholeBody#terms-of-use | The terms say research and non-commercial use only. The text says CC BY 4.0, but the link is CC BY-NC 4.0 (user ruling Q2). |
+| AI Challenger (human keypoint) | training | `unknown` | - | The download agreement has no copy. `AI_CHALLENGER_REASON` |
+| CrowdPose | training | `unknown` | - | No license in the repository or the paper. `CROWDPOSE_REASON` |
+| MPII Human Pose | training | `BSD-2-Clause AND LicenseRef-MPII-Images` | https://www.mpi-inf.mpg.de/departments/computer-vision-and-machine-learning/software-and-datasets/mpii-human-pose-dataset/download | Research only. No commercial use, also for the annotations. |
+| sub-JHMDB | training | `unknown` | - | "PS:License 1.0" has no published text (user ruling Q6). The dataset url is the MPI-IS page, because `jhmdb.is.tue.mpg.de` does not answer. `SUB_JHMDB_REASON` |
+| Halpe-FullBody | training | `unknown` | - | No license in the repository. The HICO-DET images have an unversioned CC note. `HALPE_REASON` |
+| PoseTrack18 | training | `CC-BY-NC-4.0` | https://creativecommons.org/licenses/by-nc/4.0/ | `posetrack.net` does not answer on 2026-11-06. The license comes from its About page, archived 2021-01-21. The dataset url stays the site of the dataset. |
+| Human-Art | training | `CC-BY-NC-SA-4.0` | the "Data license" document of the download form | Non-commercial research only. |
+| UBody | training | `CC-BY-NC-SA-4.0 AND LicenseRef-UBody-Media` | the "Data license" document of the download form | The annotations are CC BY-NC-SA 4.0. The video clips stay proprietary. |
+| WFLW | training | `unknown` | - | No dataset license. The WIDER FACE images are "cc by-nc-nd" with no version. `WFLW_REASON` |
+| 300W | training | `LicenseRef-300W-Research-Only` | https://ibug.doc.ic.ac.uk/resources/300-W/ | Research only. No training of commercial algorithms. |
+| COFW | training | `CC-BY-4.0 AND LicenseRef-COFW-LFPW-Images` | https://data.caltech.edu/records/bc0bf-nc666 | The training split holds 845 LFPW faces and 500 COFW faces (user ruling Q11). |
+| LaPa | training | `LicenseRef-LaPa-NonCommercial` | https://github.com/JDAI-CV/lapa-dataset#license | The README term. The repository `LICENSE` file is Apache-2.0 (open item Q7). |
+| InterHand2.6M | training | `CC-BY-NC-4.0` | https://github.com/facebookresearch/InterHand2.6M/blob/main/LICENSE | |
+| COCO 2017 (person keypoints) | pretraining | `CC-BY-4.0 AND LicenseRef-COCO-Images` | https://cocodataset.org/#termsofuse | CSPNeXt UDP AIC+COCO and body7. |
+| ImageNet-1k (ILSVRC 2012) | pretraining | `LicenseRef-ImageNet-Terms-of-Access` | https://image-net.org/download.php | CSPNeXt ImageNet-1k. Non-commercial research and education only. |
+
+The full reason of each `unknown` is a constant of `license.py` (the name in the Note column). Each
+reason names each source checked on 2026-11-06.
+
+| LicenseRef | Meaning |
+|---|---|
+| `LicenseRef-COCO-Images` | COCO images keep their Flickr licenses (CC BY-NC-SA 2.0, CC BY-NC 2.0, CC BY-NC-ND 2.0, CC BY 2.0, CC BY-SA 2.0, CC BY-ND 2.0, "No known copyright restrictions", "United States Government Work"). It also applies to the COCO-WholeBody images. |
+| `LicenseRef-MPII-Images` | The annotations and the images are for research only. Commercial use is not allowed, because the authors do not have the copyright of the images. |
+| `LicenseRef-UBody-Media` | All material of the dataset, also the video clips, stays the proprietary property of the authors or the copyright holders. Only non-commercial research. |
+| `LicenseRef-300W-Research-Only` | Research only. No commercial use, also no training of commercial algorithms. |
+| `LicenseRef-COFW-LFPW-Images` | The 845 LFPW faces of the training split are web images that LFPW publishes only as URLs. Secondary sources say that their terms are research only. The `CC-BY-4.0` of the record does not cover them. |
+| `LicenseRef-LaPa-NonCommercial` | Non-commercial use only: academic research, teaching, scientific publications and personal experimentation. |
+| `LicenseRef-ImageNet-Terms-of-Access` | "Researcher shall use the Database only for non-commercial research and educational purposes." |
+
+The `LicenseRef-` names are proposals. They wait for agreement with skellytracker (open item Q8).
+No dataset of the list is fully permissive. Thus the training data does not clear the model for
+commercial use, although the weights are `Apache-2.0`.
 
 ## Open items
 

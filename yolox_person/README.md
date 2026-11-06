@@ -40,6 +40,7 @@ The family folder is `exports/detectors/object_detectors/yolox-person/`. The id 
 | `contract.py` | The artifact contract |
 | `preprocess.py` | The declared `input` values: top-left letterbox with 114, no normalization, BGR. No resize code |
 | `sidecar.py` | The spec 2.0.0 sidecar document without `schema_version`, `source` and `batching` (the pipeline adds them) |
+| `license.py` | The `license` block of the sidecar (skellytracker ADR-SE3Y, [License and training data](#license-and-training-data)) |
 | `model_report.py` | Plain data for subject and model blocks |
 
 ## Export chain
@@ -104,6 +105,8 @@ and `batching`. The pipeline adds them
 artifacts. The values:
 
 - `model_id: yolox-person`, `display_name: YOLOX Person`, `role: [object_detector]`.
+- `license`: the constant of `license.py`, directly after `role` ([ADR-EC75](../decisions/entries/EC75-sidecar-license-block.md)). See
+  [License and training data](#license-and-training-data).
 - `input`: name `input`, dtype float32 for each precision, `color_format: bgr`, `normalization: none`,
   `resize` letterbox with `pad_position: top_left`, `rounding: half_up`, `pad_value: 114` and
   `interpolation: linear`.
@@ -121,6 +124,33 @@ is the spec default and a host value. The upstream has no such value.
 
 `SIDECAR_SECTIONS` of `adapter.py` names the spec sections of the sidecar. `--handover` uses them for
 the vector runs ([ADR-3Y2Y](../decisions/entries/3Y2Y-verification-batches-and-handover.md)).
+
+## License and training data
+
+The sidecar `license` block follows skellytracker ADR-SE3Y item 2 ([ADR-EC75](../decisions/entries/EC75-sidecar-license-block.md)). The values come from the
+license research of 2026-11-06 and the rulings of the user on that date. All six sizes share the block.
+
+- **Model.** `Apache-2.0`, url `https://github.com/open-mmlab/mmpose/blob/v1.3.2/LICENSE`.
+  OpenMMLab gives no separate license for the weights. The mmpose repository license covers the model
+  zoo.
+- **Training data.** The six configs train on `HumanArt/annotations/training_humanart_coco.json`
+  (`yolox_s_8xb8-300e_humanart.py`, `train_dataset`). The Human-Art README says that this file joins
+  COCO and Human-Art. The `t`, `m`, `l`, `x` and `n` configs do not change the training data.
+- **Start checkpoints.** The configs have no `load_from` and no `init_cfg` checkpoint. mmdet 3.3.0
+  `default_runtime.py` sets `load_from = None`, and `CSPDarknet` starts from a Kaiming init. Thus
+  there is no pretraining dataset.
+
+| Dataset | Use | License id | License url | Note |
+|---|---|---|---|---|
+| COCO 2017 (train2017, person annotations) | training | `CC-BY-4.0 AND LicenseRef-COCO-Images` | https://cocodataset.org/#termsofuse | The annotations are CC BY 4.0. The images keep their Flickr terms. Most images are NC (user ruling Q1). |
+| Human-Art | training | `CC-BY-NC-SA-4.0` | the "Data license" document of the download form | The download form allows only non-commercial research. |
+
+| LicenseRef | Meaning |
+|---|---|
+| `LicenseRef-COCO-Images` | COCO images keep their Flickr licenses: CC BY-NC-SA 2.0, CC BY-NC 2.0, CC BY-NC-ND 2.0, CC BY 2.0, CC BY-SA 2.0, CC BY-ND 2.0, "No known copyright restrictions" and "United States Government Work". |
+
+No dataset is `unknown`. Human-Art is non-commercial, and most COCO images are NC. Thus the training
+data does not clear the model for commercial use, although the weights are `Apache-2.0`.
 
 ## Use in rtmlib and skellytracker
 

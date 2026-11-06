@@ -20,6 +20,7 @@ from report_core.hashing import sha256_file
 from pipeline import sidecar as pipeline_sidecar
 from pipeline.sidecar import PUBLISHED_BATCH
 from rtmw import ADAPTER, RtmwAdapter, contract, export, keypoints, model_report, preprocess
+from rtmw import license as rtmw_license
 from rtmw import sidecar as rtmw_sidecar
 from rtmw.identity import BY_SIZE, IDENTITIES
 from rtmw.sidecar import SidecarError
@@ -356,7 +357,13 @@ def test_adapter_is_a_2_0_0_writer_with_no_run_sidecar() -> None:
 def test_sidecar_key_allow_list(adapter, tmp_path: Path) -> None:
     """Every level has exactly the keys that spec 2.0.0 defines for this model, in this order."""
     document = adapter.sidecar(_family(tmp_path))
-    assert list(document) == ["model_id", "display_name", "role", "input", "outputs", "pose", "overlay", "sizes"]
+    assert list(document) == ["model_id", "display_name", "role", "license", "input", "outputs", "pose", "overlay",
+                              "sizes"]
+    assert list(document["license"]) == ["model", "training_data"]
+    assert list(document["license"]["model"]) == ["id", "url"]
+    for entry in document["license"]["training_data"]:
+        assert list(entry) == ["name", "url", "use", "license"]
+        assert list(entry["license"]) in (["id", "url"], ["id", "unknown_reason"])
     inp = document["input"]
     assert list(inp) == ["name", "dtype", "color_format", "normalization", "resize"]
     assert list(inp["dtype"]) == ["fp32", "fp16"]
@@ -387,6 +394,29 @@ def test_sidecar_key_allow_list(adapter, tmp_path: Path) -> None:
                "is_3d", "visibility", "flip_test", "decode_visibility"}
     assert not removed & _keys_everywhere(document)
     assert all("shape" not in output for output in document["outputs"])  # SimCC bins change with the size
+
+
+def test_sidecar_license_block_is_the_family_constant_and_passes_the_pipeline_check(adapter, tmp_path: Path) -> None:
+    """The writer writes the SE3Y license block (ADR-EC75). The pipeline check of -1 to -7 accepts it."""
+    document = adapter.sidecar(_family(tmp_path))
+    block = document["license"]
+    assert block == rtmw_license.LICENSE
+    assert block["model"] == {"id": "Apache-2.0", "url": "https://github.com/open-mmlab/mmpose/blob/v1.3.2/LICENSE"}
+    datasets = block["training_data"]
+    assert len(datasets) == 16
+    assert [entry["use"] for entry in datasets] == ["training"] * 14 + ["pretraining"] * 2
+    unknown = [entry["name"] for entry in datasets if entry["license"]["id"] == "unknown"]
+    assert tuple(unknown) == rtmw_license.UNKNOWN_DATASETS
+    for entry in datasets:
+        reason = entry["license"].get("unknown_reason")
+        assert (reason is not None) == (entry["license"]["id"] == "unknown")
+        assert reason is None or reason.startswith("Checked 2026-11-06: ")  # ADR-SE3Y item 3: the date
+    by_name = {entry["name"]: entry["license"]["id"] for entry in datasets}
+    assert by_name["COCO-WholeBody"] == "CC-BY-NC-4.0 AND LicenseRef-COCO-Images"  # user ruling Q2
+    assert by_name["COFW"] == "CC-BY-4.0 AND LicenseRef-COFW-LFPW-Images"  # user ruling Q11
+    pipeline_sidecar.check_sidecar_license(document)
+    block["model"]["id"] = "changed"
+    assert adapter.sidecar(_family(tmp_path))["license"] == rtmw_license.LICENSE  # a new copy at each call
 
 
 def test_sidecar_values(adapter, tmp_path: Path) -> None:
@@ -498,8 +528,9 @@ def test_sidecar_passes_the_pipeline_checks(adapter, tmp_path: Path) -> None:
     entries = _family(tmp_path)
     document, reason = pipeline_sidecar.build_family_sidecar(adapter, tmp_path, batch_conversion=True)
     assert reason is None
-    assert list(document) == ["schema_version", "source", "model_id", "display_name", "role", "input", "batching",
-                              "outputs", "pose", "overlay", "sizes"]
+    assert list(document) == ["schema_version", "source", "model_id", "display_name", "role", "license", "input",
+                              "batching", "outputs", "pose", "overlay", "sizes"]
+    assert document["license"] == rtmw_license.LICENSE
     assert document["batching"] == {"batch": 3, "batch_conversion": {"profile_id": "static-batch-v1"}}
     pipeline_sidecar.check_sidecar_artifacts(document, entries, PUBLISHED_BATCH)
     names = {artifact["filename"] for size in document["sizes"].values()

@@ -275,6 +275,7 @@ class FakeAdapter:
             "model_id": self.family,
             "display_name": "Fake Detector",
             "role": ["object_detector"],
+            "license": fake_license(),
             "input": {"name": "input", "dtype": dict(dtype), "color_format": "bgr", "normalization": "imagenet",
                       "resize": {"method": "letterbox", "pad_position": "top_left", "rounding": "half_up",
                                  "pad_value": 114, "interpolation": "linear"}},
@@ -285,6 +286,19 @@ class FakeAdapter:
             "decode": {"selection": "nms", "boxes_output": "boxes", "scores_output": "scores"},
             "sizes": sizes,
         }
+
+
+def fake_license() -> dict[str, Any]:
+    """Return a valid ``license`` block (skellytracker ADR-SE3Y) with a LicenseRef id and an unknown id."""
+    return {
+        "model": {"id": "Apache-2.0", "url": "https://example.invalid/LICENSE"},
+        "training_data": [
+            {"name": "Fake Images", "url": "https://example.invalid/images", "use": "training",
+             "license": {"id": "CC-BY-4.0 AND LicenseRef-Fake-Images", "url": "https://example.invalid/terms"}},
+            {"name": "Fake Pretraining", "use": "pretraining",
+             "license": {"id": "unknown", "unknown_reason": "Checked 2026-11-06: the fake page has no license."}},
+        ],
+    }
 
 
 def sidecar_filenames(document) -> list[str]:
