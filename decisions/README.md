@@ -62,6 +62,7 @@ These entries are `accepted` or `evidence`.
 | [VB67](entries/VB67-simcc-score-rule-bundle-rerun.md) | The simcc-score-rule parity passes with the 2D reference file of the bundle on 6 runs: decode-only 0 of 11160240 values differ; AP within 7.9e-4 | evidence |
 | [6A8S](entries/6A8S-affine-crop-matrix-evidence.md) | The float32 crop matrix of the affine-crop-matrix proposal equals the mmpose `M` bit for bit on 38220 persons; the exact-math `M` differs by up to 3.6e-3 | evidence |
 | [N19R](entries/N19R-rebuild-writers-after-rtmw.md) | rtmdet-person and rtmo-coco17-body7 get 2.0.0 writers and rebuild bundles after the rtmw `describes`; W2Y4 intake rulings kept; supersedes W2Y4 | accepted |
+| [YR3X](entries/YR3X-normalize-reference-swap.md) | The yolox-person parity with the normalize-dtype `pre_normalize.py` and the landed modules: same gates, G1 data, tensors and decode as 3NNK; only `preprocess.py` differs | evidence |
 | [3NNK](entries/3NNK-yolox-reference-swap.md) | The yolox-person parity with the bundle reference modules in place of the host code: same gates, rows, scores and classes; boxes within 1.22e-4 px | evidence |
 
 ### Proposed
