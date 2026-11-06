@@ -60,6 +60,7 @@ These entries are `accepted` or `evidence`.
 | [H1EF](entries/H1EF-host-code-passes-all-section-vectors.md) | The `onnx_runtime` host code passes every numeric vector case of the sidecar sections of yolox and rtmw, also unused modes; rtmdet decode bit-identical | accepted |
 | [TB5R](entries/TB5R-verification-batches-1-2-6-evidence.md) | `static-batch-v1` passes V3 and V5 at N = 1, 2 and 6 on all yolox and rtmw sizes (66/66, diff 0.0); evidence of the 1, 2, 3, 6 proposal | evidence |
 | [EC75](entries/EC75-sidecar-license-block.md) | yolox and rtmw write the skellytracker SE3Y `license` block after `role`; check of `V-common.license-1` to `-7` with SPDX list `v3.29.0`; 5 rtmw unknowns | accepted |
+| [VB67](entries/VB67-simcc-score-rule-bundle-rerun.md) | The simcc-score-rule parity passes with the 2D reference file of the bundle on 6 runs: decode-only 0 of 11160240 values differ; AP within 7.9e-4 | evidence |
 
 ### Proposed
 
