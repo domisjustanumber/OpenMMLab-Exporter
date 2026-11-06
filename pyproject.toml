@@ -10,7 +10,7 @@ dependencies = [
     "onnxconverter-common>=1.16.0",
     # GPU build (includes the CPU provider). ONNX validation runs host-side on CUDA;
     # the [cuda,cudnn] extras ship the CUDA 13 runtime as pip wheels.
-    "onnxruntime-gpu[cuda,cudnn]>=1.31.0",
+    "onnxruntime-gpu[cuda,cudnn]>=1.31.1",
     "opencv-python-headless>=4.12.0",
     "pillow>=13.0.0",
     "pyyaml>=6.0.3",
