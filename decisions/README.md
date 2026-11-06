@@ -57,6 +57,7 @@ These entries are `accepted` or `evidence`.
 | [3Y2Y](entries/3Y2Y-verification-batches-and-handover.md) | Verification batches b1 to b4 in the family folder; `--handover` writes `plans/handover/`; pack in skellytracker `intakes/` only for yolox and rtmw | accepted |
 | [36VX](entries/36VX-fp16-no-value-info.md) | fp16 conversion removes `value_info` as its last step; `FP16_CONVERSION_VERSION` 2 in `metadata_props`; an older fp16 is converted again | accepted |
 | [Y7JK](entries/Y7JK-yolox-person-argmax-score.md) | `yolox-person` (HumanArt YOLOX n to x) is export only; class-0 cut, then `onnx_convert.argmax_score`: 0 unless class 0 is the argmax; `nmscut1-class1-argmax1` | accepted |
+| [H1EF](entries/H1EF-host-code-passes-all-section-vectors.md) | The `onnx_runtime` host code passes every numeric vector case of the sidecar sections of yolox and rtmw, also unused modes; rtmdet decode bit-identical | accepted |
 
 ### Proposed
 

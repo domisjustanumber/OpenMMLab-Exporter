@@ -56,6 +56,28 @@ The values of the sidecar decode are in `model_report.decode_params()`:
 `confidence_threshold_default` 0.7, `clamp_boxes` true, `nms` with IoU 0.6, score 0.05, top 100,
 `class_agnostic` false.
 
+`NmsDecoder` implements the decode steps of `post.det.selection.nms` and the shared steps of
+`post.det.decode` that the `nms` mode uses
+([ADR-H1EF](../decisions/entries/H1EF-host-code-passes-all-section-vectors.md)). It does not
+validate the sidecar. It refuses a `score_activation` other than `none`, because the spec applies
+`score_activation` only to the `class_logits` of `selection: top_k`.
+It reads `class_id_map`, `class_id_base`, `is_person_only`, `person_class_id`, a
+`detections` layout with `fields` (a score from `score_field` or from `scores_output`),
+`class_agnostic: true`, the box formats `xywh` and `cxcywh`, the normalized box scales,
+`min_box_size` and the other resize methods (`onnx_runtime/unprojection.py`).
+Of these options, the family block uses only `class_id_base` 0, `is_person_only` true and
+`person_class_id` 0. The block has no class source, so each detection gets `person_class_id` 0.
+The scorer maps class 0 to COCO category 1. The class mapping drops come before the NMS.
+`min_box_size` comes after the clamp and after `post_nms_top_k`.
+`tests/test_decode_nms.py` compares the decoder with a copy of the decoder before these options.
+With `decode_params()`, the boxes, the scores and the class ids are bit-identical.
+`tests/test_decode_nms_vectors.py` holds the vector cases of the spec.
+
+For class scores `[B, Q, C]` (a host layout that no family uses), a tie of equal scores now goes to
+the lower row, then to the lower class, as the spec says. Before, it went to the lower class first.
+When equal scores meet at the `post_nms_top_k` limit, this changes which detections stay, not only
+their order. The rtmdet-person `[B, A]` path does not change.
+
 ## Letterbox
 
 The letterbox is the mmdet test pipeline, not the stretch of the mmdeploy `pipeline.json`:

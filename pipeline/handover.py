@@ -60,8 +60,17 @@ from onnx_runtime.preprocess import (
     letterbox,
     load_image_bgr,
     make_normalizer,
+    resolve_normalization,
     to_model_pixels,
     unproject_affine,
+)
+from onnx_runtime.unprojection import (
+    boxes_to_model_pixels,
+    inverse_boxes,
+    inverse_points,
+    resize_geometry,
+    unproject_boxes,
+    unproject_points,
 )
 from report_core import atomic_write_text
 
@@ -504,10 +513,18 @@ class HostFunctions:
     def __init__(self) -> None:
         self._decoders: dict[str, NmsDecoder] = {}
 
-    def decoder(self, decode: Mapping[str, Any]) -> NmsDecoder:
-        key = json.dumps(decode, sort_keys=True)
+    def decoder(
+        self,
+        decode: Mapping[str, Any],
+        *,
+        fields: Sequence[str] | None = None,
+        input_hw: Sequence[int] | None = None,
+    ) -> NmsDecoder:
+        """Return the CPU ``NmsDecoder`` of a decode block, a ``fields`` layout and a model input size."""
+        key = json.dumps([decode, None if fields is None else list(fields),
+                          None if input_hw is None else list(input_hw)], sort_keys=True)
         if key not in self._decoders:
-            self._decoders[key] = NmsDecoder(decode, score_rank=2, provider="cpu")
+            self._decoders[key] = NmsDecoder(decode, score_rank=2, fields=fields, input_hw=input_hw, provider="cpu")
         return self._decoders[key]
 
     @staticmethod
@@ -516,24 +533,6 @@ class HostFunctions:
         image = np.zeros((int(src_h), int(src_w), 3), np.uint8)
         _canvas, meta = letterbox(image, (int(target_hw[0]), int(target_hw[1])), resize)
         return meta
-
-    def letterbox_inverse(self, xyxy: Sequence[float], meta: Any, clamp: bool | None) -> list[float]:
-        """Return the Inverse of the letterbox for one box: the unprojection of ``NmsDecoder``.
-
-        The host has its letterbox Inverse only in ``NmsDecoder``. The box has the score 1 and is the
-        only candidate, so the NMS keeps it. A point ``(x, y)`` is the box ``[x, y, x, y]``. *clamp*
-        is ``clamp_boxes``. ``None`` uses the decoder default.
-        """
-        decode: dict[str, Any] = {"selection": "nms", "boxes_output": "boxes", "scores_output": "scores",
-                                  "confidence_threshold_default": 0.0,
-                                  "nms": {"iou_threshold": 0.5, "score_threshold": 0.0}}
-        if clamp is not None:
-            decode["clamp_boxes"] = bool(clamp)
-        boxes = np.asarray(xyxy, np.float32).reshape(1, 1, 4)
-        ((out, _scores, _classes),) = self.decoder(decode)(boxes, np.ones((1, 1), np.float32), [tuple(meta)])
-        if len(out) != 1:
-            raise CannotExpress("NmsDecoder dropped the only box")
-        return [float(value) for value in out[0]]
 
 
 def _letterbox_block(values: Mapping[str, Any]) -> dict[str, Any]:
@@ -548,14 +547,16 @@ def _known(params: Mapping[str, Any], known: set[str]) -> None:
 
 
 def letterbox_case(host: HostFunctions, function: str, params: Mapping[str, Any], given: Mapping[str, Any]) -> dict:
-    """Run a ``pre.resize.letterbox`` case: ``letterbox`` (run) and the ``NmsDecoder`` unprojection (inverse)."""
+    """Run a ``pre.resize.letterbox`` case: ``letterbox`` (run) and ``inverse_points`` (inverse).
+
+    The Inverse uses the ``LetterboxMeta`` that ``letterbox`` gives for the source size.
+    """
     _known(params, {"target_size", "pad_position", "rounding", "pad_value", "interpolation"})
     meta = host.letterbox_meta(given["src_w"], given["src_h"], params["target_size"], _letterbox_block(params))
     if function == "run":
         return {"n_w": meta.new_w, "n_h": meta.new_h, "left": meta.left, "top": meta.top}
     if function == "inverse":
-        x, y = given["model_xy"]
-        return {"source_xy": host.letterbox_inverse([x, y, x, y], meta, clamp=False)[:2]}
+        return {"source_xy": inverse_points(given["model_xy"], meta)}
     raise CannotExpress(f"the host has no function {function!r} for a letterbox")
 
 
@@ -586,109 +587,150 @@ def affine_case(host: HostFunctions, function: str, params: Mapping[str, Any], g
     raise CannotExpress(f"the host has no function {function!r} for an affine person crop")
 
 
-_SPEC_NORMALIZATION = {"none": lambda color: "none", "imagenet": lambda color: f"imagenet_{color}"}
-"""The host normalizer of each spec normalization. The host ImageNet modes hold the channel order."""
+def _resize_block(resize: Mapping[str, Any]) -> dict[str, Any]:
+    """Return the sidecar ``input.resize`` block of the ``resize`` of a vector case.
+
+    A vector case gives the ``crop_policy`` keys of ``affine_person_crop`` at the top level of
+    ``resize``. The host reads them from ``crop_policy``. The other methods keep their keys.
+    """
+    if resize.get("method") != "affine_person_crop" or "crop_policy" in resize:
+        return dict(resize)
+    block = _affine_block(resize)
+    if "target_size" in resize:
+        block["target_size"] = resize["target_size"]
+    return block
+
+
+def _case_geometry(params: Mapping[str, Any], given: Mapping[str, Any]) -> Any:
+    """Return the geometry of the ``resize`` of a case (``resize_geometry`` of ``onnx_runtime/unprojection.py``).
+
+    The source size is ``src_w`` x ``src_h`` of the input. The target size is ``resize.target_size``,
+    else ``input_size``. An ``affine_person_crop`` uses the person box ``bbox_xyxy`` of the input.
+    """
+    resize = params["resize"]
+    src_wh = (given["src_w"], given["src_h"]) if "src_w" in given and "src_h" in given else None
+    target = None if "target_size" in resize else params.get("input_size")
+    return resize_geometry(_resize_block(resize), src_wh=src_wh, target_hw=target, bbox_xyxy=given.get("bbox_xyxy"))
+
+
+_NORMALIZE_KEYS = {"normalization", "color_format", "normalization_by_precision", "precision", "dtype"}
+"""The parameters of a ``pre.normalize`` case. Each one is a parameter of ``make_normalizer``."""
 
 
 def normalize_case(host: HostFunctions, function: str, params: Mapping[str, Any], given: Mapping[str, Any]) -> dict:
-    """Run a ``pre.normalize`` case with ``make_normalizer``. A uint8 input casts the tensor (as input B)."""
+    """Run a ``pre.normalize`` case with ``make_normalizer``.
+
+    The case gives the parameters of the host function: ``normalization`` (a mode string or a
+    ``custom`` object), ``color_format``, ``normalization_by_precision``, ``precision`` (default
+    ``fp32``) and the graph input ``dtype`` (default ``float32``). ``resolve_normalization`` gives
+    ``resolved_mode``. The pixels go in as a 1 x N BGR canvas.
+    """
     if function != "run":
         raise CannotExpress(f"the host has no function {function!r} for a normalization")
-    _known(params, {"normalization", "color_format", "dtype"})
-    mode, color = params["normalization"], params["color_format"]
-    if not isinstance(mode, str) or mode not in _SPEC_NORMALIZATION:
-        raise CannotExpress(f"the host has no normalization {mode!r}")
-    dtype = params.get("dtype", "float32")
-    if dtype not in ("float32", "uint8"):
-        raise CannotExpress(f"the host has no input dtype {dtype!r}")
-    pixels = np.asarray(given["pixels_bgr"], np.uint8).reshape(1, -1, 3)
-    tensor = make_normalizer(_SPEC_NORMALIZATION[mode](color), color)(pixels)
-    if dtype == "uint8":
-        tensor = tensor.astype(np.uint8)
-    return {"resolved_mode": mode, "channel_order": color, "values": tensor.reshape(3, -1).T}
+    _known(params, _NORMALIZE_KEYS)
+    by_precision = params.get("normalization_by_precision")
+    precision = params.get("precision", "fp32")
+    resolved = resolve_normalization(params["normalization"], by_precision, precision)
+    normalize = make_normalizer(params["normalization"], params["color_format"],
+                                normalization_by_precision=by_precision, precision=precision,
+                                dtype=params.get("dtype", "float32"))
+    tensor = normalize(np.asarray(given["pixels_bgr"], np.uint8).reshape(1, -1, 3))
+    mode = resolved.get("mode") if isinstance(resolved, Mapping) else resolved
+    return {"resolved_mode": mode, "channel_order": params["color_format"], "values": tensor.reshape(3, -1).T}
 
 
-_NMS_DECODE_KEYS = ("box_format", "box_scale", "score_activation", "confidence_threshold_default")
 _NMS_KEYS = ("iou_threshold", "score_threshold", "class_agnostic", "post_nms_top_k")
-_NMS_IGNORED = {"is_person_only", "person_class_id", "class_id_base"}
-"""Fields that ``NmsDecoder`` does not read. Its class ids are the model class indexes."""
+_NMS_DECODE_KEYS = ("box_format", "box_scale", "score_activation", "confidence_threshold_default", "clamp_boxes",
+                    "min_box_size", "class_id_map", "class_id_base", "is_person_only", "person_class_id",
+                    "score_field", "class_field")
+"""The ``decode`` fields of a ``post.det.selection.nms`` case. ``NmsDecoder`` reads each of them."""
 
 
 def nms_case(host: HostFunctions, function: str, params: Mapping[str, Any], given: Mapping[str, Any]) -> dict:
-    """Run a ``post.det.selection.nms`` case with ``NmsDecoder``.
+    """Run a ``post.det.selection.nms`` case with ``NmsDecoder.decode``.
 
-    The host reads a ``boxes`` and ``scores`` layout only. ``class_ids`` are the class indexes of the
-    decoder. ``kept_rows`` are the input rows of the kept boxes: a run without the clamp and with an
-    identity unprojection finds them by box and score. A case without ``resize`` stops before the
-    unprojection and the clamp. A case with ``resize`` unprojects with the host letterbox only.
+    The decode block holds each decode field of the case, and ``nms`` holds the ``nms`` fields. The
+    input is a ``boxes`` and ``scores`` layout, or a ``fields`` layout with its ``rows`` (the
+    detections tensor). ``kept_rows`` are the input rows that the decoder gives. A case without
+    ``resize`` stops before the unprojection, the clamp and the size filter (``model_input``). A
+    case with ``resize`` unprojects with the geometry of its resize method (``source``).
     """
     if function != "run":
         raise CannotExpress(f"the host has no function {function!r} for NMS")
-    if "boxes" not in given or "scores" not in given:
-        raise CannotExpress("NmsDecoder reads only a boxes and scores layout, not a fields layout")
-    _known(params, {*_NMS_DECODE_KEYS, *_NMS_KEYS, *_NMS_IGNORED, "clamp_boxes", "input_size", "resize"})
-    decode: dict[str, Any] = {"selection": "nms", "boxes_output": "boxes", "scores_output": "scores",
+    _known(params, {*_NMS_DECODE_KEYS, *_NMS_KEYS, "input_size", "resize"})
+    decode: dict[str, Any] = {"selection": "nms", "boxes_output": "boxes",
                               **{key: params[key] for key in _NMS_DECODE_KEYS if key in params},
                               "nms": {key: params[key] for key in _NMS_KEYS if key in params}}
-    boxes = np.asarray(given["boxes"], np.float32).reshape(1, -1, 4)
-    scores = np.asarray(given["scores"], np.float32).reshape(1, -1)
-    identity_meta = (0, 0, 1, 1, 1, 1)
-    unclamped = host.decoder({**decode, "clamp_boxes": False})
-    model_boxes, model_scores, classes = unclamped(boxes, scores, [identity_meta])[0]
-    rows: list[int] = []
-    for box, score in zip(model_boxes, model_scores, strict=True):
-        row = next((r for r in range(boxes.shape[1]) if r not in rows and np.array_equal(boxes[0, r], box)
-                    and scores[0, r] == score), None)
-        if row is None:
-            raise CannotExpress("a kept box of NmsDecoder matches no input row")
-        rows.append(row)
-    if "resize" in params:
-        resize = params["resize"]
-        if resize.get("method") != "letterbox":
-            raise CannotExpress(f"NmsDecoder unprojects only a letterbox, not {resize.get('method')!r}")
-        meta = host.letterbox_meta(given["src_w"], given["src_h"], resize["target_size"], _letterbox_block(resize))
-        if "clamp_boxes" in params:
-            decode["clamp_boxes"] = params["clamp_boxes"]
-        out_boxes, out_scores, out_classes = host.decoder(decode)(boxes, scores, [tuple(meta)])[0]
-        space = "source"
+    scores = None
+    if "scores" in given:
+        decode["scores_output"] = "scores"
+        scores = np.asarray(given["scores"], np.float32).reshape(1, -1)
+    if "fields" in given:
+        fields: list[str] | None = [str(name) for name in given["fields"]]
+        boxes = np.asarray(given["rows"], np.float32).reshape(1, -1, len(fields))
     else:
-        out_boxes, out_scores, out_classes, space = model_boxes, model_scores, classes, "model_input"
-    return {"kept_rows": rows, "scores": out_scores, "class_ids": out_classes, "boxes_xyxy": out_boxes,
-            "boxes_space": space}
+        fields = None
+        boxes = np.asarray(given["boxes"], np.float32).reshape(1, -1, 4)
+    geometry = _case_geometry(params, given) if "resize" in params else None
+    decoder = host.decoder(decode, fields=fields, input_hw=params.get("input_size"))
+    (found,) = decoder.decode(boxes, scores, [geometry])
+    return {"kept_rows": found.rows, "scores": found.scores, "class_ids": found.class_ids, "boxes_xyxy": found.boxes,
+            "boxes_space": "model_input" if geometry is None else "source"}
+
+
+def _box_filter_case(host: HostFunctions, params: Mapping[str, Any], decoded: Any, geometry: Any) -> dict:
+    """Return the fields of a ``post.unprojection`` box case with ``min_box_size``, from ``NmsDecoder``.
+
+    The size filter is a step of the detection decode. The box is the only candidate, with the score
+    1, so the NMS keeps it. ``model_xyxy`` stops before the unprojection. ``source_xyxy`` has no clamp
+    and no size filter. ``output_xyxy`` has the ``clamp_boxes`` and ``min_box_size`` of the case. It
+    is ``None`` (``null``) when the decoder drops the box.
+    """
+    decode = {"selection": "nms", "boxes_output": "boxes", "scores_output": "scores", "is_person_only": True,
+              "box_scale": params["scale"], "confidence_threshold_default": 0.0,
+              "nms": {"iou_threshold": 0.5, "score_threshold": 0.0}}
+    boxes = np.asarray(decoded, np.float32).reshape(1, 1, 4)
+    scores = np.ones((1, 1), np.float32)
+
+    def one(block: Mapping[str, Any], meta: Any) -> Any:
+        (found,) = host.decoder(block, input_hw=params["input_size"]).decode(boxes, scores, [meta])
+        return found.boxes[0] if len(found.boxes) else None
+
+    unfiltered = {**decode, "clamp_boxes": False}
+    final = {**decode, **{key: params[key] for key in ("clamp_boxes", "min_box_size") if key in params}}
+    return {"model_xyxy": one(unfiltered, None), "source_xyxy": one(unfiltered, geometry),
+            "output_xyxy": one(final, geometry)}
 
 
 def unprojection_case(host: HostFunctions, function: str, params: Mapping[str, Any], given: Mapping[str, Any]) -> dict:
     """Run a ``post.unprojection`` case.
 
-    ``to_model_pixels`` converts the scale. ``unproject_affine`` maps a keypoint of an affine person
-    crop. The ``NmsDecoder`` unprojection maps a letterbox point or box, and clamps a box as
-    ``clamp_boxes`` says. The host has no ``min_box_size`` filter and no Inverse of fit, stretch or
-    none.
+    ``resize_geometry`` gives the geometry of the resize method of the case: ``letterbox``,
+    ``stretch``, ``fit``, ``none`` or ``affine_person_crop``. Then:
+
+    - A point (``decoded_xy``): ``to_model_pixels`` gives ``model_xy``. ``unproject_points`` gives
+      ``source_xy``.
+    - A box (``decoded_xyxy``) without ``min_box_size``: ``boxes_to_model_pixels`` gives
+      ``model_xyxy``. ``inverse_boxes`` gives ``source_xyxy``. ``unproject_boxes`` gives
+      ``output_xyxy``, with the clamp of ``clamp_boxes`` (default true).
+    - A box with ``min_box_size``: ``NmsDecoder`` gives each field (:func:`_box_filter_case`).
     """
     if function != "run":
         raise CannotExpress(f"the host has no function {function!r} for an unprojection")
     _known(params, {"scale", "input_size", "resize", "clamp_boxes", "min_box_size"})
-    if "min_box_size" in params:
-        raise CannotExpress("the host has no min_box_size filter")
-    resize, scale, input_size = params["resize"], params["scale"], params["input_size"]
-    method = resize.get("method")
-    point = "decoded_xy" in given
-    if method == "affine_person_crop":
-        if not point:
-            raise CannotExpress("the host has no box unprojection for affine_person_crop")
-        meta = affine_crop_geometry(given["bbox_xyxy"], resize["target_size"], _affine_block(resize))
+    scale, input_size = params["scale"], params["input_size"]
+    geometry = _case_geometry(params, given)
+    if "decoded_xy" in given:
         return {"model_xy": to_model_pixels(given["decoded_xy"], scale, input_size),
-                "source_xy": unproject_affine(given["decoded_xy"], meta, scale=scale)}
-    if method != "letterbox":
-        raise CannotExpress(f"the host has no Inverse of the resize method {method!r}")
-    meta = host.letterbox_meta(given["src_w"], given["src_h"], resize["target_size"], _letterbox_block(resize))
-    if point:
-        x, y = (float(value) for value in to_model_pixels(given["decoded_xy"], scale, input_size))
-        return {"model_xy": [x, y], "source_xy": host.letterbox_inverse([x, y, x, y], meta, clamp=False)[:2]}
-    model = [float(value) for value in to_model_pixels(np.reshape(given["decoded_xyxy"], (2, 2)), scale,
-                                                       input_size).reshape(4)]
-    return {"model_xyxy": model, "source_xyxy": host.letterbox_inverse(model, meta, clamp=False),
-            "output_xyxy": host.letterbox_inverse(model, meta, clamp=params.get("clamp_boxes"))}
+                "source_xy": unproject_points(given["decoded_xy"], geometry, scale=scale, input_hw=input_size)}
+    decoded = given["decoded_xyxy"]
+    if "min_box_size" in params:
+        return _box_filter_case(host, params, decoded, geometry)
+    source_wh = (given["src_w"], given["src_h"]) if "src_w" in given and "src_h" in given else None
+    model = boxes_to_model_pixels(decoded, scale, input_size)
+    return {"model_xyxy": model, "source_xyxy": inverse_boxes(model, geometry),
+            "output_xyxy": unproject_boxes(decoded, geometry, scale=scale, input_hw=input_size,
+                                           clamp=bool(params.get("clamp_boxes", True)), source_wh=source_wh)}
 
 
 LETTERBOX_FUNCTION = "onnx_runtime/preprocess.py::letterbox"
@@ -696,15 +738,18 @@ AFFINE_GEOMETRY_FUNCTION = "onnx_runtime/preprocess.py::affine_crop_geometry"
 AFFINE_CROP_FUNCTION = "onnx_runtime/preprocess.py::affine_person_crop"
 UNPROJECT_AFFINE_FUNCTION = "onnx_runtime/preprocess.py::unproject_affine"
 NORMALIZER_FUNCTION = "onnx_runtime/preprocess.py::make_normalizer"
+INVERSE_POINTS_FUNCTION = "onnx_runtime/unprojection.py::inverse_points"
+UNPROJECT_POINTS_FUNCTION = "onnx_runtime/unprojection.py::unproject_points"
+UNPROJECT_BOXES_FUNCTION = "onnx_runtime/unprojection.py::unproject_boxes"
 NMS_DECODER_FUNCTION = "onnx_runtime/decode_nms.py::NmsDecoder"
-"""The host functions of the vector runs. ``NmsDecoder`` also holds the host letterbox Inverse."""
+"""The host functions of the vector runs: the ``function`` of ``vector-runs.yaml``."""
 
 Route = Callable[[str, Mapping[str, Any], Mapping[str, Any]], "str | None"]
 
 
 def letterbox_route(function: str, params: Mapping[str, Any], given: Mapping[str, Any]) -> str | None:
-    """Return the host function of a ``pre.resize.letterbox`` case: ``letterbox`` or the ``NmsDecoder`` Inverse."""
-    return {"run": LETTERBOX_FUNCTION, "inverse": NMS_DECODER_FUNCTION}.get(function)
+    """Return the host function of a ``pre.resize.letterbox`` case: ``letterbox`` or ``inverse_points``."""
+    return {"run": LETTERBOX_FUNCTION, "inverse": INVERSE_POINTS_FUNCTION}.get(function)
 
 
 def affine_route(function: str, params: Mapping[str, Any], given: Mapping[str, Any]) -> str | None:
@@ -714,10 +759,16 @@ def affine_route(function: str, params: Mapping[str, Any], given: Mapping[str, A
 
 
 def unprojection_route(function: str, params: Mapping[str, Any], given: Mapping[str, Any]) -> str | None:
-    """Return the host function of a ``post.unprojection`` case. The resize method of the case selects it."""
-    resize = params.get("resize")
-    method = resize.get("method") if isinstance(resize, Mapping) else None
-    return {"letterbox": NMS_DECODER_FUNCTION, "affine_person_crop": UNPROJECT_AFFINE_FUNCTION}.get(method)
+    """Return the host function of a ``post.unprojection`` case.
+
+    A point goes to ``unproject_points`` and a box to ``unproject_boxes``, for each resize method. A
+    box with ``min_box_size`` goes to ``NmsDecoder``: the size filter is a step of the detection decode.
+    """
+    if function != "run":
+        return None
+    if "decoded_xyxy" in given:
+        return NMS_DECODER_FUNCTION if "min_box_size" in params else UNPROJECT_BOXES_FUNCTION
+    return UNPROJECT_POINTS_FUNCTION
 
 
 @dataclass(frozen=True)
@@ -752,9 +803,7 @@ SECTION_RUNNERS: dict[str, SectionRunner] = {
     "pre.resize.affine_person_crop": SectionRunner({None: AFFINE_GEOMETRY_FUNCTION}, affine_case, affine_route),
     "pre.normalize": SectionRunner({None: NORMALIZER_FUNCTION}, normalize_case),
     "post.det.selection.nms": SectionRunner({None: NMS_DECODER_FUNCTION}, nms_case),
-    "post.unprojection": SectionRunner(
-        {"letterbox": NMS_DECODER_FUNCTION, "affine_person_crop": UNPROJECT_AFFINE_FUNCTION}, unprojection_case,
-        unprojection_route),
+    "post.unprojection": SectionRunner({None: UNPROJECT_POINTS_FUNCTION}, unprojection_case, unprojection_route),
 }
 """The sections that have host code. The key is the section ID (the name of the vector file)."""
 

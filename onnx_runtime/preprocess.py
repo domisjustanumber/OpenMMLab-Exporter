@@ -7,8 +7,11 @@ The steps follow the sidecar ``input`` block:
 1. Letterbox. Resize keeps the aspect ratio. The size rounds with ``int(x + 0.5)``
    (``half_up``). The resize uses ``cv2.INTER_LINEAR``. The pad goes at the bottom and right
    (``top_left``) with value 114. This is the mmdet test pipeline.
-2. Normalize. The sidecar ``normalization`` mode picks the mean and standard deviation:
-   ``imagenet_bgr``, ``imagenet_rgb`` or ``none``.
+2. Normalize. :func:`make_normalizer` implements the spec section ``pre.normalize``: the modes
+   ``none``, ``unit_float``, ``imagenet`` and the ``custom`` object, with the channel order of
+   ``input.color_format`` and the override ``normalization_by_precision``. The host names
+   ``imagenet_bgr`` and ``imagenet_rgb`` also stay valid as the top-level normalization. They are
+   not valid overrides.
 3. Stack. The tensors become one NCHW float32 batch.
 
 The letterbox returns a :class:`LetterboxMeta`. It holds the scale and the padding that the
@@ -51,7 +54,14 @@ NORMALIZATION: dict[str, tuple[tuple[float, float, float], tuple[float, float, f
     "imagenet_bgr": ((103.53, 116.28, 123.675), (57.375, 57.12, 58.395)),
     "imagenet_rgb": ((123.675, 116.28, 103.53), (58.395, 57.12, 57.375)),
 }
-NORMALIZATION_MODES: tuple[str, ...] = (*NORMALIZATION, "none")
+SPEC_NORMALIZATION_MODES: tuple[str, ...] = ("none", "unit_float", "imagenet")
+"""The named modes of the spec section ``pre.normalize``. A ``custom`` object is the fourth mode."""
+NORMALIZATION_MODES: tuple[str, ...] = (*NORMALIZATION, "none", "unit_float", "imagenet")
+"""The mode strings of :func:`make_normalizer`: the spec modes and the two host ImageNet names."""
+CUSTOM_NORMALIZATION_KEYS: tuple[str, ...] = ("mode", "scale", "mean", "std")
+PRECISION_KEYS: tuple[str, ...] = ("fp32", "fp16")
+INPUT_DTYPES: dict[str, Any] = {"float32": np.float32, "float16": np.float16, "uint8": np.uint8}
+"""The values of ``input.dtype`` that :func:`make_normalizer` can cast to."""
 
 _INTERPOLATION = {
     "linear": "INTER_LINEAR",
@@ -129,36 +139,151 @@ def letterbox(
     return canvas, LetterboxMeta(left, top, new_w, new_h, width, height)
 
 
+def _check_custom(normalization: Mapping[str, Any]) -> tuple[float, tuple[float, ...], tuple[float, ...]]:
+    """Check a ``custom`` normalization object (``V-pre.normalize-1``). Return scale, mean and std.
+
+    The object holds only ``mode``, ``scale``, ``mean`` and ``std``. ``mode`` must be ``custom``.
+    ``scale`` must be positive. It defaults to 1. ``mean`` and ``std`` must have length 3. They
+    default to ``[0, 0, 0]`` and ``[1, 1, 1]``.
+    """
+    if normalization.get("mode") != "custom":
+        raise ValueError(f"a normalization object must have mode custom, not {normalization.get('mode')!r}")
+    unknown = set(normalization) - set(CUSTOM_NORMALIZATION_KEYS)
+    if unknown:
+        raise ValueError(f"unknown custom normalization keys: {sorted(unknown)}")
+    scale = normalization.get("scale", 1.0)
+    if isinstance(scale, bool) or not isinstance(scale, (int, float)) or not scale > 0:
+        raise ValueError(f"custom normalization scale must be a positive number, not {scale!r}")
+    stats: list[tuple[float, ...]] = []
+    for key, default in (("mean", 0.0), ("std", 1.0)):
+        values = normalization.get(key, [default] * 3)
+        if isinstance(values, (str, bytes)) or not isinstance(values, Sequence) or len(values) != 3:
+            raise ValueError(f"custom normalization {key} must have 3 numbers, not {values!r}")
+        if any(isinstance(value, bool) or not isinstance(value, (int, float)) for value in values):
+            raise ValueError(f"custom normalization {key} must have 3 numbers, not {values!r}")
+        stats.append(tuple(float(value) for value in values))
+    return float(scale), stats[0], stats[1]
+
+
+def resolve_normalization(
+    normalization: str | Mapping[str, Any],
+    normalization_by_precision: Mapping[str, str] | None = None,
+    precision: str = "fp32",
+) -> str | Mapping[str, Any]:
+    """Return the normalization of one precision (``pre.normalize``, Behaviour).
+
+    The order is ``normalization_by_precision[precision]``, then the top-level
+    *normalization*. The keys of the override must be ``fp32`` or ``fp16``. Its values must be
+    spec mode strings (``SPEC_NORMALIZATION_MODES``, ``V-pre.normalize-2``). A ``custom`` object
+    is not a valid override. The host names ``imagenet_bgr`` and ``imagenet_rgb`` are not valid
+    overrides, because they ignore ``input.color_format``. They stay valid only as the top-level
+    *normalization*, for the existing callers.
+    """
+    if precision not in PRECISION_KEYS:
+        raise ValueError(f"unsupported precision: {precision!r}")
+    overrides = normalization_by_precision or {}
+    unknown = set(overrides) - set(PRECISION_KEYS)
+    if unknown:
+        raise ValueError(f"normalization_by_precision keys must be precision keys, not {sorted(unknown)}")
+    for key, value in overrides.items():
+        if not isinstance(value, str) or value not in SPEC_NORMALIZATION_MODES:
+            raise ValueError(
+                f"normalization_by_precision[{key!r}] must be a spec mode string {SPEC_NORMALIZATION_MODES}, "
+                f"not {value!r}"
+            )
+    return overrides.get(precision, normalization)
+
+
 def make_normalizer(
-    normalization: str = "imagenet_bgr",
+    normalization: str | Mapping[str, Any] = "imagenet_bgr",
     color_format: str = "bgr",
-) -> Callable[[NDArray[np.uint8]], NDArray[np.float32]]:
-    """Return a function from a BGR canvas (HWC uint8) to a CHW float32 tensor.
+    *,
+    normalization_by_precision: Mapping[str, str] | None = None,
+    precision: str = "fp32",
+    dtype: str = "float32",
+) -> Callable[[NDArray[np.uint8]], NDArray[Any]]:
+    """Return a function from a BGR canvas (HWC uint8) to a CHW tensor (``pre.normalize``).
+
+    The modes are these. ``pixel`` is the 0-255 value of one channel.
+
+    - ``none``: ``pixel`` unchanged, cast to *dtype*.
+    - ``unit_float``: ``pixel / 255``.
+    - ``imagenet``: ``(pixel - mean) / std``. Each channel uses the ImageNet statistics of its
+      colour (``NORMALIZATION``).
+    - a ``custom`` object: ``(pixel * scale - mean) / std``. ``mean`` and ``std`` are in the
+      order of *color_format*.
+    - ``imagenet_bgr`` and ``imagenet_rgb``: the host names of ``imagenet`` with ``bgr`` and
+      ``rgb``. They set the channel order themselves and ignore *color_format*.
+
+    All modes other than the two host names put the channels in the order of *color_format*.
+    The tensor is float32, or *dtype* when *dtype* is not ``float32``.
 
     Args:
-        normalization: ``imagenet_bgr``, ``imagenet_rgb`` or ``none``.
-        color_format: channel order of the model input when *normalization* is ``none``
-            (``bgr`` or ``rgb``). The ImageNet modes fix the order themselves.
+        normalization: ``input.normalization``: a mode string or a ``custom`` object.
+        color_format: ``input.color_format`` (``bgr`` or ``rgb``).
+        normalization_by_precision: ``input.normalization_by_precision``. Its entry for
+            *precision* replaces *normalization* (:func:`resolve_normalization`).
+        precision: the selected precision, ``fp32`` or ``fp16``.
+        dtype: the input dtype of the graph: ``float32``, ``float16`` or ``uint8``. Only
+            ``none`` accepts ``uint8``.
     """
-    if normalization not in NORMALIZATION_MODES:
+    normalization = resolve_normalization(normalization, normalization_by_precision, precision)
+    host_name = isinstance(normalization, str) and normalization in NORMALIZATION
+    if not host_name and color_format not in ("bgr", "rgb"):
+        raise ValueError(f"unsupported color_format: {color_format!r}")
+    if dtype not in INPUT_DTYPES:
+        raise ValueError(f"unsupported input dtype: {dtype!r}")
+    out_dtype = INPUT_DTYPES[dtype]
+    if isinstance(normalization, Mapping):
+        scale, mean_values, std_values = _check_custom(normalization)
+        mode = "custom"
+    elif isinstance(normalization, str) and normalization in NORMALIZATION_MODES:
+        mode = normalization
+    else:
         raise ValueError(f"unsupported normalization: {normalization!r}")
-    if normalization == "none":
-        if color_format not in ("bgr", "rgb"):
-            raise ValueError(f"unsupported color_format: {color_format!r}")
+    if mode != "none" and dtype == "uint8":
+        raise ValueError(f"a uint8 input needs normalization none, not {mode!r}")
+
+    def finish(tensor: NDArray[np.float32]) -> NDArray[Any]:
+        return tensor if out_dtype is np.float32 else tensor.astype(out_dtype)
+
+    if mode == "none":
         flip = color_format == "rgb"
 
-        def passthrough(canvas_bgr: NDArray[np.uint8]) -> NDArray[np.float32]:
+        def passthrough(canvas_bgr: NDArray[np.uint8]) -> NDArray[Any]:
             pixels = canvas_bgr[..., ::-1] if flip else canvas_bgr
-            return np.ascontiguousarray(pixels.astype(np.float32).transpose(2, 0, 1))
+            return finish(np.ascontiguousarray(pixels.astype(np.float32).transpose(2, 0, 1)))
 
         return passthrough
 
-    mean, std = (np.array(values, np.float32) for values in NORMALIZATION[normalization])
-    flip = normalization == "imagenet_rgb"
+    if mode == "unit_float":
+        flip = color_format == "rgb"
 
-    def normalize(canvas_bgr: NDArray[np.uint8]) -> NDArray[np.float32]:
+        def unit(canvas_bgr: NDArray[np.uint8]) -> NDArray[Any]:
+            pixels = canvas_bgr[..., ::-1] if flip else canvas_bgr
+            return finish(np.ascontiguousarray((pixels.astype(np.float32) / np.float32(255.0)).transpose(2, 0, 1)))
+
+        return unit
+
+    if mode == "custom":
+        flip = color_format == "rgb"
+        factor = np.float32(scale)
+        mean, std = np.array(mean_values, np.float32), np.array(std_values, np.float32)
+
+        def custom(canvas_bgr: NDArray[np.uint8]) -> NDArray[Any]:
+            pixels = canvas_bgr[..., ::-1] if flip else canvas_bgr
+            values = (pixels.astype(np.float32) * factor - mean) / std
+            return finish(np.ascontiguousarray(values.transpose(2, 0, 1)))
+
+        return custom
+
+    host_mode = f"imagenet_{color_format}" if mode == "imagenet" else mode
+    mean, std = (np.array(values, np.float32) for values in NORMALIZATION[host_mode])
+    flip = host_mode == "imagenet_rgb"
+
+    def normalize(canvas_bgr: NDArray[np.uint8]) -> NDArray[Any]:
         pixels = canvas_bgr[..., ::-1] if flip else canvas_bgr
-        return np.ascontiguousarray(((pixels.astype(np.float32) - mean) / std).transpose(2, 0, 1))
+        return finish(np.ascontiguousarray(((pixels.astype(np.float32) - mean) / std).transpose(2, 0, 1)))
 
     return normalize
 
@@ -434,8 +559,13 @@ __all__ = [
     "to_model_pixels",
     "unproject_affine",
     "DEFAULT_RESIZE",
+    "CUSTOM_NORMALIZATION_KEYS",
+    "INPUT_DTYPES",
     "NORMALIZATION",
     "NORMALIZATION_MODES",
+    "PRECISION_KEYS",
+    "SPEC_NORMALIZATION_MODES",
+    "resolve_normalization",
     "LetterboxMeta",
     "letterbox",
     "load_image_bgr",

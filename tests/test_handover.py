@@ -231,24 +231,24 @@ def test_run_writes_every_step_for_a_converting_family(world: World) -> None:
     keyed = {(run["section"], run["function"]): run for run in runs["runs"]}
     assert list(keyed) == [("format.versioning", "none"),
                            ("pre.resize.letterbox", "onnx_runtime/preprocess.py::letterbox"),
-                           ("pre.resize.letterbox", "onnx_runtime/decode_nms.py::NmsDecoder"),
+                           ("pre.resize.letterbox", "onnx_runtime/unprojection.py::inverse_points"),
                            ("pre.normalize", "onnx_runtime/preprocess.py::make_normalizer")]
     assert all(set(run) == {"section", "function", "vectors_sha256", "cases", "result"} for run in runs["runs"])
     assert keyed["format.versioning", "none"]["result"] == "no vectors"
     letterbox_run = keyed["pre.resize.letterbox", "onnx_runtime/preprocess.py::letterbox"]
-    inverse_run = keyed["pre.resize.letterbox", "onnx_runtime/decode_nms.py::NmsDecoder"]
+    inverse_run = keyed["pre.resize.letterbox", "onnx_runtime/unprojection.py::inverse_points"]
     assert letterbox_run["cases"] == {"top-left-half-up-landscape": "pass"} and letterbox_run["result"] == "pass"
     assert inverse_run["cases"] == {"top-left-half-up-landscape-inverse": "pass",
                                     "center-rounding-tie-half-up-inverse": "pass"}
     digest = ho.hashlib.sha256(LETTERBOX_VECTORS.encode()).hexdigest()
     assert letterbox_run["vectors_sha256"] == inverse_run["vectors_sha256"] == digest
     normalize_run = keyed["pre.normalize", "onnx_runtime/preprocess.py::make_normalizer"]
-    assert normalize_run["cases"] == {"imagenet-bgr": "pass", "unit-float-rgb": "fail"}
-    assert normalize_run["result"] == "fail"
+    assert normalize_run["cases"] == {"imagenet-bgr": "pass", "unit-float-rgb": "pass"}
+    assert normalize_run["result"] == "pass"
     assert any("post.det.decode: the vector file has no numeric case" in line for line in lines)
     assert any("post.det.selection.top_k: the vector file has 1 numeric cases, but no host function" in line
                for line in lines)
-    assert any("unit-float-rgb: cannot express" in line for line in lines)
+    assert not any("vector runs: fail:" in line for line in lines)
 
     draft = world.folder / "sidecar" / "detectors" / "fake-det" / "fake-det.yaml"
     text = draft.read_text(encoding="utf-8")
@@ -599,47 +599,79 @@ def test_affine_cases_run_through_the_host_crop(tmp_path: Path) -> None:
                and line.endswith("(run: onnx_runtime/preprocess.py::affine_crop_geometry)") for line in result.failures)
 
 
+NMS_BASE = {"iou_threshold": 0.5, "score_threshold": 0.05, "confidence_threshold_default": 0}
+NMS_FIELDS = ["x1", "y1", "x2", "y2", "score", "class_id"]
+LETTERBOX_512 = {"method": "letterbox", "target_size": [512, 512], "pad_position": "center", "rounding": "half_even"}
+
+
 def test_nms_cases_run_through_the_host_decoder(tmp_path: Path) -> None:
-    base = {"iou_threshold": 0.5, "score_threshold": 0.05, "confidence_threshold_default": 0, "is_person_only": True}
+    # Copies of cases of vectors/post.det.selection.nms.yaml (skellytracker 8351b7f), with their ids.
+    person = {**NMS_BASE, "is_person_only": True}
     cases = [
-        _case("suppress-overlap-and-threshold", {**base, "class_agnostic": False},
+        _case("suppress-overlap-and-threshold", {**person, "class_agnostic": False},
               {"boxes": [[0, 0, 10, 10], [1, 1, 11, 11], [20, 20, 30, 30], [0, 0, 10, 10]],
                "scores": [0.9, 0.8, 0.7, 0.04]},
               {"kept_rows": [0, 2], "scores": [0.9, 0.7], "class_ids": [0, 0],
                "boxes_xyxy": [[0, 0, 10, 10], [20, 20, 30, 30]], "boxes_space": "model_input"}),
-        _case("output-is-sorted-by-score", base,
-              {"boxes": [[0, 0, 8, 8], [10, 0, 18, 8], [20, 0, 28, 8]], "scores": [0.5, 0.875, 0.75]},
-              {"kept_rows": [1, 2, 0], "scores": [0.875, 0.75, 0.5], "class_ids": [0, 0, 0],
-               "boxes_xyxy": [[10, 0, 18, 8], [20, 0, 28, 8], [0, 0, 8, 8]], "boxes_space": "model_input"}),
-        _case("letterbox-source", {**base, "input_size": [512, 512],
-                                   "resize": {"method": "letterbox", "target_size": [512, 512],
-                                              "pad_position": "center", "rounding": "half_even"}},
-              {"src_w": 1920, "src_h": 1080, "boxes": [[100, 150, 200, 250]], "scores": [0.9]},
-              {"kept_rows": [0], "scores": [0.9], "class_ids": [0], "boxes_xyxy": [[375, 142.5, 750, 517.5]],
+        _case("class-agnostic-suppresses-across-classes",
+              {**NMS_BASE, "score_field": "score", "class_field": "class_id", "class_agnostic": True},
+              {"fields": NMS_FIELDS, "rows": [[0, 0, 10, 10, 0.875, 0], [0, 0, 10, 10, 0.75, 1]]},
+              {"kept_rows": [0], "scores": [0.875], "class_ids": [0], "boxes_xyxy": [[0, 0, 10, 10]],
+               "boxes_space": "model_input"}),
+        _case("class-id-base",
+              {**NMS_BASE, "score_field": "score", "class_field": "class_id", "class_id_base": 1,
+               "person_class_id": 1},
+              {"fields": NMS_FIELDS, "rows": [[0, 0, 8, 8, 0.75, 0], [10, 0, 18, 8, 0.5, 2]]},
+              {"kept_rows": [0, 1], "scores": [0.75, 0.5], "class_ids": [1, 3],
+               "boxes_xyxy": [[0, 0, 8, 8], [10, 0, 18, 8]], "boxes_space": "model_input"}),
+        _case("no-class-source-uses-person-class-id", {**person, "person_class_id": 2},
+              {"boxes": [[0, 0, 8, 8], [10, 0, 18, 8]], "scores": [0.75, 0.5]},
+              {"kept_rows": [0, 1], "scores": [0.75, 0.5], "class_ids": [2, 2],
+               "boxes_xyxy": [[0, 0, 8, 8], [10, 0, 18, 8]], "boxes_space": "model_input"}),
+        _case("box-format-cxcywh", {**person, "box_format": "cxcywh"},
+              {"boxes": [[6, 5, 12, 10], [10, 5, 12, 10]], "scores": [0.75, 0.5]},
+              {"kept_rows": [0, 1], "scores": [0.75, 0.5], "class_ids": [0, 0],
+               "boxes_xyxy": [[0, 0, 12, 10], [4, 0, 16, 10]], "boxes_space": "model_input"}),
+        _case("size-filter-comes-after-post-nms-top-k",
+              {**person, "post_nms_top_k": 2, "min_box_size": 10, "input_size": [100, 100],
+               "resize": {"method": "none"}},
+              {"src_w": 100, "src_h": 100, "boxes": [[0, 0, 10, 10], [50, 50, 70, 70], [20, 0, 40, 20]],
+               "scores": [0.9, 0.8, 0.7]},
+              {"kept_rows": [1], "scores": [0.8], "class_ids": [0], "boxes_xyxy": [[50, 50, 70, 70]],
                "boxes_space": "source"}),
-        _case("fields-layout", base, {"fields": ["x1"], "rows": [[0]]}, {"kept_rows": []}),
-        _case("size-filter", {**base, "min_box_size": 10}, {"boxes": [[0, 0, 8, 8]], "scores": [0.9]},
+        _case("nms-comes-before-the-clamp", {**person, "input_size": [100, 100], "resize": {"method": "none"}},
+              {"src_w": 100, "src_h": 100, "boxes": [[-20, 0, 10, 10], [0, 0, 10, 10]], "scores": [0.9, 0.8]},
+              {"kept_rows": [0, 1], "scores": [0.9, 0.8], "class_ids": [0, 0],
+               "boxes_xyxy": [[0, 0, 10, 10], [0, 0, 10, 10]], "boxes_space": "source"}),
+        _case("size-filter-uses-source-pixels",
+              {**person, "min_box_size": 100, "input_size": [512, 512], "resize": LETTERBOX_512},
+              {"src_w": 1920, "src_h": 1080, "boxes": [[100, 150, 200, 250], [300, 150, 330, 200]],
+               "scores": [0.9, 0.8]},
+              {"kept_rows": [0, 1], "scores": [0.9, 0.8], "class_ids": [0, 0],
+               "boxes_xyxy": [[375, 142.5, 750, 517.5], [1125, 142.5, 1237.5, 330]], "boxes_space": "source"}),
+        # Two test-only cases: a parameter that the host does not have, and a wrong expect.
+        _case("unknown-parameter", {**person, "soft_nms": True}, {"boxes": [[0, 0, 8, 8]], "scores": [0.9]},
               {"kept_rows": [0]}),
-        _case("person-class-id", {**base, "person_class_id": 2}, {"boxes": [[0, 0, 8, 8]], "scores": [0.9]},
-              {"kept_rows": [0], "scores": [0.9], "class_ids": [2], "boxes_xyxy": [[0, 0, 8, 8]],
+        _case("wrong-class-id", person, {"boxes": [[0, 0, 8, 8]], "scores": [0.9]},
+              {"kept_rows": [0], "scores": [0.9], "class_ids": [1], "boxes_xyxy": [[0, 0, 8, 8]],
                "boxes_space": "model_input"}),
     ]
     run, result = _outcomes(tmp_path, "post.det.selection.nms", cases, tolerance=0.00001)
-    assert run["cases"] == {"suppress-overlap-and-threshold": "pass", "output-is-sorted-by-score": "pass",
-                            "letterbox-source": "pass", "fields-layout": "fail", "size-filter": "fail",
-                            "person-class-id": "fail"}
-    assert run["function"] == "onnx_runtime/decode_nms.py::NmsDecoder"
-    assert any("fields-layout: cannot express: NmsDecoder reads only a boxes and scores layout" in line
+    assert run["function"] == "onnx_runtime/decode_nms.py::NmsDecoder" and len(result.runs) == 1
+    assert run["cases"] == {**{case["id"]: "pass" for case in cases[:-2]}, "unknown-parameter": "fail",
+                            "wrong-class-id": "fail"}
+    assert any("unknown-parameter: cannot express: the host has no parameter soft_nms" in line
                for line in result.failures)
-    assert any("size-filter: cannot express: the host has no parameter min_box_size" in line
-               for line in result.failures)
+    assert any("wrong-class-id: got" in line for line in result.failures)
 
 
-def test_unprojection_cases_pick_the_function_of_the_resize_method(tmp_path: Path) -> None:
+def test_unprojection_cases_route_points_boxes_and_the_size_filter(tmp_path: Path) -> None:
+    # Copies of cases of vectors/post.unprojection.yaml (skellytracker 8351b7f), with their ids.
     letterbox_resize = {"method": "letterbox", "target_size": [640, 640], "pad_position": "center",
                         "rounding": "half_even"}
     affine_resize = {"method": "affine_person_crop", "target_size": [256, 192], "expand_ratio": 1,
                      "maintain_aspect_ratio": True}
+    box = {"scale": "pixel", "input_size": [640, 640], "resize": letterbox_resize}
     cases = [
         _case("normalized-11-affine-person-crop", {"scale": "normalized_11", "input_size": [256, 192],
                                                    "resize": affine_resize},
@@ -648,12 +680,10 @@ def test_unprojection_cases_pick_the_function_of_the_resize_method(tmp_path: Pat
         _case("normalized-01-top-left-corner", {"scale": "normalized_01", "input_size": [640, 640],
                                                 "resize": letterbox_resize},
               {"src_w": 1920, "src_h": 1080, "decoded_xy": [0, 0]}, {"model_xy": [0, 0], "source_xy": [0, -420]}),
-        _case("box-clamp-default-is-true", {"scale": "pixel", "input_size": [640, 640], "resize": letterbox_resize},
-              {"src_w": 1920, "src_h": 1080, "decoded_xyxy": [-20, 100, 200, 400]},
+        _case("box-clamp-default-is-true", box, {"src_w": 1920, "src_h": 1080, "decoded_xyxy": [-20, 100, 200, 400]},
               {"model_xyxy": [-20, 100, 200, 400], "source_xyxy": [-60, -120, 600, 780],
                "output_xyxy": [0, 0, 600, 780]}),
-        _case("box-clamp-boxes-false", {"scale": "pixel", "input_size": [640, 640], "resize": letterbox_resize,
-                                        "clamp_boxes": False},
+        _case("box-clamp-boxes-false-keeps-negative-values", {**box, "clamp_boxes": False},
               {"src_w": 1920, "src_h": 1080, "decoded_xyxy": [-20, 100, 200, 400]},
               {"model_xyxy": [-20, 100, 200, 400], "source_xyxy": [-60, -120, 600, 780],
                "output_xyxy": [-60, -120, 600, 780]}),
@@ -661,42 +691,84 @@ def test_unprojection_cases_pick_the_function_of_the_resize_method(tmp_path: Pat
                                         "resize": {"method": "stretch", "target_size": [640, 640]}},
               {"src_w": 1920, "src_h": 1080, "decoded_xy": [0.25, 0.75]},
               {"model_xy": [160, 480], "source_xy": [480, 810]}),
+        _case("normalized-01-fit", {"scale": "normalized_01", "input_size": [640, 640],
+                                    "resize": {"method": "fit", "target_size": [640, 640]}},
+              {"src_w": 1280, "src_h": 720, "decoded_xy": [0.25, 0.5]},
+              {"model_xy": [160, 320], "source_xy": [320, 360]}),
+        _case("normalized-01-no-resize", {"scale": "normalized_01", "input_size": [480, 640],
+                                          "resize": {"method": "none"}},
+              {"src_w": 640, "src_h": 480, "decoded_xy": [0.5, 0.25]},
+              {"model_xy": [320, 120], "source_xy": [320, 120]}),
+        _case("box-width-above-min-box-size-is-kept", {**box, "min_box_size": 29.5},
+              {"src_w": 1920, "src_h": 1080, "decoded_xyxy": [100, 200, 110, 300]},
+              {"model_xyxy": [100, 200, 110, 300], "source_xyxy": [300, 180, 330, 480],
+               "output_xyxy": [300, 180, 330, 480]}),
+        _case("box-min-box-size-after-the-clamp", {**box, "min_box_size": 20},
+              {"src_w": 1920, "src_h": 1080, "decoded_xyxy": [-20, 100, 5, 400]},
+              {"model_xyxy": [-20, 100, 5, 400], "source_xyxy": [-60, -120, 15, 780], "output_xyxy": None}),
     ]
     _vector_file(tmp_path, "post.unprojection", cases, 0.0001)
-    letterbox_cases = {"normalized-01-top-left-corner": "pass", "box-clamp-default-is-true": "pass",
-                       "box-clamp-boxes-false": "pass"}
-    # The resize method of each case selects the host function, not the method of the family.
-    result = ho.run_vectors(["post.unprojection"], spec_root=tmp_path, resize_method="affine_person_crop")
-    assert [(run["function"], run["cases"], run["result"]) for run in result.runs] == [
-        ("onnx_runtime/preprocess.py::unproject_affine",
-         {"normalized-11-affine-person-crop": "pass", "normalized-01-stretch": "fail"}, "fail"),
-        ("onnx_runtime/decode_nms.py::NmsDecoder", letterbox_cases, "pass"),
+    expected = [
+        ("onnx_runtime/unprojection.py::unproject_points",
+         {"normalized-11-affine-person-crop": "pass", "normalized-01-top-left-corner": "pass",
+          "normalized-01-stretch": "pass", "normalized-01-fit": "pass", "normalized-01-no-resize": "pass"}, "pass"),
+        ("onnx_runtime/unprojection.py::unproject_boxes",
+         {"box-clamp-default-is-true": "pass", "box-clamp-boxes-false-keeps-negative-values": "pass"}, "pass"),
+        ("onnx_runtime/decode_nms.py::NmsDecoder",
+         {"box-width-above-min-box-size-is-kept": "pass", "box-min-box-size-after-the-clamp": "pass"}, "pass"),
     ]
-    assert any("the host has no Inverse of the resize method 'stretch'" in line for line in result.failures)
-    result = ho.run_vectors(["post.unprojection"], spec_root=tmp_path, resize_method="letterbox")
-    assert [(run["function"], run["cases"]) for run in result.runs] == [
-        ("onnx_runtime/preprocess.py::unproject_affine", {"normalized-11-affine-person-crop": "pass"}),
-        ("onnx_runtime/decode_nms.py::NmsDecoder", {**letterbox_cases, "normalized-01-stretch": "fail"}),
-    ]
+    # The case selects the host function, not the resize method of the family.
+    for method in ("affine_person_crop", "letterbox"):
+        result = ho.run_vectors(["post.unprojection"], spec_root=tmp_path, resize_method=method)
+        assert [(run["function"], run["cases"], run["result"]) for run in result.runs] == expected
+        assert result.failures == []
 
 
-def test_normalize_cases_map_the_spec_mode_to_the_host_mode(tmp_path: Path) -> None:
+def test_unprojection_box_filter_case_takes_each_field_from_the_decoder() -> None:
+    resize = {"method": "letterbox", "target_size": [640, 640], "pad_position": "center", "rounding": "half_even"}
+    params = {"scale": "pixel", "input_size": [640, 640], "resize": resize, "min_box_size": 20}
+    given = {"src_w": 1920, "src_h": 1080, "decoded_xyxy": [-20, 100, 5, 400]}
+    result = ho.plain(ho.unprojection_case(ho.HostFunctions(), "run", params, given))
+    assert result == {"model_xyxy": [-20, 100, 5, 400], "source_xyxy": [-60, -120, 15, 780], "output_xyxy": None}
+    kept = ho.plain(ho.unprojection_case(ho.HostFunctions(), "run", {**params, "clamp_boxes": False}, given))
+    assert kept["output_xyxy"] == [-60, -120, 15, 780]  # box-min-box-size-with-clamp-boxes-false
+
+
+def test_normalize_cases_run_every_mode_of_the_host_normalizer(tmp_path: Path) -> None:
+    # Copies of cases of vectors/pre.normalize.yaml (skellytracker 8351b7f), with their ids.
     pixels = [[0, 0, 0], [255, 255, 255], [10, 128, 250], [200, 100, 50]]
+    none_rgb = [[0, 0, 0], [255, 255, 255], [250, 128, 10], [50, 100, 200]]
     cases = [
         _case("none-uint8", {"normalization": "none", "color_format": "rgb", "dtype": "uint8"},
-              {"pixels_bgr": pixels},
-              {"resolved_mode": "none", "channel_order": "rgb",
-               "values": [[0, 0, 0], [255, 255, 255], [250, 128, 10], [50, 100, 200]]}),
+              {"pixels_bgr": pixels}, {"resolved_mode": "none", "channel_order": "rgb", "values": none_rgb}),
         _case("imagenet-rgb", {"normalization": "imagenet", "color_format": "rgb"}, {"pixels_bgr": pixels},
               {"resolved_mode": "imagenet", "channel_order": "rgb",
                "values": [[-2.117904, -2.035714, -1.804444], [2.248908, 2.428571, 2.64],
                           [2.163285, 0.205182, -1.630153], [-1.261666, -0.285014, 1.681394]]}),
-        _case("precision-override", {"normalization": "none", "normalization_by_precision": {"fp16": "none"},
-                                     "precision": "fp16", "color_format": "rgb"}, {"pixels_bgr": pixels},
-              {"resolved_mode": "none", "channel_order": "rgb", "values": pixels}),
+        _case("unit-float-rgb", {"normalization": "unit_float", "color_format": "rgb"}, {"pixels_bgr": pixels},
+              {"resolved_mode": "unit_float", "channel_order": "rgb",
+               "values": [[0, 0, 0], [1, 1, 1], [0.980392, 0.501961, 0.039216], [0.196078, 0.392157, 0.784314]]}),
+        _case("custom-scale-defaults-to-one",
+              {"normalization": {"mode": "custom", "mean": [1, 2, 3], "std": [2, 2, 2]}, "color_format": "bgr"},
+              {"pixels_bgr": pixels},
+              {"resolved_mode": "custom", "channel_order": "bgr",
+               "values": [[-0.5, -1, -1.5], [127, 126.5, 126], [4.5, 63, 123.5], [99.5, 49, 23.5]]}),
+        _case("precision-override", {"normalization": "unit_float", "normalization_by_precision": {"fp16": "none"},
+                                     "precision": "fp16", "color_format": "rgb", "dtype": "uint8"},
+              {"pixels_bgr": pixels}, {"resolved_mode": "none", "channel_order": "rgb", "values": none_rgb}),
+        # Two test-only cases: a parameter that the host does not have, and a refusal of the host.
+        _case("unknown-parameter", {"normalization": "none", "color_format": "rgb", "gamma": 2.2},
+              {"pixels_bgr": pixels}, {"resolved_mode": "none"}),
+        _case("unit-float-cannot-be-uint8", {"normalization": "unit_float", "color_format": "rgb", "dtype": "uint8"},
+              {"pixels_bgr": pixels}, {"resolved_mode": "unit_float"}),
     ]
-    run, _result = _outcomes(tmp_path, "pre.normalize", cases, tolerance=0.00001)
-    assert run["cases"] == {"none-uint8": "pass", "imagenet-rgb": "pass", "precision-override": "fail"}
+    run, result = _outcomes(tmp_path, "pre.normalize", cases, tolerance=0.00001)
+    assert run["function"] == "onnx_runtime/preprocess.py::make_normalizer"
+    assert run["cases"] == {**{case["id"]: "pass" for case in cases[:-2]}, "unknown-parameter": "fail",
+                            "unit-float-cannot-be-uint8": "fail"}
+    assert any("unknown-parameter: cannot express: the host has no parameter gamma" in line for line in result.failures)
+    assert any("unit-float-cannot-be-uint8: ValueError: a uint8 input needs normalization none" in line
+               for line in result.failures)
 
 
 def test_a_section_without_a_vector_file_has_no_vectors(tmp_path: Path) -> None:
