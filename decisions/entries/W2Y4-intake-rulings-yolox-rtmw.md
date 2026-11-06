@@ -1,6 +1,6 @@
 # W2Y4 — Intake rulings for yolox-person and rtmw-wholebody133
 
-**Status:** accepted, 2026-11-06 (user).
+**Status:** accepted, 2026-11-06 (user); superseded by [N19R](N19R-rebuild-writers-after-rtmw.md), 2026-11-06 (main).
 
 This entry uses ASD-STE100 Simplified Technical English.
 
