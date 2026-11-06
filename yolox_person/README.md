@@ -164,7 +164,8 @@ sidecar declares the host decode (see [Sidecar](#sidecar)).
   (decision 0050) and the batch-conversion check gives `converts`. `onnx_decode` and `category_map`
   still raise `NotImplementedError`.
 - Intake fact: the upstream score filter is `>=` `score_thr`, and the spec `nms.score_threshold` is
-  `>`.
+  `>`. The intake row D8 has the verdict `out of scope`. The two differ only for a score that equals
+  the threshold ([ADR-W2Y4](../decisions/entries/W2Y4-intake-rulings-yolox-rtmw.md)).
 - Accuracy: no D5 gate applies until a later decision. The published AP is on Human-Art combined val.
   A COCO val2017 pass needs a YOLOX letterbox with no normalization and its copy in `onnx_runtime`.
 - fp16 box precision: the fp16 spacing is 0.5 px for coordinates from 512 to 1024. The parity script

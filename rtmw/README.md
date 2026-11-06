@@ -18,8 +18,10 @@ file: the sidecar intake of the family does not have the verdict `describes` yet
 
 The id has the form `{family}-{keypoints}` (decision 0039): family `rtmw`, keypoint output
 `wholebody133`. RTMW has one model line upstream, so the id has no training token. The sidecar folder
-is `exports/detectors/keypoint_detectors/rtmw/wholebody133/`. The id and the folder stay (user,
-ADR-9JQK). The spec form is `{family}-{part}`, so the intake records them as a gap.
+is `exports/detectors/keypoint_detectors/rtmw/wholebody133/`. The id and the folder stay (user). The
+spec form is `{family}-{part}`. The intake rows F1 and L1 are `exact`, with this id and folder as an
+exporter departure. The proposal `proposal-model-id-suffix@openmmlab-exporter` asks the spec to allow
+them ([ADR-W2Y4](../decisions/entries/W2Y4-intake-rulings-yolox-rtmw.md)).
 
 ## Modules
 
@@ -130,8 +132,10 @@ commercial use, although the weights are `Apache-2.0`.
 ## Open items
 
 - The upstream test configs set `flip_test=True`. Spec 2.0.0 has no flip-test field, so the sidecar
-  has none. The intake records this as a gap.
+  has none. The intake gives the flip test the verdict `out of scope`
+  ([ADR-W2Y4](../decisions/entries/W2Y4-intake-rulings-yolox-rtmw.md)).
 - The 384x288 configs set `decode_visibility=True`. Spec 2.0.0 has no field for it (decision 0041).
+  The intake gives the visibility the verdict `out of scope` (ADR-W2Y4).
 
 - Accuracy and performance passes need pose support in skellybench (OKS AP, a keypoint predictions
   format, the person-box source).

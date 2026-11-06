@@ -1,6 +1,6 @@
 # 9JQK — Sidecar spec 2.0.0 writers for yolox-person and rtmw-wholebody133
 
-**Status:** accepted, 2026-11-04 (user).
+**Status:** accepted, 2026-11-04 (user); superseded by [W2Y4](W2Y4-intake-rulings-yolox-rtmw.md), 2026-11-06 (main).
 
 ## Decision
 
