@@ -114,7 +114,7 @@ checkout). The spec is normative ([ADR-9JQK](../decisions/entries/9JQK-sidecar-s
 
 - `pipeline.sidecar.batch_conversion_verdict(model_id)` reads the output of the hand-over batch check
   in `plans/handover/model-<model_id>@openmmlab-exporter/payload/batch/`
-  ([ADR-3Y2Y](../decisions/entries/3Y2Y-verification-batches-and-handover.md)). `model_id` is the stem
+  ([ADR-Z6J3](../decisions/entries/Z6J3-verification-batches-1-2-3-6.md)). `model_id` is the stem
   of `adapter.sidecar_filename()`.
 - The verdict is `converts` only when `conversion.yaml` names the profile `static-batch-v1`. Else the
   verdict comes from `report.json`, or it is `missing` or `unreadable`.
@@ -129,8 +129,8 @@ checkout). The spec is normative ([ADR-9JQK](../decisions/entries/9JQK-sidecar-s
   empty file and a graph that it cannot read, and it logs a warning for each skipped file.
 - It leaves out an artifact whose accuracy comparison failed, and every artifact made from it.
 - A sidecar lists only batch 3 (`pipeline.sidecar.PUBLISHED_BATCH`). The verification batches 1, 2
-  and 4 stay in the family folder, but the sidecar does not list them
-  ([ADR-3Y2Y](../decisions/entries/3Y2Y-verification-batches-and-handover.md)).
+  and 6 stay in the family folder, but the sidecar does not list them
+  ([ADR-Z6J3](../decisions/entries/Z6J3-verification-batches-1-2-3-6.md)).
 - Each entry that `adapter.sidecar()` gets has `identity`, `batch`, `precision`, `path`, `sha256` and
   `output_shapes` (`pipeline.family.SidecarArtifact`). `output_shapes` has one list for each graph
   output, in graph order. A dim that is not a number is -1.

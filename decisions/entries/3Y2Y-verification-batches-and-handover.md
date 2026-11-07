@@ -1,6 +1,6 @@
 # 3Y2Y — Verification batches and the hand-over tool
 
-**Status:** accepted, 2026-11-04 (user).
+**Status:** accepted, 2026-11-04 (user); superseded by [Z6J3](Z6J3-verification-batches-1-2-3-6.md), 2026-11-06 (main).
 
 ## Decision
 

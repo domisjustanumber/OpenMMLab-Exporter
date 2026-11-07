@@ -16,7 +16,7 @@ The family is a detector family with the role `detectors`. `--detectors` and a r
 select it ([ADR-Y7JK](../decisions/entries/Y7JK-yolox-person-argmax-score.md), item 3). Select it alone with `--models "yolox-person-*"`.
 
 It is export only (D6, [ADR-Y7JK](../decisions/entries/Y7JK-yolox-person-argmax-score.md), item 4). It exports fp32 and fp16 artifacts at the verification batches
-1, 2, 3 and 4 (`--batch 1,2,3,4`, [ADR-3Y2Y](../decisions/entries/3Y2Y-verification-batches-and-handover.md)).
+1, 2, 3 and 6 (`--batch 1,2,3,6`, [ADR-Z6J3](../decisions/entries/Z6J3-verification-batches-1-2-3-6.md)).
 The default batch stays 3 (D15). It has no accuracy pass, no performance pass and no model report.
 
 `sidecar.py` writes the sidecar in the form of the sidecar spec 2.0.0
@@ -123,7 +123,7 @@ clip the boxes, and it has no minimum box size and no cap after the NMS. `confid
 is the spec default and a host value. The upstream has no such value.
 
 `SIDECAR_SECTIONS` of `adapter.py` names the spec sections of the sidecar. `--handover` uses them for
-the vector runs ([ADR-3Y2Y](../decisions/entries/3Y2Y-verification-batches-and-handover.md)).
+the vector runs ([ADR-Z6J3](../decisions/entries/Z6J3-verification-batches-1-2-3-6.md)).
 
 ## License and training data
 

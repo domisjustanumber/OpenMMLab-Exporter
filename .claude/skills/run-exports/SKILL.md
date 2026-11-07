@@ -39,19 +39,20 @@ Only `yolox-person` and `rtmw-wholebody133` have a sidecar spec 2.0.0 writer. Th
 have draft writers. `rtmdet-person` and `rtmo-coco17-body7` get 2.0.0 writers when the rtmw intake
 gets the verdict `describes`. Do no sidecar work on the four families before then (decision N19R).
 
-1. Export the verification batches 1, 2, 3 and 4 of each size and precision:
-   `uv run python export_all.py --models "yolox-person-*,rtmw-wholebody133-*" --batch 1,2,3,4`.
-   The files stay in the family folder. The sidecar lists only b3. Do not delete b1, b2 or b4 by
-   hand (decision 3Y2Y).
+1. Export the verification batches 1, 2, 3 and 6 of each size and precision:
+   `uv run python export_all.py --models "yolox-person-*,rtmw-wholebody133-*" --batch 1,2,3,6`.
+   The files stay in the family folder. The sidecar lists only b3. Do not delete b1, b2 or b6 by
+   hand (decision Z6J3).
 2. Write the hand-over folders:
    `uv run python export_all.py --models "yolox-person-*,rtmw-wholebody133-*" --handover`.
    It exports nothing. It writes `plans/handover/model-<model_id>@openmmlab-exporter/`: `fields.json`,
    input B, the batch check output, `payload/vector-runs.yaml`, the draft sidecar and `summary.txt`.
    It needs the COCO val2017 data and the skellytracker checkout in `../freemocap/skellytracker`.
 3. Read `summary.txt`. A draft sidecar exists only when the batch check gives `converts`.
-4. The tool never runs `pack`. Pack is a manual stop point. Pack into
-   `../freemocap/skellytracker/intakes/` only for `yolox-person` and `rtmw-wholebody133`. Do not
-   write anything else in that checkout (decision 3Y2Y).
+4. The tool never runs `pack`. Pack is a manual stop point. Each pack needs the approval of the user.
+   Pack into `../freemocap/skellytracker/intakes/` only the `model` bundles of `yolox-person` and
+   `rtmw-wholebody133` and the proposal bundles of this exporter. Do not write anything else in that
+   checkout (decision Z6J3).
 
 `--handover` cannot combine with `--dry-run`, `--render-reports`, `--benchmark-only`,
 `--rebuild-docker` or `--benchmark-providers`. It exits with code 2 when no selected family has a spec

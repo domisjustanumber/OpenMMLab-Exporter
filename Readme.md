@@ -228,8 +228,8 @@ uv run python export_all.py --models "rtmw-*-m,rtmo-*-m"
 # The full person matrix: rtmdet-person and yolox-person at batch 1, 2 and 3
 uv run python export_all.py --detectors --batch 1,2,3 --fp32 --fp16
 
-# The verification batches 1, 2, 3 and 4 of the two families with a spec 2.0.0 sidecar writer
-uv run python export_all.py --models "yolox-person-*,rtmw-wholebody133-*" --batch 1,2,3,4
+# The verification batches 1, 2, 3 and 6 of the two families with a spec 2.0.0 sidecar writer
+uv run python export_all.py --models "yolox-person-*,rtmw-wholebody133-*" --batch 1,2,3,6
 
 # The local hand-over folders of the same two families. It exports nothing.
 uv run python export_all.py --models "yolox-person-*,rtmw-wholebody133-*" --handover
@@ -332,8 +332,8 @@ exports/
 │   │   ├── <subject>.accuracy.cuda.<run_id>.predictions.json
 │   │   └── <subject>.performance.<slug>.<run_id>.json/.html
 │   └── superseded/<created_run_id>/                (only after --force)
-├── detectors/object_detectors/yolox-person/        ONNX files b1 to b4 only (no sidecar for now, decision 0050)
-├── detectors/keypoint_detectors/rtmw/wholebody133/ ONNX files b1 to b4 only (no sidecar for now, decision 0050)
+├── detectors/object_detectors/yolox-person/        ONNX files b1, b2, b3, b6 only (no sidecar for now, decision 0050)
+├── detectors/keypoint_detectors/rtmw/wholebody133/ ONNX files b1, b2, b3, b6 only (no sidecar for now, decision 0050)
 ├── detectors/keypoint_detectors/rtmo/coco17/       ONNX files only (no sidecar for now, decision 0050)
 ├── detectors/keypoint_detectors/rtmpose/halpe26/   ONNX files only (no sidecar for now, decision 0050)
 ├── detectors/keypoint_detectors/dwpose/wholebody133/ ONNX files only (no sidecar for now, decision 0050)
@@ -353,7 +353,7 @@ plans/handover/                                     local, git ignores it (only 
 - Artifacts are named `<model_id>_b<batch>_<precision>.onnx`, for example
   `rtmdet-person-medium_b3_fp16.onnx`.
 - The family folders of `yolox-person` and `rtmw-wholebody133` hold each size and precision at the
-  verification batches 1, 2, 3 and 4. A sidecar lists only b3. See
+  verification batches 1, 2, 3 and 6. A sidecar lists only b3. See
   [Verification batches](#verification-batches).
 - The `<slug>` in a report name is the provider slug: `cpu`, `cuda`, `openvino-gpu` or `tensorrt-rtx`
   (a hyphen, where the CLI key has an underscore).
@@ -576,16 +576,16 @@ A family shares one input contract. The channel order is a property of the famil
 
 ### Verification batches
 
-The batch-conversion check of the spec needs each size and precision at the batches 1, 2, 3 and 4. Thus
+The batch-conversion check of the spec needs each size and precision at the batches 1, 2, 3 and 6. Thus
 `yolox-person` and `rtmw-wholebody133` export these four batches into their family folders:
 
 ```powershell
-uv run python export_all.py --models "yolox-person-*,rtmw-wholebody133-*" --batch 1,2,3,4
+uv run python export_all.py --models "yolox-person-*,rtmw-wholebody133-*" --batch 1,2,3,6
 ```
 
-The sidecar lists only b3. The b1, b2 and b4 files stay in the family folder, because they are
+The sidecar lists only b3. The b1, b2 and b6 files stay in the family folder, because they are
 benchmarked later. They are removed before the bundle is published
-([ADR-3Y2Y](decisions/entries/3Y2Y-verification-batches-and-handover.md)). The default batch stays 3.
+([ADR-Z6J3](decisions/entries/Z6J3-verification-batches-1-2-3-6.md)). The default batch stays 3.
 
 ### Hand-over
 
@@ -593,10 +593,10 @@ benchmarked later. They are removed before the bundle is published
 spec 2.0.0 writer. It exports nothing. It writes
 `plans/handover/model-<model_id>@openmmlab-exporter/`:
 
-- `fields.json`: the manifest fields. `external` lists each valid b1 to b4 file, with a path from the
+- `fields.json`: the manifest fields. `external` lists each valid b1, b2, b3 and b6 file, with a path from the
   skellytracker root. Only b3 has `published: true`. `verdict` is `pending` and `batch_conversion` is
   `to run` until the intake sets them.
-- `payload/batch/inputs/<size>.npy`: input B, 4 different COCO val2017 images with a person, made by
+- `payload/batch/inputs/<size>.npy`: input B, 6 different COCO val2017 images with a person, made by
   the host preprocessing of the family.
 - `payload/batch/`: the output of the batch-conversion check. The tool runs
   `tools/intake_bundle.py batch` of the skellytracker checkout as a subprocess. The tool first removes
@@ -608,9 +608,10 @@ spec 2.0.0 writer. It exports nothing. It writes
 - `sidecar/<family folder>/<model_id>.yaml`: the draft sidecar, only for the verdict `converts`.
 - `summary.txt`: the lines that the tool prints.
 
-The tool never runs `pack`. Pack is a manual step. The user permits a pack into
-`../freemocap/skellytracker/intakes/` only for `yolox-person` and `rtmw-wholebody133`
-([ADR-3Y2Y](decisions/entries/3Y2Y-verification-batches-and-handover.md)).
+The tool never runs `pack`. Pack is a manual step. Each pack into
+`../freemocap/skellytracker/intakes/` needs the approval of the user. The allowed bundles are the
+`model` bundles of `yolox-person` and `rtmw-wholebody133` and the proposal bundles of this exporter
+([ADR-Z6J3](decisions/entries/Z6J3-verification-batches-1-2-3-6.md)).
 
 ## Migration status
 

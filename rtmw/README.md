@@ -6,8 +6,8 @@ The package is the adapter of the family `rtmw-wholebody133`. It has five sizes:
 (input 256x192) and `l-384`, `x-384` (input 384x288). A size name `HxW` is height then width. The
 configs write the pair as (w, h) ([ADR-5MH4](../decisions/entries/5MH4-pose-family-contracts.md)).
 
-It is export only (D6). It exports fp32 and fp16 artifacts at the verification batches 1, 2, 3 and 4
-(`--batch 1,2,3,4`, [ADR-3Y2Y](../decisions/entries/3Y2Y-verification-batches-and-handover.md)). The
+It is export only (D6). It exports fp32 and fp16 artifacts at the verification batches 1, 2, 3 and 6
+(`--batch 1,2,3,6`, [ADR-Z6J3](../decisions/entries/Z6J3-verification-batches-1-2-3-6.md)). The
 default batch stays 3. It has no accuracy pass, no performance pass and no model report.
 
 `rtmw/sidecar.py` builds `rtmw-wholebody133.yaml` in the form of the sidecar spec 2.0.0
