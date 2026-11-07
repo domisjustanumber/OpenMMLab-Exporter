@@ -161,7 +161,7 @@ class World:
         self.family_dir = self.adapter.family_dir(self.exports)
         for identity in self.adapter.identities():
             for precision in self.adapter.precisions:
-                for batch in (1, 2, 3, 4):
+                for batch in ho.VERIFICATION_BATCHES:
                     write_graph(self.family_dir / f"{self.adapter.artifact_stem(identity, batch, precision)}.onnx",
                                 batch)
         self.folder = self.handover / "model-fake-det@openmmlab-exporter"
@@ -210,12 +210,12 @@ def test_run_writes_every_step_for_a_converting_family(world: World) -> None:
     assert all(item["published"] is (item["batch"] == 3) for item in external)
     assert all(item["role"] == "artifact" for item in external)
     assert [(item["size"], item["precision"], item["batch"]) for item in external[:5]] == [
-        ("nano", "fp32", 1), ("nano", "fp32", 2), ("nano", "fp32", 3), ("nano", "fp32", 4), ("nano", "fp16", 1)]
+        ("nano", "fp32", 1), ("nano", "fp32", 2), ("nano", "fp32", 3), ("nano", "fp32", 6), ("nano", "fp16", 1)]
     assert (world.folder / "fields.json").read_bytes().count(b"\r") == 0
 
     for size in ("nano", "medium"):
         items = np.load(world.folder / "payload" / "batch" / "inputs" / f"{size}.npy", allow_pickle=False)
-        assert items.shape == (4, 3, 64, 64) and items.dtype == np.float32
+        assert items.shape == (ho.INPUT_B_ITEMS, 3, 64, 64) and items.dtype == np.float32
         assert len(np.unique(items.reshape(4, -1), axis=0)) == 4
 
     ((command, options),) = fake.batch_calls()
@@ -282,7 +282,7 @@ def test_a_to_run_verdict_writes_no_draft_and_gives_the_reason(world: World) -> 
 
 
 def test_a_missing_verification_batch_sets_the_reason(world: World) -> None:
-    for path in world.family_dir.glob("*_b4_*.onnx"):
+    for path in world.family_dir.glob("*_b6_*.onnx"):
         path.unlink()
     stale = world.folder / "payload" / "batch" / "inputs" / "gone.npy"
     stale.parent.mkdir(parents=True)
@@ -293,7 +293,7 @@ def test_a_missing_verification_batch_sets_the_reason(world: World) -> None:
     fields = json.loads((world.folder / "fields.json").read_text(encoding="utf-8"))
     assert fields["batch_conversion_reason"] == "missing-verification-batch"
     assert {item["batch"] for item in fields["external"]} == {1, 2, 3}
-    assert any("nano/fp32/b4" in line for line in lines)
+    assert any("nano/fp32/b6" in line for line in lines)
     assert not stale.exists()  # input B of an earlier run does not stay in the payload
 
 
@@ -428,7 +428,7 @@ def test_external_path_starts_at_the_skellytracker_root(world: World) -> None:
 
 def test_missing_verification_batches_lists_each_pair() -> None:
     external = [{"size": "s", "precision": "fp32", "batch": batch} for batch in (1, 3)]
-    assert ho.missing_verification_batches(external) == ["s/fp32/b2", "s/fp32/b4"]
+    assert ho.missing_verification_batches(external) == ["s/fp32/b2", "s/fp32/b6"]
     assert ho.missing_verification_batches([]) == []
 
 
@@ -480,12 +480,12 @@ def test_select_images_takes_the_lowest_ids_with_a_non_crowd_person(tmp_path: Pa
         {"id": 11, "image_id": 8, "category_id": 1, "bbox": [1, 2, 3, 4], "iscrowd": 0},  # no image file
     ]
     file, images = _annotations(tmp_path, annotations, [1, 2, 3, 4, 5, 6, 7, 9])
-    chosen = ho.select_images(file, images)
+    chosen = ho.select_images(file, images, count=4)
     assert [item.image_id for item in chosen] == [4, 5, 6, 7]
     assert chosen[0].person_xyxy == (0.0, 0.0, 4.0, 5.0)
     assert chosen[1].person_xyxy == (1.0, 2.0, 4.0, 6.0)
     with pytest.raises(ho.HandoverError, match="only 5 exist"):  # 4, 5, 6, 7 and 9
-        ho.select_images(file, images, count=6)
+        ho.select_images(file, images)  # the default count is INPUT_B_ITEMS (6)
 
 
 def test_preprocess_image_uses_the_affine_crop_for_affine_person_crop() -> None:

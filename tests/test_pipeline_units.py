@@ -238,7 +238,7 @@ def test_sidecar_discovery_uses_the_adapter_stems_and_skips_blocked_and_invalid(
 def test_sidecar_discovery_filters_by_batch(tmp_path: Path) -> None:
     adapter = FakeAdapter(Settings())
     family = adapter.family_dir(tmp_path)
-    for batch in (1, 2, 3, 4):
+    for batch in (1, 2, 3, 6):
         write_graph(family / f"fake-det-nano_b{batch}_fp32.onnx", batch)
     write_graph(family / "fake-det-medium_b3_fp16.onnx", 3)
     found = discover_artifacts(adapter, family, batch=3)

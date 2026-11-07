@@ -13,11 +13,11 @@ sets ``capabilities["sidecar_writer"]`` to True. For each such family, it writes
 is ``plans/handover/``. Git ignores ``plans/``. The steps are:
 
 1. ``fields.json`` (outside ``payload/``): each manifest key except ``files``, ``version``,
-   ``created`` and ``spec_version``. ``external`` lists each valid b1, b2, b3 and b4 file of the
+   ``created`` and ``spec_version``. ``external`` lists each valid b1, b2, b3 and b6 file of the
    family directory. Its paths start at the skellytracker root. Only a b3 file has
    ``published: true``. No item has ``sha256``. ``verdict`` is ``pending`` and ``batch_conversion``
    is ``to run``: the intake sets them.
-2. ``payload/batch/inputs/<size>.npy``: input B. It holds 4 different COCO val2017 images with a
+2. ``payload/batch/inputs/<size>.npy``: input B. It holds 6 different COCO val2017 images with a
    person (:func:`select_images`), preprocessed by the host code that ``adapter.onnx_input`` declares.
 3. The batch-conversion check: the command of :func:`batch_command`, from the repository root.
    Before step 1, the tool removes the batch-check files and the input B files of an earlier run.
@@ -90,8 +90,8 @@ EXPORTER_REPO = "OpenMMLab-Exporter"
 CONTRIBUTOR = sidecar_module.SOURCE_NAME
 BUNDLE_FORMAT = 1
 NO_GIT = "none (no git repo)"
-VERIFICATION_BATCHES = (1, 2, 3, 4)
-INPUT_B_ITEMS = 4
+VERIFICATION_BATCHES = (1, 2, 3, 6)
+INPUT_B_ITEMS = 6
 BATCH_REASONS = ("host-runtime-cannot-load", "missing-verification-batch", "no-signal")
 FIELDS_FILE = "fields.json"
 SUMMARY_FILE = "summary.txt"
@@ -329,7 +329,7 @@ def preprocess_image(image: np.ndarray, box_xyxy: Sequence[float], spec: Mapping
 
 
 def input_b(spec: Mapping[str, Any], images: Sequence[InputImage], dtype: Any, dims: Sequence[int]) -> np.ndarray:
-    """Return input B of one size: shape ``[4] + input.shape[1:]`` in the graph input dtype.
+    """Return input B of one size: shape ``[6] + input.shape[1:]`` in the graph input dtype.
 
     Raise :class:`HandoverError` when the shape does not fit the graph input, when a uint8 input has a
     normalization, or when two items are equal.
