@@ -878,7 +878,8 @@ def run_vectors(
     """Run each numeric case of each section through the host functions.
 
     A section without a vector file gets ``no vectors``. A section with a vector file but with no
-    numeric case, or with no host runner, gets no run: :attr:`VectorRuns.not_run` tells why. Each
+    numeric case also gets ``no vectors``, and :attr:`VectorRuns.not_run` tells why. A section with
+    numeric cases but with no host runner gets no run: :attr:`VectorRuns.not_run` tells why. Each
     other section gets one run for each host function that ran its cases
     (:meth:`SectionRunner.function_of`), in the order of the first case of each function. A run has
     only the cases of its function, so ``function`` is the true provenance of each case. A run is
@@ -899,8 +900,12 @@ def run_vectors(
         cases = [case for case in data.get("cases") or [] if isinstance(case, Mapping) and is_host_case(case)]
         runner = runners.get(section)
         if not cases:
+            # phase-1-intake.md records a result for each section. The skellytracker session asked for
+            # this form for a file with validator cases only (2026-11-09).
+            result.runs.append({"section": section, "function": NO_FUNCTION, "vectors_sha256": None,
+                                "cases": None, "result": "no vectors"})
             result.not_run.append(f"{section}: the vector file has no numeric case (each case is a validator "
-                                  "case), so no run is recorded")
+                                  "case), so the run is recorded as no vectors")
             continue
         if runner is None:
             result.not_run.append(f"{section}: the vector file has {len(cases)} numeric cases, but no host "

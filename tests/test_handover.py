@@ -232,9 +232,13 @@ def test_run_writes_every_step_for_a_converting_family(world: World) -> None:
     assert list(keyed) == [("format.versioning", "none"),
                            ("pre.resize.letterbox", "onnx_runtime/preprocess.py::letterbox"),
                            ("pre.resize.letterbox", "onnx_runtime/unprojection.py::inverse_points"),
-                           ("pre.normalize", "onnx_runtime/preprocess.py::make_normalizer")]
+                           ("pre.normalize", "onnx_runtime/preprocess.py::make_normalizer"),
+                           ("post.det.decode", "none")]
     assert all(set(run) == {"section", "function", "vectors_sha256", "cases", "result"} for run in runs["runs"])
     assert keyed["format.versioning", "none"]["result"] == "no vectors"
+    # A vector file with validator cases only also gets a no vectors run (skellytracker, 2026-11-09).
+    assert keyed["post.det.decode", "none"] == {"section": "post.det.decode", "function": "none",
+                                                "vectors_sha256": None, "cases": None, "result": "no vectors"}
     letterbox_run = keyed["pre.resize.letterbox", "onnx_runtime/preprocess.py::letterbox"]
     inverse_run = keyed["pre.resize.letterbox", "onnx_runtime/unprojection.py::inverse_points"]
     assert letterbox_run["cases"] == {"top-left-half-up-landscape": "pass"} and letterbox_run["result"] == "pass"
