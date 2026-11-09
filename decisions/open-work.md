@@ -14,13 +14,8 @@ task. Delete an item when its work is done. The commit that closes an item recor
   ([ADR-0050](entries/0050-no-sidecar-while-spec-pending.md)). The `schema_version` of the sidecar
   waits for a released skellytracker version string
   ([ADR-CT0V](entries/CT0V-detector-output-and-decode.md)).
-- **Sidecar examples and skellytracker names.** The yolox and rtmw examples land only with or after
-  the skellytracker content commit that adds `common.license` (skellytracker ADR-SE3Y item 6). That
-  commit, and the model id commit of skellytracker ADR-52NQ, wait for the `rtmo-body7` rebuild
-  bundle, which [ADR-8QD0](entries/8QD0-yolox-and-rtmw-only-0039-ids-in-sidecar.md) defers. A
-  skellytracker ruling must let them land without it.
-  The skellytracker spec names `onnx_runtime` functions in `external_impl` and `verified_against`.
-  Rename such a function only together with a skellytracker change.
+- **skellytracker names.** The skellytracker spec names `onnx_runtime` functions in `external_impl`
+  and `verified_against`. Rename such a function only together with a skellytracker change.
 - **Sidecar license.** These items of the license research stay open for the user: the source of the
   weights license `Apache-2.0` (Q3), the LaPa README term against its `Apache-2.0` file (Q7), the
   other `LicenseRef-` names (Q8, to agree with skellytracker), the image terms of other datasets (Q9)
