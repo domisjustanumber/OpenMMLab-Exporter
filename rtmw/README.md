@@ -92,7 +92,12 @@ block.
   other body7 datasets are already in the list as `training`.
 - **Rulings.** A distillation teacher counts as a start checkpoint (Q4). Where a checkpoint name and
   its config disagree, the list holds the union of both dataset sets (Q5). Neither rule adds a
-  dataset. The ImageNet-1k start of CSPNeXt-x is an assumption from the published `l` and `m` configs.
+  dataset. CSPNeXt-x also starts from ImageNet-1k. mmdetection v3.3.0 publishes its ImageNet-1k
+  config
+  ([`cspnext-x_8xb256-rsb-a1-600e_in1k.py`](https://github.com/open-mmlab/mmdetection/blob/44ebd17b145c2372c4b700bfb9cb20dbd28ab64a/configs/rtmdet/classification/cspnext-x_8xb256-rsb-a1-600e_in1k.py#L1-L5)).
+  The config in the released CSPNeXt-x body7 checkpoint names the ImageNet-1k checkpoint
+  `cspnext-x_8xb256-rsb-a1-600e_in1k-b3f78edd.pth` as its start. Row LC4 of the rtmw hand-over
+  intake (version 2) gives each link of the chain.
 
 | Dataset | Use | License id | License url | Note |
 |---|---|---|---|---|
