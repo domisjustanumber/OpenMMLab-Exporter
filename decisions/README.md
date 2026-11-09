@@ -58,7 +58,7 @@ These entries are `accepted` or `evidence`.
 | [HJF1](entries/HJF1-host-adopts-landed-spec-text.md) | The host follows the landed crop (float32 `M`), SimCC and normalize text; every numeric vector case passes; int8 input refused; supersedes H1EF | accepted |
 | [TB5R](entries/TB5R-verification-batches-1-2-6-evidence.md) | `static-batch-v1` passes V3 and V5 at N = 1, 2 and 6 on all yolox and rtmw sizes (66/66, diff 0.0); evidence of the 1, 2, 3, 6 proposal | evidence |
 | [EC75](entries/EC75-sidecar-license-block.md) | yolox and rtmw write the skellytracker SE3Y `license` block after `role`; check of `V-common.license-1` to `-7` with SPDX list `v3.29.0`; 5 rtmw unknowns | accepted |
-| [N19R](entries/N19R-rebuild-writers-after-rtmw.md) | rtmdet-person and rtmo-coco17-body7 get 2.0.0 writers and rebuild bundles after the rtmw `describes`; W2Y4 intake rulings kept; supersedes W2Y4 | accepted |
+| [8QD0](entries/8QD0-yolox-and-rtmw-only-0039-ids-in-sidecar.md) | Only yolox and rtmw get sidecar work, the other four are deferred; the 0039 ids are the sidecar values; rtmw T4b `exact`; supersedes N19R | accepted |
 
 ### Proposed
 

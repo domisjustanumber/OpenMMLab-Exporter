@@ -14,9 +14,11 @@ task. Delete an item when its work is done. The commit that closes an item recor
   ([ADR-0050](entries/0050-no-sidecar-while-spec-pending.md)). The `schema_version` of the sidecar
   waits for a released skellytracker version string
   ([ADR-CT0V](entries/CT0V-detector-output-and-decode.md)).
-- **Sidecar examples and skellytracker names.** The yolox example lands only with or after the
-  skellytracker content commit that adds `common.license` (skellytracker ADR-SE3Y item 6). That
-  commit waits for the rebuild bundles of [ADR-N19R](entries/N19R-rebuild-writers-after-rtmw.md).
+- **Sidecar examples and skellytracker names.** The yolox and rtmw examples land only with or after
+  the skellytracker content commit that adds `common.license` (skellytracker ADR-SE3Y item 6). That
+  commit, and the model id commit of skellytracker ADR-52NQ, wait for the `rtmo-body7` rebuild
+  bundle, which [ADR-8QD0](entries/8QD0-yolox-and-rtmw-only-0039-ids-in-sidecar.md) defers. A
+  skellytracker ruling must let them land without it.
   The skellytracker spec names `onnx_runtime` functions in `external_impl` and `verified_against`.
   Rename such a function only together with a skellytracker change.
 - **Sidecar license.** These items of the license research stay open for the user: the source of the
@@ -36,8 +38,8 @@ task. Delete an item when its work is done. The commit that closes an item recor
   [ADR-0035](entries/0035-published-artifact-reuse-and-p8-reexport.md)).
 
 - **Keypoint model id format.** The format has no slot for a pipeline stage, for example the
-  MediaPipe hand re-crop. skellytracker has not accepted the format
-  ([ADR-0039](entries/0039-keypoint-model-id-format.md)). The T17 rename of `rtmdet-person` stays
+  MediaPipe hand re-crop. skellytracker accepted the format (skellytracker ADR-52NQ), but its spec
+  text has not landed ([ADR-0039](entries/0039-keypoint-model-id-format.md)). The T17 rename of `rtmdet-person` stays
   deferred ([ADR-M4HF](entries/M4HF-cli-and-model-selection.md)).
 - **Before the repository becomes public.** Scan all of the history with
   `gitleaks git --log-opts="--all" --redact .`. Older commits hold a user-folder path in

@@ -544,8 +544,10 @@ dataset. It is present only when the family has more than one model with the sam
 that case, the model trained only on the reference dataset gets the bare id, and every other model gets
 `{training}`. The sidecar folder is `{family}/{keypoints}/`. RTMW has one model with the `wholebody133`
 output, so it is `rtmw-wholebody133` in `rtmw/wholebody133/`. RTMO body7 is `rtmo-coco17-body7` in
-`rtmo/coco17/`, because the COCO-only RTMO model gets the bare id `rtmo-coco17`. skellytracker has not
-accepted this format.
+`rtmo/coco17/`, because the COCO-only RTMO model gets the bare id `rtmo-coco17`. skellytracker accepted
+this format (skellytracker ADR-52NQ), but its spec text has not landed yet. The sidecar and the intake
+use these ids and folders as their values
+([ADR-8QD0](decisions/entries/8QD0-yolox-and-rtmw-only-0039-ids-in-sidecar.md)).
 
 A family shares one input contract. The channel order is a property of the family
 ([ADR-5MH4](decisions/entries/5MH4-pose-family-contracts.md)): `rtmdet-person` BGR, `yolox-person` BGR, `rtmw-wholebody133` RGB,

@@ -36,8 +36,8 @@ The Readme sections "Docker image", "Dataset", "Usage" and "Output layout" have 
 ## Sidecar hand-over
 
 Only `yolox-person` and `rtmw-wholebody133` have a sidecar spec 2.0.0 writer. The other four families
-have draft writers. `rtmdet-person` and `rtmo-coco17-body7` get 2.0.0 writers when the rtmw intake
-gets the verdict `describes`. Do no sidecar work on the four families before then (decision N19R).
+have draft writers. The four families are deferred. Do no sidecar work on them until a new decision
+starts it (decision 8QD0).
 
 1. Export the verification batches 1, 2, 3 and 6 of each size and precision:
    `uv run python export_all.py --models "yolox-person-*,rtmw-wholebody133-*" --batch 1,2,3,6`.

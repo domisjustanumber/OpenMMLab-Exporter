@@ -18,10 +18,11 @@ file: the sidecar intake of the family does not have the verdict `describes` yet
 
 The id has the form `{family}-{keypoints}` (decision 0039): family `rtmw`, keypoint output
 `wholebody133`. RTMW has one model line upstream, so the id has no training token. The sidecar folder
-is `exports/detectors/keypoint_detectors/rtmw/wholebody133/`. The id and the folder stay (user). The
-spec form is `{family}-{part}`. The intake rows F1 and L1 are `exact`, with this id and folder as an
-exporter departure. The proposal `proposal-model-id-suffix@openmmlab-exporter` asks the spec to allow
-them ([ADR-W2Y4](../decisions/entries/W2Y4-intake-rulings-yolox-rtmw.md)).
+is `exports/detectors/keypoint_detectors/rtmw/wholebody133/`. The id and the folder stay (user). They
+are the values of the sidecar and of the intake rows F1, F5 and L1, with the verdict `exact` and no
+exporter departure. skellytracker accepted the proposal `proposal-model-id-suffix@openmmlab-exporter`
+(skellytracker ADR-52NQ). Its spec text has not landed yet
+([ADR-8QD0](../decisions/entries/8QD0-yolox-and-rtmw-only-0039-ids-in-sidecar.md)).
 
 ## Modules
 

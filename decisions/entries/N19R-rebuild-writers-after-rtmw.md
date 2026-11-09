@@ -1,6 +1,6 @@
 # N19R — Rebuild writers for rtmdet-person and rtmo-coco17-body7 after rtmw
 
-**Status:** accepted, 2026-11-06 (user).
+**Status:** accepted, 2026-11-06 (user); superseded by [8QD0](8QD0-yolox-and-rtmw-only-0039-ids-in-sidecar.md), 2026-11-09 (main).
 
 This entry uses ASD-STE100 Simplified Technical English.
 
