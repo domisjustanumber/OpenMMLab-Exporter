@@ -1,6 +1,6 @@
 # 0053 — Parity runs of five pose sidecar proposals (2026-10-25 and 2026-10-26)
 
-**Status:** evidence, 2026-10-26 · **Scripts:** `scripts/pose_parity*.py`,
+**Status:** evidence, 2026-10-26; used by [HJF1](HJF1-host-adopts-landed-spec-text.md), 2026-11-09 (main) · **Scripts:** `scripts/pose_parity*.py`,
 `scripts/affine_crop_arithmetic_parity.py`, `scripts/normalize_arithmetic_*.py`,
 `scripts/simcc_score_rule_*.py`, `scripts/pose_decode_flip_test_parity*.py`,
 `scripts/heatmap_decode_refinement_parity*.py` · **Data:** COCO val2017 person instances, COCO-WholeBody

@@ -68,21 +68,25 @@ class SidecarError(ValueError):
     """The artifacts do not make a valid sidecar."""
 
 
-# The element types that the spec allows for input.dtype and outputs[].dtype.
-_DTYPE_NAMES = {
+# The element types that the spec allows for input.dtype (V-common.input-2, skellytracker ADR-XH1J).
+# int8 is not an input dtype: the pixels 128 to 255 do not fit in int8.
+_INPUT_DTYPE_NAMES = {
     onnx.TensorProto.FLOAT: "float32",
     onnx.TensorProto.FLOAT16: "float16",
     onnx.TensorProto.UINT8: "uint8",
-    onnx.TensorProto.INT8: "int8",
 }
 
+# The element types that the spec allows for outputs[].dtype (V-common.outputs-2).
+_OUTPUT_DTYPE_NAMES = {**_INPUT_DTYPE_NAMES, onnx.TensorProto.INT8: "int8"}
 
-def _dtype_name(path: Path, what: str, elem_type: int) -> str:
-    # V-common.input-2 and V-common.outputs-2: the values are float32, float16, uint8 or int8.
-    name = _DTYPE_NAMES.get(elem_type)
+
+def _dtype_name(path: Path, what: str, elem_type: int, names: Mapping[int, str], rule: str) -> str:
+    name = names.get(elem_type)
     if name is None:
+        allowed = ", ".join(names.values())
         raise SidecarError(f"{path.name}: {what} has the element type "
-                           f"{onnx.TensorProto.DataType.Name(elem_type)}, which the spec does not allow")
+                           f"{onnx.TensorProto.DataType.Name(elem_type)}, which the spec does not allow "
+                           f"({rule} allows {allowed})")
     return name
 
 
@@ -100,9 +104,11 @@ def _graph_contract(path: Path) -> dict[str, Any]:
                            f"({' + '.join(OUTPUT_NAMES)}); re-export")
     return {
         "input_name": inputs[0].name,
-        "input_dtype": _dtype_name(path, f"input {inputs[0].name!r}", inputs[0].type.tensor_type.elem_type),
+        "input_dtype": _dtype_name(path, f"input {inputs[0].name!r}", inputs[0].type.tensor_type.elem_type,
+                                   _INPUT_DTYPE_NAMES, "V-common.input-2"),
         "output_dtypes": {
-            value.name: _dtype_name(path, f"output {value.name!r}", value.type.tensor_type.elem_type)
+            value.name: _dtype_name(path, f"output {value.name!r}", value.type.tensor_type.elem_type,
+                                    _OUTPUT_DTYPE_NAMES, "V-common.outputs-2")
             for value in graph.output
         },
     }

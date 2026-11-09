@@ -11,7 +11,8 @@ The steps follow the sidecar ``input`` block:
    ``none``, ``unit_float``, ``imagenet`` and the ``custom`` object, with the channel order of
    ``input.color_format`` and the override ``normalization_by_precision``. The host names
    ``imagenet_bgr`` and ``imagenet_rgb`` also stay valid as the top-level normalization. They are
-   not valid overrides.
+   not valid overrides. The optional ``compute_dtype`` (``input.resize.compute_dtype``) gives the
+   dtype of the canvas pixels: ``uint8`` or ``float32``.
 3. Stack. The tensors become one NCHW float32 batch.
 
 The letterbox returns a :class:`LetterboxMeta`. It holds the scale and the padding that the
@@ -28,7 +29,9 @@ The module also has the top-down person crop of the sidecar 2.0.0 spec
 3. :func:`to_model_pixels` and :func:`unproject_affine` map decoded keypoints back to source
    pixels (``post.unprojection``). They add no ``0.5`` offset.
 
-The crop follows the spec text. It does not copy the float32 ``cv2.getAffineTransform`` of mmpose.
+The crop follows the float32 steps of the spec text (skellytracker ADR-3S5G). The centre and the
+crop size are float32. ``M`` comes from three float32 point pairs with ``cv2.getAffineTransform``.
+For a float32 box, this is the ``M`` of mmpose bit for bit.
 """
 
 from __future__ import annotations
@@ -62,6 +65,8 @@ CUSTOM_NORMALIZATION_KEYS: tuple[str, ...] = ("mode", "scale", "mean", "std")
 PRECISION_KEYS: tuple[str, ...] = ("fp32", "fp16")
 INPUT_DTYPES: dict[str, Any] = {"float32": np.float32, "float16": np.float16, "uint8": np.uint8}
 """The values of ``input.dtype`` that :func:`make_normalizer` can cast to."""
+COMPUTE_DTYPES: dict[str, Any] = {"uint8": np.uint8, "float32": np.float32}
+"""The values of ``input.resize.compute_dtype`` (spec decision PHJ3). The default is ``uint8``."""
 
 _INTERPOLATION = {
     "linear": "INTER_LINEAR",
@@ -218,10 +223,12 @@ def make_normalizer(
     normalization_by_precision: Mapping[str, str] | None = None,
     precision: str = "fp32",
     dtype: str = "float32",
-) -> Callable[[NDArray[np.uint8]], NDArray[Any]]:
-    """Return a function from a BGR canvas (HWC uint8) to a CHW tensor (``pre.normalize``).
+    compute_dtype: str | None = None,
+) -> Callable[[NDArray[Any]], NDArray[Any]]:
+    """Return a function from a BGR canvas (HWC) to a CHW tensor (``pre.normalize``).
 
-    The modes are these. ``pixel`` is the 0-255 value of one channel.
+    The modes are these. ``pixel`` is the 0-255 value of one channel. It is the value that the
+    resize gives, in *compute_dtype*.
 
     - ``none``: ``pixel`` unchanged, cast to *dtype*.
     - ``unit_float``: ``pixel / 255``.
@@ -243,7 +250,14 @@ def make_normalizer(
         precision: the selected precision, ``fp32`` or ``fp16``.
         dtype: the input dtype of the graph: ``float32``, ``float16`` or ``uint8``. Only
             ``none`` accepts ``uint8``.
+        compute_dtype: ``input.resize.compute_dtype``, the dtype of the canvas pixels. ``uint8``
+            pixels must be integers from 0 to 255. ``float32`` pixels can be fractional, and they
+            can be below 0 or above 255. ``None`` (the default) uses the canvas as it is, with no
+            check. For ``V-pre.normalize-3``, ``None`` counts as ``uint8``. A ``uint8`` *dtype*
+            needs ``None`` or ``uint8``.
     """
+    if compute_dtype is not None and compute_dtype not in COMPUTE_DTYPES:
+        raise ValueError(f"unsupported compute_dtype: {compute_dtype!r}")
     normalization = resolve_normalization(normalization, normalization_by_precision, precision)
     host_name = isinstance(normalization, str) and normalization in NORMALIZATION
     if not host_name and color_format not in ("bgr", "rgb"):
@@ -260,6 +274,27 @@ def make_normalizer(
         raise ValueError(f"unsupported normalization: {normalization!r}")
     if mode != "none" and dtype == "uint8":
         raise ValueError(f"a uint8 input needs normalization none, not {mode!r}")
+    if dtype == "uint8" and compute_dtype not in (None, "uint8"):
+        raise ValueError(f"a uint8 input needs input.resize.compute_dtype uint8 or absent, not {compute_dtype!r} "
+                         "(V-pre.normalize-3)")
+    compute = None if compute_dtype is None else COMPUTE_DTYPES[compute_dtype]
+
+    def from_resize(mode_function: Callable[[NDArray[Any]], NDArray[Any]]) -> Callable[[NDArray[Any]], NDArray[Any]]:
+        # Without compute_dtype, the mode function gets the canvas as it is.
+        if compute is None:
+            return mode_function
+
+        def checked(canvas_bgr: NDArray[Any]) -> NDArray[Any]:
+            pixels = np.asarray(canvas_bgr)
+            if pixels.dtype != compute:
+                # An 8-bit resize gives integers from 0 to 255. The pixels are not a sidecar value,
+                # so the error has no rule ID.
+                if compute is np.uint8 and not np.all((pixels >= 0) & (pixels <= 255) & (pixels == np.round(pixels))):
+                    raise ValueError("the pixels of an 8-bit resize must be integers from 0 to 255")
+                pixels = pixels.astype(compute)
+            return mode_function(pixels)
+
+        return checked
 
     def finish(tensor: NDArray[np.float32]) -> NDArray[Any]:
         return tensor if out_dtype is np.float32 else tensor.astype(out_dtype)
@@ -271,7 +306,7 @@ def make_normalizer(
             pixels = canvas_bgr[..., ::-1] if flip else canvas_bgr
             return finish(np.ascontiguousarray(pixels.astype(np.float32).transpose(2, 0, 1)))
 
-        return passthrough
+        return from_resize(passthrough)
 
     if mode == "unit_float":
         flip = color_format == "rgb"
@@ -280,7 +315,7 @@ def make_normalizer(
             pixels = canvas_bgr[..., ::-1] if flip else canvas_bgr
             return finish(np.ascontiguousarray((pixels.astype(np.float32) / np.float32(255.0)).transpose(2, 0, 1)))
 
-        return unit
+        return from_resize(unit)
 
     if mode == "custom":
         flip = color_format == "rgb"
@@ -292,7 +327,7 @@ def make_normalizer(
             values = (pixels.astype(np.float32) * factor - mean) / std
             return finish(np.ascontiguousarray(values.transpose(2, 0, 1)))
 
-        return custom
+        return from_resize(custom)
 
     host_mode = f"imagenet_{color_format}" if mode == "imagenet" else mode
     mean, std = (np.array(values, np.float32) for values in NORMALIZATION[host_mode])
@@ -302,7 +337,7 @@ def make_normalizer(
         pixels = canvas_bgr[..., ::-1] if flip else canvas_bgr
         return finish(np.ascontiguousarray(((pixels.astype(np.float32) - mean) / std).transpose(2, 0, 1)))
 
-    return normalize
+    return from_resize(normalize)
 
 
 def stack_batch(tensors: Sequence[NDArray[np.float32]]) -> NDArray[np.float32]:
@@ -348,9 +383,6 @@ DEFAULT_CROP_POLICY: dict[str, Any] = {
 }
 """The spec defaults of ``input.resize.crop_policy`` for ``affine_person_crop``."""
 
-COMPUTE_DTYPES: dict[str, Any] = {"uint8": np.uint8, "float32": np.float32}
-"""The values of ``input.resize.compute_dtype`` (spec decision PHJ3). The default is ``uint8``."""
-
 COORDINATE_SCALES: tuple[str, ...] = ("pixel", "normalized_01", "normalized_11")
 
 
@@ -358,8 +390,10 @@ class AffineCropMeta(NamedTuple):
     """The crop of one person box, in source pixels, and the target size.
 
     ``center_x`` and ``center_y`` are the centre of the box. ``crop_w`` and ``crop_h`` are the
-    crop size after the expansion and the aspect-ratio step. ``target_w`` and ``target_h`` are
-    the model input size. The rotation is always 0.
+    crop size after the expansion and the aspect-ratio step. These four values are float32
+    values, stored as Python floats. ``target_w`` and ``target_h`` are the model input size.
+    ``warp`` is ``M`` row by row: the 6 float64 values that ``cv2.getAffineTransform`` gives.
+    :func:`affine_crop_geometry` sets it. The rotation is always 0.
     """
 
     center_x: float
@@ -368,38 +402,47 @@ class AffineCropMeta(NamedTuple):
     crop_h: float
     target_w: int
     target_h: int
+    warp: tuple[float, float, float, float, float, float]
 
     @property
     def scale_x(self) -> float:
-        """Horizontal scale from source pixels to model-input pixels."""
-        return self.target_w / self.crop_w
+        """Horizontal scale from source pixels to model-input pixels: ``M[0, 0]``."""
+        return self.warp[0]
 
     @property
     def scale_y(self) -> float:
-        """Vertical scale from source pixels to model-input pixels."""
-        return self.target_h / self.crop_h
+        """Vertical scale from source pixels to model-input pixels: ``M[1, 1]``.
+
+        It comes from the float32 points. It can differ from ``scale_x`` and from
+        ``target_h / crop_h``.
+        """
+        return self.warp[4]
 
     @property
     def matrix(self) -> NDArray[np.float64]:
         """Return the 2x3 warp matrix ``M`` from source pixels to model-input pixels.
 
-        ``M`` takes the crop around the centre onto ``[0, T_w] x [0, T_h]``. The centre of the
-        crop goes to ``(T_w / 2, T_h / 2)``.
+        ``M`` takes the float32 points ``P0``, ``P1`` and ``P2`` of the spec onto ``Q0``, ``Q1``
+        and ``Q2``. The centre of the crop goes to ``(T_w / 2, T_h / 2)``. ``M`` is not made from
+        ``T_w / crop_w`` and ``T_h / crop_h``.
         """
-        sx, sy = self.scale_x, self.scale_y
-        return np.array(
-            [
-                [sx, 0.0, self.target_w / 2 - sx * self.center_x],
-                [0.0, sy, self.target_h / 2 - sy * self.center_y],
-            ],
-            np.float64,
-        )
+        return np.array(self.warp, np.float64).reshape(2, 3)
 
     @property
     def inverse_matrix(self) -> NDArray[np.float64]:
-        """Return the 2x3 inverse of ``M``, from model-input pixels to source pixels."""
-        (sx, _, tx), (_, sy, ty) = self.matrix
-        return np.array([[1 / sx, 0.0, -tx / sx], [0.0, 1 / sy, -ty / sy]], np.float64)
+        """Return the 2x3 inverse of ``M``, from model-input pixels to source pixels.
+
+        The inverse is in float64. It uses the operations of ``cv2.invertAffineTransform`` in the
+        same order, so the two results are equal.
+        """
+        (a11, a12, b1), (a21, a22, b2) = self.matrix
+        det = a11 * a22 - a12 * a21
+        det = 1.0 / det if det != 0 else 0.0
+        i11, i22, i12, i21 = a22 * det, a11 * det, -a12 * det, -a21 * det
+        return np.array(
+            [[i11, i12, -i11 * b1 - i12 * b2], [i21, i22, -i21 * b1 - i22 * b2]],
+            np.float64,
+        )
 
 
 def _affine_resize(resize: Mapping[str, Any] | None) -> Mapping[str, Any]:
@@ -433,32 +476,63 @@ def affine_crop_geometry(
 ) -> AffineCropMeta:
     """Return the crop of a person box ``[x1, y1, x2, y2]`` in source pixels.
 
-    This is the normative warp of ``pre.resize.affine_person_crop``:
+    This is the normative warp of ``pre.resize.affine_person_crop`` (Behaviour). Each value is
+    float32, and each operation rounds its result to float32:
 
+    - The box and ``expand_ratio`` round to float32 first.
     - The centre is the box centre.
     - The size is the box size times ``expand_ratio``.
-    - If ``maintain_aspect_ratio`` is true, the shorter side grows to the aspect ratio
-      ``T_w / T_h``.
+    - If ``maintain_aspect_ratio`` is true, ``a = f32(T_w / T_h)``. If ``w > h * a`` (strict),
+      then ``h = w / a``. Otherwise ``w = h * a``.
+    - ``M`` comes from three float32 point pairs with ``cv2.getAffineTransform``. With
+      ``maintain_aspect_ratio`` true, ``M`` uses the centre and ``w`` only.
 
     ``target_hw`` is ``[T_h, T_w]`` (``input.resize.target_size``). ``resize`` is the sidecar
     ``input.resize`` block. Missing ``crop_policy`` keys take the spec defaults.
     """
+    import cv2
+
     policy = crop_policy(resize)
     target_h, target_w = (int(value) for value in target_hw)
     if target_h <= 0 or target_w <= 0:
         raise ValueError(f"target size must be positive, not {target_hw!r}")
-    x1, y1, x2, y2 = (float(value) for value in bbox_xyxy)
-    ratio = float(policy["expand_ratio"])
-    center_x, center_y = (x1 + x2) / 2, (y1 + y2) / 2
+    half = np.float32(0.5)
+    x1, y1, x2, y2 = (np.float32(float(value)) for value in bbox_xyxy)
+    ratio = np.float32(float(policy["expand_ratio"]))
+    center_x, center_y = (x1 + x2) * half, (y1 + y2) * half
     width, height = (x2 - x1) * ratio, (y2 - y1) * ratio
-    if policy["maintain_aspect_ratio"]:
-        if width > height * (target_w / target_h):
-            height = width * (target_h / target_w)
+    keep = policy["maintain_aspect_ratio"]
+    if keep:
+        aspect = np.float32(target_w / target_h)
+        if width > height * aspect:
+            height = width / aspect
         else:
-            width = height * (target_w / target_h)
+            width = height * aspect
     if not (width > 0 and height > 0):
         raise ValueError(f"the person box {list(bbox_xyxy)!r} gives an empty crop")
-    return AffineCropMeta(center_x, center_y, width, height, target_w, target_h)
+    # The three point pairs: src holds P0, P1, P2 in source pixels, dst holds Q0, Q1, Q2.
+    src = np.zeros((3, 2), np.float32)
+    dst = np.zeros((3, 2), np.float32)
+    src[0] = (center_x, center_y)
+    dst[0] = (target_w * 0.5, target_h * 0.5)
+    src[1] = (center_x - width * half, center_y)
+    dst[1] = (0.0, target_h * 0.5)
+    if keep:
+        src[2] = (src[1, 0], src[1, 1] + (src[0, 0] - src[1, 0]))
+        dst[2] = (0.0, target_h * 0.5 + target_w * 0.5)
+    else:
+        src[2] = (center_x, center_y - height * half)
+        dst[2] = (target_w * 0.5, 0.0)
+    warp = cv2.getAffineTransform(src, dst)
+    return AffineCropMeta(
+        float(center_x),
+        float(center_y),
+        float(width),
+        float(height),
+        target_w,
+        target_h,
+        tuple(float(value) for value in warp.ravel()),
+    )
 
 
 def border_value(pad_value: Any, color_format: str = "bgr") -> tuple[float, float, float]:

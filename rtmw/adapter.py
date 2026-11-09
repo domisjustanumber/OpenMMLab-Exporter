@@ -159,7 +159,11 @@ class RtmwAdapter:
         return model_report.onnx_input(identity)
 
     def onnx_decode(self, identity: RtmwIdentity) -> dict[str, Any]:
-        """Return ``{"key": "simcc", "params": {"method": "simcc"}}``. ``onnx_runtime`` has no such decoder."""
+        """Return ``{"key": "simcc", "params": {"method": "simcc"}}``.
+
+        The pipeline has no SimCC decoder for an ONNX pass: ``build_decoder`` refuses the key
+        ``simcc``. Only the hand-over vector runs use ``onnx_runtime.simcc.decode_simcc``.
+        """
         return model_report.onnx_decode()
 
     def category_map(self) -> dict[int, int]:

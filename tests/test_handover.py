@@ -413,7 +413,7 @@ def test_a_family_without_artifacts_is_an_error(world: World) -> None:
     other = HandoverAdapter(Settings(), family="empty-det")
     status, lines, _fake = world.run(adapters=[other])
     assert status == 1
-    assert any("no valid artifact of the batches 1 to 4" in line for line in lines)
+    assert any("no valid artifact of the verification batches 1, 2, 3 and 6" in line for line in lines)
 
 
 # --------------------------------------------------------------------------- fields helpers
@@ -497,8 +497,41 @@ def test_preprocess_image_uses_the_affine_crop_for_affine_person_crop() -> None:
     crop, _meta = affine_person_crop(image, (2, 3, 20, 35), (32, 24), resize, color_format="rgb")
     assert tensor.shape == (3, 32, 24)
     np.testing.assert_array_equal(tensor, make_normalizer("imagenet_rgb", "rgb")(crop))
+    # A float32 resize gives a float32 crop. The normalizer takes its fractional pixels.
+    float_resize = {**resize, "compute_dtype": "float32"}
+    float_tensor = ho.preprocess_image(image, (2, 3, 20, 35), {**spec, "resize": float_resize})
+    float_crop, _meta = affine_person_crop(image, (2, 3, 20, 35), (32, 24), float_resize, color_format="rgb")
+    assert float_crop.dtype == np.float32
+    np.testing.assert_array_equal(float_tensor, make_normalizer("imagenet_rgb", "rgb")(float_crop))
     with pytest.raises(ho.HandoverError, match="no preprocessing for input.resize.method 'stretch'"):
         ho.preprocess_image(image, (0, 0, 1, 1), {**spec, "resize": {"method": "stretch"}})
+
+
+def test_preprocess_image_gives_the_compute_dtype_to_the_normalizer(monkeypatch: pytest.MonkeyPatch) -> None:
+    image = np.arange(40 * 30 * 3, dtype=np.uint8).reshape(40, 30, 3)
+    resize = {"method": "affine_person_crop", "interpolation": "linear", "crop_policy": {"expand_ratio": 1.25}}
+    spec = {"height": 32, "width": 24, "resize": resize, "normalization": "imagenet_rgb", "color_format": "rgb"}
+    seen: list[Any] = []
+
+    def spy(*args: Any, **kwargs: Any) -> Any:
+        seen.append(kwargs.get("compute_dtype"))
+        return make_normalizer(*args, **kwargs)
+
+    monkeypatch.setattr(ho, "make_normalizer", spy)
+    ho.preprocess_image(image, (2, 3, 20, 35), spec)
+    ho.preprocess_image(image, (2, 3, 20, 35), {**spec, "resize": {**resize, "compute_dtype": "float32"}})
+    assert seen == ["uint8", "float32"]
+
+
+def test_preprocess_image_refuses_a_float32_letterbox() -> None:
+    # The host letterbox resizes only in uint8 (pre/interpolation.md: the host resizes in compute_dtype).
+    image = np.arange(8 * 8 * 3, dtype=np.uint8).reshape(8, 8, 3)
+    resize = {"method": "letterbox", "interpolation": "linear"}
+    spec = {"height": 4, "width": 4, "resize": resize, "normalization": "none", "color_format": "bgr"}
+    assert ho.preprocess_image(image, (0, 0, 1, 1), {**spec, "resize": {**resize, "compute_dtype": "uint8"}}).shape \
+        == (3, 4, 4)
+    with pytest.raises(ho.HandoverError, match="letterbox resizes only in uint8, not compute_dtype 'float32'"):
+        ho.preprocess_image(image, (0, 0, 1, 1), {**spec, "resize": {**resize, "compute_dtype": "float32"}})
 
 
 def test_input_b_has_the_graph_dtype_and_refuses_repeats(world: World) -> None:
@@ -509,6 +542,9 @@ def test_input_b_has_the_graph_dtype_and_refuses_repeats(world: World) -> None:
     assert items.dtype == np.uint8 and items.shape == (4, 3, 64, 64)
     with pytest.raises(ho.HandoverError, match="needs normalization none"):
         ho.input_b(spec, images, np.uint8, [3, 3, 64, 64])
+    float_resize = {**spec["resize"], "compute_dtype": "float32"}
+    with pytest.raises(ho.HandoverError, match="needs an 8-bit resize"):
+        ho.input_b({**spec, "normalization": "none", "resize": float_resize}, images, np.uint8, [3, 3, 64, 64])
     with pytest.raises(ho.HandoverError, match=r"shape \[3, 64, 64\], but the graph input is \[3, 3, 32, 32\]"):
         ho.input_b(spec, images, np.float32, [3, 3, 32, 32])
     with pytest.raises(ho.HandoverError, match="more than once"):
@@ -769,6 +805,70 @@ def test_normalize_cases_run_every_mode_of_the_host_normalizer(tmp_path: Path) -
     assert any("unknown-parameter: cannot express: the host has no parameter gamma" in line for line in result.failures)
     assert any("unit-float-cannot-be-uint8: ValueError: a uint8 input needs normalization none" in line
                for line in result.failures)
+
+
+def test_normalize_cases_take_the_compute_dtype_of_resize(tmp_path: Path) -> None:
+    # float32-resize-pixels of vectors/pre.normalize.yaml (skellytracker 0631470), with its id.
+    cases = [
+        _case("float32-resize-pixels",
+              {"normalization": "unit_float", "color_format": "bgr", "dtype": "float32",
+               "resize": {"compute_dtype": "float32"}},
+              {"pixels_bgr": [[127.5, 0.25, 254.75], [-3.5, 260, 128]]},
+              {"resolved_mode": "unit_float", "channel_order": "bgr",
+               "values": [[0.5, 0.00098, 0.99902], [-0.013725, 1.019608, 0.501961]]}),
+        # Test-only cases: fractional pixels of an 8-bit resize, and a float32 resize for a uint8 input.
+        _case("uint8-pixels-are-integers", {"normalization": "none", "color_format": "bgr", "dtype": "float32"},
+              {"pixels_bgr": [[127.5, 0, 0]]}, {"resolved_mode": "none", "channel_order": "bgr",
+                                                "values": [[127.5, 0, 0]]}),
+        _case("uint8-needs-an-8-bit-resize",
+              {"normalization": "none", "color_format": "bgr", "dtype": "uint8",
+               "resize": {"compute_dtype": "float32"}},
+              {"pixels_bgr": [[1, 2, 3]]}, {"resolved_mode": "none", "channel_order": "bgr", "values": [[1, 2, 3]]}),
+        _case("resize-is-not-a-map", {"normalization": "none", "color_format": "bgr", "resize": "float32"},
+              {"pixels_bgr": [[1, 2, 3]]}, {"resolved_mode": "none"}),
+    ]
+    run, result = _outcomes(tmp_path, "pre.normalize", cases, tolerance=0.00001)
+    assert run["cases"] == {"float32-resize-pixels": "pass", "uint8-pixels-are-integers": "fail",
+                            "uint8-needs-an-8-bit-resize": "fail", "resize-is-not-a-map": "fail"}
+    assert any("uint8-pixels-are-integers: ValueError: the pixels of an 8-bit resize must be integers" in line
+               for line in result.failures)
+    assert any("uint8-needs-an-8-bit-resize: ValueError: a uint8 input needs input.resize.compute_dtype" in line
+               for line in result.failures)
+    assert any("resize-is-not-a-map: cannot express: the host takes resize as a map" in line
+               for line in result.failures)
+
+
+def test_simcc_cases_run_through_the_host_decode(tmp_path: Path) -> None:
+    # Copies of cases of vectors/post.pose.decode.simcc.yaml (skellytracker 0631470), with their ids.
+    target = {"target_size": [4, 3]}
+    nan = float("nan")
+    cases = [
+        _case("score-is-the-y-peak", target,
+              {"simcc_x": [[[0.1, 0.9, 0.2, 0, 0, 0]]], "simcc_y": [[[0, 0, 0.6, 0.1, 0, 0, 0, 0]]]},
+              {"bins": [[[1, 2]]], "keypoints": [[[0.5, 1]]], "scores": [[0.6]]}),
+        _case("nan-in-x-gives-a-nan-score", target,
+              {"simcc_x": [[[-0.1, -0.2, -0.3, nan, -0.5, -0.6]]], "simcc_y": [[[0, 0, 0.6, 0.1, 0, 0, 0, 0]]]},
+              {"bins": [[[3, 2]]], "keypoints": [[[1.5, 1]]], "scores": [[nan]]}),
+        _case("shapes-of-x-and-y-differ", target,
+              {"simcc_x": [[[0, 0.5, 0, 0, 0, 0]]],
+               "simcc_y": [[[0, 0.5, 0, 0, 0, 0, 0, 0]], [[0, 0.5, 0, 0, 0, 0, 0, 0]]]}, {"error": "no-rule"}),
+        # Test-only cases: a parameter that the host does not have, and a function that it does not have.
+        _case("unknown-parameter", {**target, "split_ratio": 2.0},
+              {"simcc_x": [[[0, 1]]], "simcc_y": [[[0, 1]]]}, {"bins": [[[1, 1]]]}),
+        _case("unknown-function", target, {"simcc_x": [[[0, 1]]], "simcc_y": [[[0, 1]]]}, {"bins": [[[1, 1]]]},
+              "softmax"),
+    ]
+    run, result = _outcomes(tmp_path, "post.pose.decode.simcc", cases, tolerance=0.000001)
+    assert len(result.runs) == 1 and run["function"] == "onnx_runtime/simcc.py::decode_simcc"
+    # The error case is not a host run.
+    assert run["cases"] == {"score-is-the-y-peak": "pass", "nan-in-x-gives-a-nan-score": "pass",
+                            "unknown-parameter": "fail", "unknown-function": "fail"}
+    assert any("unknown-parameter: cannot express: the host has no parameter split_ratio" in line
+               for line in result.failures)
+    assert any("unknown-function: cannot express: the host has no function 'softmax'" in line
+               for line in result.failures)
+    with pytest.raises(ValueError, match="same N and K"):
+        ho.simcc_case(ho.HostFunctions(), "run", target, cases[2]["input"])
 
 
 def test_a_section_without_a_vector_file_has_no_vectors(tmp_path: Path) -> None:

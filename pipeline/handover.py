@@ -64,6 +64,7 @@ from onnx_runtime.preprocess import (
     to_model_pixels,
     unproject_affine,
 )
+from onnx_runtime.simcc import decode_simcc
 from onnx_runtime.unprojection import (
     boxes_to_model_pixels,
     inverse_boxes,
@@ -176,7 +177,7 @@ def external_path(path: Path, spec_root: Path) -> str:
 
 
 def verification_artifacts(adapter: Any, exports_root: Path) -> list[dict[str, Any]]:
-    """Return the valid artifacts of the verification batches 1 to 4, by size rank, precision and batch."""
+    """Return the valid artifacts of the verification batches 1, 2, 3 and 6, by size rank, precision and batch."""
     family_dir = Path(adapter.family_dir(Path(exports_root)))
     found = [entry for entry in sidecar_module.discover_artifacts(adapter, family_dir)
              if entry["batch"] in VERIFICATION_BATCHES]
@@ -314,31 +315,41 @@ def preprocess_image(image: np.ndarray, box_xyxy: Sequence[float], spec: Mapping
 
     The method of ``spec["resize"]`` selects the host function: ``letterbox`` or
     ``affine_person_crop`` (with *box_xyxy*). Then ``make_normalizer(normalization, color_format)``
-    makes the tensor. Raise :class:`HandoverError` for another method.
+    makes the tensor, with the ``compute_dtype`` of ``spec["resize"]`` (default ``uint8``). Raise
+    :class:`HandoverError` for another method. ``letterbox`` resizes only in ``uint8``. Thus raise
+    :class:`HandoverError` for ``letterbox`` with another ``compute_dtype``.
     """
     resize = dict(spec["resize"])
     target = (int(spec["height"]), int(spec["width"]))
     method = resize.get("method")
+    compute_dtype = resize.get("compute_dtype", "uint8")
     if method == "letterbox":
+        if compute_dtype != "uint8":
+            raise HandoverError(f"the host letterbox resizes only in uint8, not compute_dtype {compute_dtype!r}")
         canvas, _meta = letterbox(image, target, resize)
     elif method == "affine_person_crop":
         canvas, _meta = affine_person_crop(image, box_xyxy, target, resize, color_format=str(spec["color_format"]))
     else:
         raise HandoverError(f"the host has no preprocessing for input.resize.method {method!r}")
-    return make_normalizer(str(spec["normalization"]), str(spec["color_format"]))(canvas)
+    return make_normalizer(str(spec["normalization"]), str(spec["color_format"]), compute_dtype=compute_dtype)(canvas)
 
 
 def input_b(spec: Mapping[str, Any], images: Sequence[InputImage], dtype: Any, dims: Sequence[int]) -> np.ndarray:
     """Return input B of one size: shape ``[6] + input.shape[1:]`` in the graph input dtype.
 
     Raise :class:`HandoverError` when the shape does not fit the graph input, when a uint8 input has a
-    normalization, or when two items are equal.
+    normalization or a ``float32`` resize (``V-pre.normalize-3``), or when two items are equal.
     """
-    tensors = [preprocess_image(load_image_bgr(item.path), item.person_xyxy, spec) for item in images]
-    batch = np.stack(tensors)
-    if np.dtype(dtype) == np.uint8:
+    uint8_input = np.dtype(dtype) == np.uint8
+    if uint8_input:
         if spec.get("normalization") != "none":
             raise HandoverError(f"a uint8 graph input needs normalization none, not {spec.get('normalization')!r}")
+        compute_dtype = dict(spec.get("resize") or {}).get("compute_dtype", "uint8")
+        if compute_dtype != "uint8":
+            raise HandoverError(f"a uint8 graph input needs an 8-bit resize, not compute_dtype {compute_dtype!r}")
+    tensors = [preprocess_image(load_image_bgr(item.path), item.person_xyxy, spec) for item in images]
+    batch = np.stack(tensors)
+    if uint8_input:
         batch = batch.astype(np.uint8)
     else:
         batch = batch.astype(np.float32)
@@ -613,8 +624,9 @@ def _case_geometry(params: Mapping[str, Any], given: Mapping[str, Any]) -> Any:
     return resize_geometry(_resize_block(resize), src_wh=src_wh, target_hw=target, bbox_xyxy=given.get("bbox_xyxy"))
 
 
-_NORMALIZE_KEYS = {"normalization", "color_format", "normalization_by_precision", "precision", "dtype"}
-"""The parameters of a ``pre.normalize`` case. Each one is a parameter of ``make_normalizer``."""
+_NORMALIZE_KEYS = {"normalization", "color_format", "normalization_by_precision", "precision", "dtype", "resize"}
+"""The parameters of a ``pre.normalize`` case. Each one is a parameter of ``make_normalizer``. Of ``resize``,
+only ``compute_dtype`` is a parameter."""
 
 
 def normalize_case(host: HostFunctions, function: str, params: Mapping[str, Any], given: Mapping[str, Any]) -> dict:
@@ -622,19 +634,26 @@ def normalize_case(host: HostFunctions, function: str, params: Mapping[str, Any]
 
     The case gives the parameters of the host function: ``normalization`` (a mode string or a
     ``custom`` object), ``color_format``, ``normalization_by_precision``, ``precision`` (default
-    ``fp32``) and the graph input ``dtype`` (default ``float32``). ``resolve_normalization`` gives
-    ``resolved_mode``. The pixels go in as a 1 x N BGR canvas.
+    ``fp32``), the graph input ``dtype`` (default ``float32``) and ``resize`` (``input.resize``). The
+    ``compute_dtype`` of ``resize`` (default ``uint8``) is the dtype of the pixels. The vector file uses
+    no other key of ``resize``. ``resolve_normalization`` gives ``resolved_mode``. The pixels go in as
+    a 1 x N BGR canvas. ``make_normalizer`` casts them to the compute dtype. It refuses ``uint8``
+    pixels that are not integers from 0 to 255.
     """
     if function != "run":
         raise CannotExpress(f"the host has no function {function!r} for a normalization")
     _known(params, _NORMALIZE_KEYS)
+    resize = params.get("resize") or {}
+    if not isinstance(resize, Mapping):
+        raise CannotExpress(f"the host takes resize as a map, not {resize!r}")
     by_precision = params.get("normalization_by_precision")
     precision = params.get("precision", "fp32")
     resolved = resolve_normalization(params["normalization"], by_precision, precision)
     normalize = make_normalizer(params["normalization"], params["color_format"],
                                 normalization_by_precision=by_precision, precision=precision,
-                                dtype=params.get("dtype", "float32"))
-    tensor = normalize(np.asarray(given["pixels_bgr"], np.uint8).reshape(1, -1, 3))
+                                dtype=params.get("dtype", "float32"),
+                                compute_dtype=resize.get("compute_dtype", "uint8"))
+    tensor = normalize(np.asarray(given["pixels_bgr"], np.float64).reshape(1, -1, 3))
     mode = resolved.get("mode") if isinstance(resolved, Mapping) else resolved
     return {"resolved_mode": mode, "channel_order": params["color_format"], "values": tensor.reshape(3, -1).T}
 
@@ -733,6 +752,21 @@ def unprojection_case(host: HostFunctions, function: str, params: Mapping[str, A
                                            clamp=bool(params.get("clamp_boxes", True)), source_wh=source_wh)}
 
 
+def simcc_case(host: HostFunctions, function: str, params: Mapping[str, Any], given: Mapping[str, Any]) -> dict:
+    """Run a ``post.pose.decode.simcc`` case with ``decode_simcc``.
+
+    ``target_size`` is ``[height, width]`` of the model input. The input gives the raw ``simcc_x``
+    and ``simcc_y`` values, each ``(N, K, bins)``. The host reads them as float32. The result has
+    ``bins`` and ``keypoints``, each ``(N, K, 2)``, and ``scores``, ``(N, K)``.
+    """
+    if function != "run":
+        raise CannotExpress(f"the host has no function {function!r} for a SimCC decode")
+    _known(params, {"target_size"})
+    decoded = decode_simcc(np.asarray(given["simcc_x"], np.float32), np.asarray(given["simcc_y"], np.float32),
+                           params["target_size"])
+    return {"bins": decoded.bins, "keypoints": decoded.keypoints, "scores": decoded.scores.astype(np.float64)}
+
+
 LETTERBOX_FUNCTION = "onnx_runtime/preprocess.py::letterbox"
 AFFINE_GEOMETRY_FUNCTION = "onnx_runtime/preprocess.py::affine_crop_geometry"
 AFFINE_CROP_FUNCTION = "onnx_runtime/preprocess.py::affine_person_crop"
@@ -742,6 +776,7 @@ INVERSE_POINTS_FUNCTION = "onnx_runtime/unprojection.py::inverse_points"
 UNPROJECT_POINTS_FUNCTION = "onnx_runtime/unprojection.py::unproject_points"
 UNPROJECT_BOXES_FUNCTION = "onnx_runtime/unprojection.py::unproject_boxes"
 NMS_DECODER_FUNCTION = "onnx_runtime/decode_nms.py::NmsDecoder"
+SIMCC_FUNCTION = "onnx_runtime/simcc.py::decode_simcc"
 """The host functions of the vector runs: the ``function`` of ``vector-runs.yaml``."""
 
 Route = Callable[[str, Mapping[str, Any], Mapping[str, Any]], "str | None"]
@@ -804,6 +839,7 @@ SECTION_RUNNERS: dict[str, SectionRunner] = {
     "pre.normalize": SectionRunner({None: NORMALIZER_FUNCTION}, normalize_case),
     "post.det.selection.nms": SectionRunner({None: NMS_DECODER_FUNCTION}, nms_case),
     "post.unprojection": SectionRunner({None: UNPROJECT_POINTS_FUNCTION}, unprojection_case, unprojection_route),
+    "post.pose.decode.simcc": SectionRunner({None: SIMCC_FUNCTION}, simcc_case),
 }
 """The sections that have host code. The key is the section ID (the name of the vector file)."""
 
@@ -946,7 +982,7 @@ def handover_family(
     sections = sidecar_sections(adapter)
     artifacts = verification_artifacts(adapter, exports_root)
     if not artifacts:
-        raise HandoverError(f"{model_id}: no valid artifact of the batches 1 to 4 in "
+        raise HandoverError(f"{model_id}: no valid artifact of the verification batches 1, 2, 3 and 6 in "
                             f"{_repo_path(adapter.family_dir(exports_root), repo_root)}")
     external = external_entries(artifacts, spec_root)
     missing = missing_verification_batches(external)

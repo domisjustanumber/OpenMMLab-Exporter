@@ -1,6 +1,6 @@
 # H1EF — The host code passes every numeric vector case of each sidecar section
 
-**Status:** accepted, 2026-11-06 (user: "implement the missing modes in our host code").
+**Status:** accepted, 2026-11-06 (user: "implement the missing modes in our host code"); superseded by [HJF1](HJF1-host-adopts-landed-spec-text.md), 2026-11-09 (main).
 
 ## Decision
 

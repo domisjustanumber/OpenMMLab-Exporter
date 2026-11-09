@@ -575,6 +575,9 @@ def test_sidecar_rejects_bad_entries(adapter, tmp_path: Path) -> None:
     ({"outputs": ["simcc_y", "simcc_x"]}, "SimCC layout"),
     ({"outputs": ["simcc_x", "boxes"]}, "SimCC layout"),
     ({"in_type": onnx.TensorProto.INT64}, "INT64"),
+    # V-common.input-2 (skellytracker ADR-XH1J): input.dtype is float32, float16 or uint8, never int8.
+    ({"in_type": onnx.TensorProto.INT8}, r"INT8, which the spec does not allow \(V-common.input-2 allows "
+                                         r"float32, float16, uint8\)"),
 ])
 def test_sidecar_rejects_a_bad_graph(adapter, tmp_path: Path, kwargs, match) -> None:
     path = _save_graph(tmp_path, M, 3, "fp32", **kwargs)
@@ -582,6 +585,40 @@ def test_sidecar_rejects_a_bad_graph(adapter, tmp_path: Path, kwargs, match) -> 
              "output_shapes": [[3, 133, 384], [3, 133, 512]]}
     with pytest.raises(SidecarError, match=match):
         adapter.sidecar([entry])
+
+
+def _set_output_type(path: Path, elem_type: int) -> None:
+    model = onnx.load(str(path))
+    for output in model.graph.output:
+        output.type.tensor_type.elem_type = elem_type
+    onnx.save(model, str(path))
+
+
+@pytest.mark.parametrize(("elem_type", "name"), [
+    (onnx.TensorProto.INT8, "int8"),  # V-common.outputs-2 keeps int8 for the outputs
+    (onnx.TensorProto.UINT8, "uint8"),
+])
+def test_sidecar_keeps_the_output_dtypes_of_the_spec(adapter, tmp_path: Path, elem_type, name) -> None:
+    path = _save_graph(tmp_path, M, 3, "fp32")
+    _set_output_type(path, elem_type)
+    contract = rtmw_sidecar._graph_contract(path)
+    assert contract["input_dtype"] == "float32"
+    assert contract["output_dtypes"] == {"simcc_x": name, "simcc_y": name}
+
+
+def test_sidecar_accepts_the_input_dtypes_of_the_spec(tmp_path: Path) -> None:
+    for elem_type, name in ((onnx.TensorProto.FLOAT, "float32"), (onnx.TensorProto.FLOAT16, "float16"),
+                            (onnx.TensorProto.UINT8, "uint8")):
+        path = _save_graph(tmp_path / name, M, 3, "fp32", in_type=elem_type)
+        assert rtmw_sidecar._graph_contract(path)["input_dtype"] == name
+
+
+def test_sidecar_rejects_an_output_dtype_outside_the_spec(tmp_path: Path) -> None:
+    path = _save_graph(tmp_path, M, 3, "fp32")
+    _set_output_type(path, onnx.TensorProto.INT32)
+    with pytest.raises(SidecarError, match=r"INT32, which the spec does not allow \(V-common.outputs-2 allows "
+                                           r"float32, float16, uint8, int8\)"):
+        rtmw_sidecar._graph_contract(path)
 
 
 # (config, checkpoint) pairs from mmpose v1.3.2 configs/wholebody_2d_keypoint/rtmpose/cocktail14/

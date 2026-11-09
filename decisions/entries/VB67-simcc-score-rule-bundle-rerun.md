@@ -1,6 +1,6 @@
 # VB67 — The simcc-score-rule parity passes with the reference file of the bundle
 
-**Status:** evidence, 2026-11-06 (user).
+**Status:** evidence, 2026-11-06 (user); used by [HJF1](HJF1-host-adopts-landed-spec-text.md), 2026-11-09 (main).
 
 This entry uses ASD-STE100 Simplified Technical English.
 

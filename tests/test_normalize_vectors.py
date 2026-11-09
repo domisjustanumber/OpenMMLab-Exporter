@@ -1,7 +1,7 @@
 """The ``pre.normalize`` vector cases against ``onnx_runtime.preprocess.make_normalizer``.
 
 The cases are copies of ``specs/model-sidecar/vectors/pre.normalize.yaml`` in skellytracker
-(b0dfe0b/8351b7f). The test does not read that checkout. Each case keeps its ``id``.
+(0631470). The test does not read that checkout. Each case keeps its ``id``.
 The comparison follows ``agrees`` of ``tools/vector_form.py``: the file tolerance is
 ``0.00001``, and two integers must be equal.
 """
@@ -70,6 +70,21 @@ CASES: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
      {"normalization": "unit_float", "normalization_by_precision": {"fp16": "none"}, "precision": "fp32",
       "color_format": "rgb"},
      {"resolved_mode": "unit_float", "channel_order": "rgb", "values": UNIT_RGB}),
+    # The cast to a float16 input rounds each value to float16.
+    ("unit-float-float16", {"normalization": "unit_float", "color_format": "rgb", "dtype": "float16"},
+     {"resolved_mode": "unit_float", "channel_order": "rgb",
+      "values": [[0, 0, 0], [1, 1, 1], [0.980469, 0.501953, 0.039215], [0.196045, 0.39209, 0.78418]]}),
+    ("imagenet-float16", {"normalization": "imagenet", "color_format": "bgr", "dtype": "float16"},
+     {"resolved_mode": "imagenet", "channel_order": "bgr",
+      "values": [[-1.804688, -2.035156, -2.117188], [2.640625, 2.427734, 2.248047],
+                 [-1.629883, 0.2052, 2.164062], [1.681641, -0.284912, -1.261719]]}),
+    # An absent custom key has its default value: scale 1, mean [0, 0, 0] or std [1, 1, 1].
+    ("custom-mean-and-std-defaults",
+     {"normalization": {"mode": "custom", "scale": 0.5}, "color_format": "rgb", "dtype": "float32"},
+     {"resolved_mode": "custom", "channel_order": "rgb",
+      "values": [[0, 0, 0], [127.5, 127.5, 127.5], [125, 64, 5], [25, 50, 100]]}),
+    ("custom-all-defaults", {"normalization": {"mode": "custom"}, "color_format": "bgr", "dtype": "float32"},
+     {"resolved_mode": "custom", "channel_order": "bgr", "values": PIXELS_BGR}),
 ]
 
 

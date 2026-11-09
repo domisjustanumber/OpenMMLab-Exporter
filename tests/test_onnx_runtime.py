@@ -451,6 +451,57 @@ def test_normalizer_modes() -> None:
         make_normalizer("caffe")
 
 
+def test_normalizer_takes_float32_pixels_of_a_float32_resize() -> None:
+    # float32-resize-pixels of vectors/pre.normalize.yaml (skellytracker 0631470).
+    pixels = np.array([[[127.5, 0.25, 254.75], [-3.5, 260, 128]]], np.float32)
+    tensor = make_normalizer("unit_float", "bgr", dtype="float32", compute_dtype="float32")(pixels)
+    assert tensor.dtype == np.float32 and tensor.shape == (3, 1, 2)
+    expect = [[0.5, 0.00098, 0.99902], [-0.013725, 1.019608, 0.501961]]
+    np.testing.assert_allclose(tensor.reshape(3, -1).T, expect, atol=1e-5)
+    # A float64 canvas is cast to float32 first. A uint8 canvas keeps its values.
+    wide = make_normalizer("none", "rgb", compute_dtype="float32")(np.array([[[0.1, 2.5, 300.0]]]))
+    assert wide[:, 0, 0].tolist() == np.float32([300.0, 2.5, 0.1]).tolist()
+
+
+def test_normalizer_compute_dtype_keeps_the_uint8_canvas_bytes() -> None:
+    # Existing callers give a uint8 canvas and no compute_dtype. Each compute_dtype gives the same bytes.
+    canvas = np.random.default_rng(5).integers(0, 256, (6, 4, 3), dtype=np.uint8)
+    for normalization in ("imagenet_bgr", "imagenet_rgb", "none", "unit_float", "imagenet", {"mode": "custom"}):
+        for dtype in ("float32", "float16"):
+            default = make_normalizer(normalization, "rgb", dtype=dtype)(canvas)
+            for compute_dtype in ("uint8", "float32"):
+                other = make_normalizer(normalization, "rgb", dtype=dtype, compute_dtype=compute_dtype)(canvas)
+                assert other.dtype == default.dtype and other.tobytes() == default.tobytes()
+    # The default canvas has no check: fractional pixels go through as before.
+    np.testing.assert_allclose(make_normalizer("none")(np.array([[[0.5, 1.5, 2.5]]]))[:, 0, 0], [0.5, 1.5, 2.5])
+
+
+@pytest.mark.parametrize("pixel", [[127.5, 0, 0], [256, 0, 0], [-1, 0, 0], [float("nan"), 0, 0]])
+def test_normalizer_refuses_pixels_that_an_8_bit_resize_cannot_give(pixel: list[float]) -> None:
+    # uint8-resize-pixels-are-integers: an 8-bit resize gives integers from 0 to 255.
+    normalize = make_normalizer("none", "bgr", dtype="float32", compute_dtype="uint8")
+    with pytest.raises(ValueError, match="integers from 0 to 255"):
+        normalize(np.array([[pixel]], np.float64))
+    integers = normalize(np.array([[[255.0, 0.0, 7.0]]]))
+    assert integers[:, 0, 0].tolist() == [255.0, 0.0, 7.0]
+
+
+def test_normalizer_refuses_what_v_pre_normalize_3_refuses() -> None:
+    # uint8-needs-an-8-bit-resize: a uint8 input needs compute_dtype uint8 or absent.
+    with pytest.raises(ValueError, match=r"compute_dtype uint8 or absent.*V-pre\.normalize-3"):
+        make_normalizer("none", "rgb", dtype="uint8", compute_dtype="float32")
+    # uint8-needs-normalization-none: the fp16 entry resolves to imagenet.
+    with pytest.raises(ValueError, match="a uint8 input needs normalization none"):
+        make_normalizer("imagenet", "rgb", precision="fp16", dtype="uint8", compute_dtype="uint8")
+    # uint8-with-override-none-is-valid.
+    normalize = make_normalizer("unit_float", "rgb", normalization_by_precision={"fp16": "none"}, precision="fp16",
+                                dtype="uint8", compute_dtype="uint8")
+    assert normalize(np.array([[[1, 2, 3]]], np.uint8)).dtype == np.uint8
+    assert make_normalizer("none", "rgb", dtype="uint8")(np.array([[[1, 2, 3]]], np.uint8)).dtype == np.uint8
+    with pytest.raises(ValueError, match="unsupported compute_dtype"):
+        make_normalizer("none", "rgb", compute_dtype="float16")
+
+
 def test_preprocess_batch_stacks_nchw_float32_with_metas() -> None:
     images = [np.full((30 + index, 40, 3), index, np.uint8) for index in range(3)]
     batch, metas = preprocess_batch(images, (32, 32), normalization="imagenet_bgr")
@@ -468,13 +519,18 @@ def test_preprocess_batch_stacks_nchw_float32_with_metas() -> None:
 # in skellytracker/specs/model-sidecar. The cases below are literal copies of those files.
 VECTOR_TOLERANCE = 0.0001
 
-# (case id, params, input, expect) from vectors/pre.resize.affine_person_crop.yaml, run cases.
+# The `compare` block of the float32-step cases (skellytracker ADR-3S5G): atol 1e-6 on each field.
+_FLOAT32_COMPARE = {key: {"atol": 0.000001} for key in ("center", "crop_w", "crop_h", "matrix")}
+
+# (case id, params, input, expect, compare) from vectors/pre.resize.affine_person_crop.yaml, run
+# cases. An empty compare uses the file tolerance for each field.
 AFFINE_CROP_CASES = [
     (
         "tall-box-grows-width",
         {"target_size": [256, 192], "expand_ratio": 1.25, "maintain_aspect_ratio": True},
         {"bbox_xyxy": [100, 50, 300, 450]},
         {"center": [200, 250], "crop_w": 375, "crop_h": 500, "matrix": [[0.512, 0, -6.4], [0, 0.512, 0]]},
+        {},
     ),
     (
         "wide-box-grows-height",
@@ -483,15 +539,17 @@ AFFINE_CROP_CASES = [
         {
             "center": [200, 100],
             "crop_w": 500,
-            "crop_h": 666.666667,
+            "crop_h": 666.666687,
             "matrix": [[0.384, 0, 19.2], [0, 0.384, 89.6]],
         },
+        {},
     ),
     (
         "aspect-ratio-not-kept",
         {"target_size": [256, 192], "expand_ratio": 1.25, "maintain_aspect_ratio": False},
         {"bbox_xyxy": [100, 50, 300, 450]},
         {"center": [200, 250], "crop_w": 250, "crop_h": 500, "matrix": [[0.768, 0, -57.6], [0, 0.512, 0]]},
+        {},
     ),
     (
         "target-384x288",
@@ -503,6 +561,91 @@ AFFINE_CROP_CASES = [
             "crop_h": 625,
             "matrix": [[0.6144, 0, -114.048], [0, 0.6144, -23.04]],
         },
+        {},
+    ),
+    (
+        "coco-tall-box-float32-steps",
+        {"target_size": [256, 192], "expand_ratio": 1.25, "maintain_aspect_ratio": True},
+        {"bbox_xyxy": [525.26, 280.49, 561.64, 344.97]},
+        {
+            "center": [543.450012, 312.72998],
+            "crop_w": 60.450012,
+            "crop_h": 80.600014,
+            "matrix": [[3.176175, 0, -1630.09224], [0, 3.176175, -865.285087]],
+        },
+        _FLOAT32_COMPARE,
+    ),
+    (
+        "coco-wide-box-float32-steps",
+        {"target_size": [256, 192], "expand_ratio": 1.25, "maintain_aspect_ratio": True},
+        {"bbox_xyxy": [600.12, 379.28, 640, 426]},
+        {
+            "center": [620.059998, 402.640015],
+            "crop_w": 49.850006,
+            "crop_h": 66.466675,
+            "matrix": [[3.851557, 0, -2292.196145], [0, 3.851557, -1422.790786]],
+        },
+        _FLOAT32_COMPARE,
+    ),
+    (
+        "coco-box-target-384x288-float32-steps",
+        {"target_size": [384, 288], "expand_ratio": 1.25, "maintain_aspect_ratio": True},
+        {"bbox_xyxy": [380.51, 37.97, 416.12, 83.38]},
+        {
+            "center": [398.315002, 60.674999],
+            "crop_w": 44.512482,
+            "crop_h": 59.349976,
+            "matrix": [[6.4701, 0, -2433.137805], [0, 6.470099, -200.573231]],
+        },
+        _FLOAT32_COMPARE,
+    ),
+    (
+        "aspect-fix-divides-by-a",
+        {"target_size": [384, 256], "expand_ratio": 1, "maintain_aspect_ratio": True},
+        {"bbox_xyxy": [0, 0, 64.02, 10]},
+        {
+            "center": [32.009998, 5],
+            "crop_w": 64.019997,
+            "crop_h": 96.029991,
+            "matrix": [[3.998751, 0, 0], [0, 3.998751, 172.006247]],
+        },
+        _FLOAT32_COMPARE,
+    ),
+    (
+        "aspect-fix-tie-keeps-h",
+        {"target_size": [384, 256], "expand_ratio": 1, "maintain_aspect_ratio": True},
+        {"bbox_xyxy": [0, 0, 66.66667175292969, 100]},
+        {
+            "center": [33.333336, 50],
+            "crop_w": 66.666672,
+            "crop_h": 100,
+            "matrix": [[3.84, 0, 0], [0, 3.84, 0.000015]],
+        },
+        _FLOAT32_COMPARE,
+    ),
+    (
+        "aspect-ratio-not-kept-float32-steps",
+        {"target_size": [256, 192], "expand_ratio": 1.25, "maintain_aspect_ratio": False},
+        {"bbox_xyxy": [525.26, 280.49, 561.64, 344.97]},
+        {
+            "center": [543.450012, 312.72998],
+            "crop_w": 45.475006,
+            "crop_h": 80.600014,
+            "matrix": [[4.222102, 0, -2198.501558], [0, 3.176177, -865.285839]],
+        },
+        _FLOAT32_COMPARE,
+    ),
+    (
+        "expand-ratio-rounds-to-float32",
+        {"target_size": [256, 192], "expand_ratio": 1.1, "maintain_aspect_ratio": True},
+        {"bbox_xyxy": [380.51, 37.97, 416.12, 83.38]},
+        {
+            "center": [398.315002, 60.674999],
+            "crop_w": 39.170986,
+            "crop_h": 52.227982,
+            "matrix": [[4.90159, 0, -1856.377003], [0, 4.901589, -169.403938]],
+        },
+        _FLOAT32_COMPARE,
     ),
 ]
 
@@ -525,6 +668,18 @@ AFFINE_INVERSE_CASES = [
         {"target_size": [288, 288], "expand_ratio": 1.25, "maintain_aspect_ratio": True},
         {"bbox_xyxy": [0, 0, 100, 100], "model_xy": [288, 288]},
         {"source_xy": [112.5, 112.5]},
+    ),
+    (
+        "coco-tall-box-float32-steps-inverse",
+        {"target_size": [256, 192], "expand_ratio": 1.25, "maintain_aspect_ratio": True},
+        {"bbox_xyxy": [525.26, 280.49, 561.64, 344.97], "model_xy": [0, 0]},
+        {"source_xy": [513.224976, 272.429932]},
+    ),
+    (
+        "aspect-ratio-not-kept-float32-steps-inverse",
+        {"target_size": [256, 192], "expand_ratio": 1.25, "maintain_aspect_ratio": False},
+        {"bbox_xyxy": [525.26, 280.49, 561.64, 344.97], "model_xy": [192, 256]},
+        {"source_xy": [566.1875, 353.029999]},
     ),
 ]
 
@@ -558,20 +713,26 @@ def _affine_resize(params: dict) -> dict:
     return {"method": "affine_person_crop", "interpolation": "linear", "crop_policy": policy}
 
 
-def _assert_agrees(computed: dict, expect: dict) -> None:
-    """Compare a host result with a vector ``expect`` at the file tolerance, as vector_form.agrees does."""
+def _assert_agrees(computed: dict, expect: dict, compare: dict | None = None) -> None:
+    """Compare a host result with a vector ``expect``, as vector_form.agrees does.
+
+    ``compare`` is the ``compare`` block of the case. Its ``atol`` replaces the file tolerance for
+    its field. The other fields use the file tolerance.
+    """
     assert computed.keys() == expect.keys()
+    compare = compare or {}
     for key, value in expect.items():
-        np.testing.assert_allclose(computed[key], value, rtol=0, atol=VECTOR_TOLERANCE, err_msg=key)
+        atol = compare.get(key, {}).get("atol", VECTOR_TOLERANCE)
+        np.testing.assert_allclose(computed[key], value, rtol=0, atol=atol, err_msg=key)
 
 
 def _geometry(bbox: list, params: dict) -> preprocess.AffineCropMeta:
     return preprocess.affine_crop_geometry(bbox, tuple(params["target_size"]), _affine_resize(params))
 
 
-@pytest.mark.parametrize(("case_id", "params", "inputs", "expect"), AFFINE_CROP_CASES)
+@pytest.mark.parametrize(("case_id", "params", "inputs", "expect", "compare"), AFFINE_CROP_CASES)
 def test_affine_crop_geometry_agrees_with_the_spec_vectors(
-    case_id: str, params: dict, inputs: dict, expect: dict
+    case_id: str, params: dict, inputs: dict, expect: dict, compare: dict
 ) -> None:
     meta = _geometry(inputs["bbox_xyxy"], params)
     computed = {
@@ -580,8 +741,19 @@ def test_affine_crop_geometry_agrees_with_the_spec_vectors(
         "crop_h": meta.crop_h,
         "matrix": meta.matrix.tolist(),
     }
-    _assert_agrees(computed, expect)
+    _assert_agrees(computed, expect, compare)
     assert (meta.target_h, meta.target_w) == tuple(params["target_size"])
+
+
+@pytest.mark.parametrize(("case_id", "params", "inputs", "expect", "compare"), AFFINE_CROP_CASES)
+def test_affine_inverse_matrix_equals_cv2_invert_affine_transform(
+    case_id: str, params: dict, inputs: dict, expect: dict, compare: dict
+) -> None:
+    # The spec Inverse is the float64 inverse of M. The reference module uses cv2.invertAffineTransform.
+    import cv2
+
+    meta = _geometry(inputs["bbox_xyxy"], params)
+    np.testing.assert_array_equal(meta.inverse_matrix, cv2.invertAffineTransform(meta.matrix))
 
 
 @pytest.mark.parametrize(("case_id", "params", "inputs", "expect"), AFFINE_INVERSE_CASES)

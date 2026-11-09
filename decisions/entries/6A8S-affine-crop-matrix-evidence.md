@@ -1,6 +1,6 @@
 # 6A8S — The float32 crop matrix of mmpose equals the matrix of the crop proposal
 
-**Status:** evidence, 2026-11-06 (user).
+**Status:** evidence, 2026-11-06 (user); used by [HJF1](HJF1-host-adopts-landed-spec-text.md), 2026-11-09 (main).
 
 This entry uses ASD-STE100 Simplified Technical English.
 
