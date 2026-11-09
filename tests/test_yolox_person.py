@@ -739,6 +739,9 @@ def test_sidecar_license_block_is_the_family_constant_and_passes_the_pipeline_ch
         assert list(entry) == ["name", "url", "use", "license"]
         assert list(entry["license"]) == ["id", "url"]
     core_sidecar.check_sidecar_license(document)
+    # The sidecar uses common.license, so the hand-over sections list it after common.outputs.
+    sections = adapter.sidecar_sections()
+    assert sections.index("common.license") == sections.index("common.outputs") + 1
     block["training_data"][0]["license"]["id"] = "changed"
     assert adapter.sidecar(_fake_entries())["license"] == yolox_license.LICENSE  # a new copy at each call
 

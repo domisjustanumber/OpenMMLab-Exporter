@@ -415,6 +415,9 @@ def test_sidecar_license_block_is_the_family_constant_and_passes_the_pipeline_ch
     assert by_name["COCO-WholeBody"] == "CC-BY-NC-4.0 AND LicenseRef-COCO-Images"  # user ruling Q2
     assert by_name["COFW"] == "CC-BY-4.0 AND LicenseRef-COFW-LFPW-Images"  # user ruling Q11
     pipeline_sidecar.check_sidecar_license(document)
+    # The sidecar uses common.license, so the hand-over sections list it after common.outputs.
+    sections = adapter.sidecar_sections()
+    assert sections.index("common.license") == sections.index("common.outputs") + 1
     block["model"]["id"] = "changed"
     assert adapter.sidecar(_family(tmp_path))["license"] == rtmw_license.LICENSE  # a new copy at each call
 

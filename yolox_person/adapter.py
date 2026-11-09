@@ -51,6 +51,7 @@ SIDECAR_SECTIONS: tuple[str, ...] = (
     "common.batch_conversion",
     "common.input",
     "common.outputs",
+    "common.license",
     "pre.resize.letterbox",
     "pre.resize.interpolation",
     "pre.normalize",
