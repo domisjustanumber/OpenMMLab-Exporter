@@ -158,6 +158,33 @@ are independent copies of the letterbox. If you change one, change the other in 
 - A family whose sidecar spec is pending sets `capabilities["sidecar"]` to False. Do not write its
   sidecar on another path ([ADR-0050](decisions/entries/0050-no-sidecar-while-spec-pending.md)).
 
+## Sidecars
+
+Source: `../freemocap/skellytracker/specs/draft/exporter-guide/sidecars/README.md`, skellytracker commit `42358a3e8e45ed7251b1410fc256abb3d3268b40`.
+Do not change this section here. Copy it again when the source changes.
+
+- The sidecar spec is in the skellytracker checkout `../freemocap/skellytracker`. Read it there,
+  read-only. Do not change a file in that checkout. The only exception: the new version folders of
+  your own bundles in `intakes/`. Read
+  `../freemocap/skellytracker/specs/model-sidecar/model-addition-workflow/hand-over.md`.
+- Run the batch check in the checkout environment:
+  `uv run --project ../freemocap/skellytracker --no-sync python -B ../freemocap/skellytracker/tools/intake_bundle.py batch ...`.
+  Do not add skellytracker as a dependency yet.
+- Before each sidecar task, read the section "Sidecars" of
+  `../freemocap/skellytracker/specs/draft/exporter-guide/sidecars/README.md`. Follow the workflow in
+  `../freemocap/skellytracker/specs/model-sidecar/model-addition-workflow/README.md`.
+- For workflow phase 1, use the skill
+  `../freemocap/skellytracker/.claude/skills/author-sidecar/SKILL.md`. For workflow phase 2, use
+  the skill `../freemocap/skellytracker/.claude/skills/propose-sidecar-change/SKILL.md`.
+- The spec is normative. Do not change its meaning in docs or code.
+- If a model property does not map exactly to the spec, do not use an approximate mapping. Write a
+  change proposal and stop.
+- Cite primary evidence: an upstream file and line, an upstream config key, or a read of the ONNX
+  graph. Mark each secondary source `(secondary)`.
+- Do not publish a `vNEXT` sidecar to a shared or remote folder. Publish a sidecar only after the
+  release step ("Publishing" in
+  `../freemocap/skellytracker/specs/model-sidecar/model-addition-workflow/validation-and-publishing.md`).
+
 ## 5. Decision Log
 
 Read [`decisions/README.md`](decisions/README.md) and

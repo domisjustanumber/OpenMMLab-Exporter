@@ -605,8 +605,10 @@ spec 2.0.0 writer. It exports nothing. It writes
   the batch files of an earlier run. It reads the verdict only when the check of this run exits with
   code 0.
 - `payload/vector-runs.yaml`: the result of each spec section with numeric vector cases, run through
-  the host functions of `onnx_runtime`. A section has one run for each host function that ran its
-  cases.
+  the host functions of `onnx_runtime`. A section has one run for each host function of its cases.
+  A case of a mode that the family does not use, for example `pad_position: center` for a
+  `top_left` letterbox, does not run. Its value is `not used`, and `summary.txt` gives the reason
+  ([ADR-RVA4](decisions/entries/RVA4-exporter-guide-block-and-not-used-cases.md)).
 - `sidecar/<family folder>/<model_id>.yaml`: the draft sidecar, only for the verdict `converts`.
 - `summary.txt`: the lines that the tool prints.
 

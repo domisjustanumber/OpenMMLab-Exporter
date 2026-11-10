@@ -59,6 +59,7 @@ These entries are `accepted` or `evidence`.
 | [TB5R](entries/TB5R-verification-batches-1-2-6-evidence.md) | `static-batch-v1` passes V3 and V5 at N = 1, 2 and 6 on all yolox and rtmw sizes (66/66, diff 0.0); evidence of the 1, 2, 3, 6 proposal | evidence |
 | [EC75](entries/EC75-sidecar-license-block.md) | yolox and rtmw write the skellytracker SE3Y `license` block after `role`; check of `V-common.license-1` to `-7` with SPDX list `v3.29.0`; 5 rtmw unknowns | accepted |
 | [8QD0](entries/8QD0-yolox-and-rtmw-only-0039-ids-in-sidecar.md) | Only yolox and rtmw get sidecar work, the other four are deferred; the 0039 ids are the sidecar values; rtmw T4b `exact`; supersedes N19R | accepted |
+| [RVA4](entries/RVA4-exporter-guide-block-and-not-used-cases.md) | `AGENTS.md` holds the exporter guide block (skellytracker `42358a3`); `--handover` writes `not used` for a case of a mode that the family does not use | accepted |
 
 ### Proposed
 
