@@ -25,7 +25,8 @@ is ``plans/handover/``. Git ignores ``plans/``. The steps are:
    verdict is ``missing``.
 4. ``payload/vector-runs.yaml``: each numeric vector case of each section that the family uses
    (``adapter.sidecar_sections()``), run through the host functions (:data:`SECTION_RUNNERS`).
-   A section has one run for each host function that ran its cases.
+   A section has one run for each host function of its cases. A case of a mode that the family
+   block does not use (:func:`unused_modes`) does not run. Its value is ``not used``.
 5. ``sidecar/<storage layout path>/<sidecar file name>``: the draft sidecar of
    ``pipeline.sidecar.render_family_sidecar``. It has ``batching.batch_conversion`` only when the
    batch check of this run gave ``converts``. Without that verdict, the tool writes no draft and
@@ -844,6 +845,158 @@ SECTION_RUNNERS: dict[str, SectionRunner] = {
 """The sections that have host code. The key is the section ID (the name of the vector file)."""
 
 
+# --- the modes that the model uses ----------------------------------------------------------------
+
+NOT_USED = "not used"
+"""The case value of ``vector-runs.yaml`` for a case of a mode that the model does not use."""
+
+_MISSING = object()
+
+MODE_SOURCES: dict[str, tuple[str, ...]] = {
+    "resize.method": ("input", "resize", "method"),
+    "resize.pad_position": ("input", "resize", "pad_position"),
+    "resize.rounding": ("input", "resize", "rounding"),
+    "resize.maintain_aspect_ratio": ("input", "resize", "crop_policy", "maintain_aspect_ratio"),
+    "resize.compute_dtype": ("input", "resize", "compute_dtype"),
+    "color_format": ("input", "color_format"),
+    "normalization": ("input", "normalization"),
+    "normalization_by_precision": ("input", "normalization_by_precision"),
+    "dtype": ("input", "dtype"),
+    "box_format": ("decode", "box_format"),
+    "box_scale": ("decode", "box_scale"),
+    "is_person_only": ("decode", "is_person_only"),
+    "clamp_boxes": ("decode", "clamp_boxes"),
+    "class_agnostic": ("decode", "nms", "class_agnostic"),
+    "score_field": ("decode", "score_field"),
+    "class_field": ("decode", "class_field"),
+}
+"""The sidecar path of each mode key. The tool also reads the same path in each ``sizes.<size>`` block."""
+
+MODE_DEFAULTS: dict[str, Any] = {"resize.compute_dtype": "uint8", "clamp_boxes": True}
+"""The spec default of a mode key that the sidecar can omit (``pre/interpolation.md`` and
+``post/detection-decode.md``, Fields)."""
+
+PRESENCE_MODES = frozenset({"normalization_by_precision", "score_field", "class_field"})
+"""The optional keys whose presence is the mode. A sidecar that omits the key does not use the mode."""
+
+SECTION_MODES: dict[str, dict[str, str]] = {
+    "pre.resize.letterbox": {"pad_position": "resize.pad_position", "rounding": "resize.rounding"},
+    "pre.resize.affine_person_crop": {"maintain_aspect_ratio": "resize.maintain_aspect_ratio"},
+    "pre.normalize": {
+        "normalization": "normalization", "normalization_by_precision": "normalization_by_precision",
+        "color_format": "color_format", "dtype": "dtype", "precision": "precision",
+        "resize.compute_dtype": "resize.compute_dtype",
+    },
+    "post.det.selection.nms": {
+        "class_agnostic": "class_agnostic", "is_person_only": "is_person_only", "box_format": "box_format",
+        "score_field": "score_field", "class_field": "class_field", "resize.method": "resize.method",
+        "resize.pad_position": "resize.pad_position", "resize.rounding": "resize.rounding",
+    },
+    "post.unprojection": {
+        "scale": "box_scale", "clamp_boxes": "clamp_boxes", "resize.method": "resize.method",
+        "resize.pad_position": "resize.pad_position", "resize.rounding": "resize.rounding",
+        "resize.maintain_aspect_ratio": "resize.maintain_aspect_ratio",
+    },
+}
+"""The mode parameters of the cases of each section: the case parameter path and its mode key.
+
+``hand-over.md`` (Payload): run each numeric case of each mode that the model uses, for example a
+method or a parameter value. A mode parameter has an enum or a bool value. A number, for example a
+threshold or a target size, is case data and not a mode."""
+
+
+def _lookup(block: Any, path: Sequence[str]) -> Any:
+    for key in path:
+        if not isinstance(block, Mapping) or key not in block:
+            return _MISSING
+        block = block[key]
+    return block
+
+
+def _mode_values(key: str, value: Any) -> frozenset | None:
+    """Return the mode values of one sidecar or case value, or None when the value is not a mode value.
+
+    A presence key gives True. A ``custom`` normalization gives its ``mode``. A mapping of a value
+    for each precision (``input.dtype``) gives each value.
+    """
+    if key in PRESENCE_MODES:
+        return frozenset({True})
+    if isinstance(value, Mapping):
+        items = [value["mode"]] if "mode" in value else list(value.values())
+    else:
+        items = [value]
+    if not all(isinstance(item, (str, bool)) for item in items):
+        return None
+    return frozenset(items)
+
+
+def family_modes(document: Mapping[str, Any]) -> dict[str, frozenset]:
+    """Return the values of each mode key that the sidecar *document* uses.
+
+    A key with no value in the document gets its spec default (:data:`MODE_DEFAULTS`), or False for a
+    presence key (:data:`PRESENCE_MODES`). Each other key with no value is left out: the tool does not
+    know it, so each case value of that key counts as used. ``precision`` gives each precision of
+    ``sizes.<size>.onnx.precision_artifacts``.
+    """
+    sizes = [size for size in (document.get("sizes") or {}).values() if isinstance(size, Mapping)]
+    modes: dict[str, frozenset] = {}
+    for key, path in MODE_SOURCES.items():
+        found = [value for value in (_lookup(block, path) for block in (document, *sizes)) if value is not _MISSING]
+        values = [_mode_values(key, value) for value in found]
+        if found and all(item is not None for item in values):
+            modes[key] = frozenset().union(*values)
+        elif not found and key in PRESENCE_MODES:
+            modes[key] = frozenset({False})
+        elif not found and key in MODE_DEFAULTS:
+            modes[key] = frozenset({MODE_DEFAULTS[key]})
+    precisions = {precision for size in sizes for precision in (size.get("onnx") or {}).get("precision_artifacts") or {}}
+    if precisions:
+        modes["precision"] = frozenset(precisions)
+    return modes
+
+
+def _show(key: str, value: Any) -> str:
+    if key in PRESENCE_MODES:
+        return "present" if value else "absent"
+    return value if isinstance(value, str) else json.dumps(value)
+
+
+def unused_modes(section: str, case: Mapping[str, Any], modes: Mapping[str, frozenset] | None) -> list[str]:
+    """Return each mode of *case* that the model does not use, as ``<param> <value> (model: <values>)``.
+
+    An empty list means that the model uses the case. Without *modes*, each case counts as used.
+    """
+    if modes is None:
+        return []
+    params = case.get("params") or {}
+    unused = []
+    for param, key in SECTION_MODES.get(section, {}).items():
+        value = _lookup(params, param.split("."))
+        if value is _MISSING or key not in modes:
+            continue
+        values = _mode_values(key, value)
+        if values is not None and not values <= modes[key]:
+            shown = ", ".join(sorted(_show(key, item) for item in modes[key]))
+            unused.append(f"{param} {', '.join(sorted(_show(key, item) for item in values))} (model: {shown})")
+    return unused
+
+
+def model_modes(adapter: Any, exports_root: Path) -> tuple[dict[str, frozenset] | None, str | None]:
+    """Return ``(modes, None)`` from the family block of the adapter, or ``(None, reason)``.
+
+    The family block is the content of the draft sidecar (``adapter.sidecar`` of the batch 3 artifacts).
+    It needs no batch-conversion verdict.
+    """
+    try:
+        family_dir = Path(adapter.family_dir(Path(exports_root)))
+        artifacts = sidecar_module.discover_artifacts(adapter, family_dir, batch=sidecar_module.PUBLISHED_BATCH)
+        if not artifacts:
+            return None, f"no valid artifacts of batch {sidecar_module.PUBLISHED_BATCH}"
+        return family_modes(adapter.sidecar(artifacts)), None
+    except (ValueError, KeyError, OSError) as exc:
+        return None, f"{type(exc).__name__}: {exc}"
+
+
 def run_case(runner: SectionRunner, host: HostFunctions, case: Mapping[str, Any], tolerance: float) -> tuple[bool, str]:
     """Return ``(passed, detail)`` of one numeric case. A case that the host cannot express fails."""
     try:
@@ -865,6 +1018,7 @@ class VectorRuns:
     runs: list[dict[str, Any]] = field(default_factory=list)
     failures: list[str] = field(default_factory=list)
     not_run: list[str] = field(default_factory=list)
+    not_used: list[str] = field(default_factory=list)
 
 
 def run_vectors(
@@ -874,17 +1028,22 @@ def run_vectors(
     resize_method: str | None,
     runners: Mapping[str, SectionRunner] | None = None,
     host: HostFunctions | None = None,
+    modes: Mapping[str, frozenset] | None = None,
 ) -> VectorRuns:
-    """Run each numeric case of each section through the host functions.
+    """Run each numeric case of each mode that the model uses through the host functions.
 
     A section without a vector file gets ``no vectors``. A section with a vector file but with no
     numeric case also gets ``no vectors``, and :attr:`VectorRuns.not_run` tells why. A section with
     numeric cases but with no host runner gets no run: :attr:`VectorRuns.not_run` tells why. Each
-    other section gets one run for each host function that ran its cases
+    other section gets one run for each host function of its cases
     (:meth:`SectionRunner.function_of`), in the order of the first case of each function. A run has
-    only the cases of its function, so ``function`` is the true provenance of each case. A run is
-    ``pass`` when each of its cases passes, else ``fail``. ``vectors_sha256`` is the SHA-256 of the
-    vector file of *spec_root* that ran. It is the same in each run of a section.
+    only the cases of its function, so ``function`` is the true provenance of each case.
+
+    A case of a mode that the model does not use (:func:`unused_modes` with *modes*) does not run. Its
+    value is ``not used``, and :attr:`VectorRuns.not_used` tells why. Without *modes*, each case runs.
+    A run is ``pass`` when each other case passes, else ``fail`` (``hand-over.md``, Payload).
+    ``vectors_sha256`` is the SHA-256 of the vector file of *spec_root* that ran. It is the same in
+    each run of a section.
     """
     runners = SECTION_RUNNERS if runners is None else runners
     host = host or HostFunctions()
@@ -914,8 +1073,13 @@ def run_vectors(
         tolerance = float(data.get("tolerance", 0.0))
         by_function: dict[str, dict[str, str]] = {}
         for case in cases:
-            passed, detail = run_case(runner, host, case, tolerance)
             function = runner.function_of(case, resize_method)
+            unused = unused_modes(section, case, modes)
+            if unused:
+                by_function.setdefault(function, {})[str(case["id"])] = NOT_USED
+                result.not_used.append(f"{section} {case['id']}: {'; '.join(unused)}")
+                continue
+            passed, detail = run_case(runner, host, case, tolerance)
             by_function.setdefault(function, {})[str(case["id"])] = "pass" if passed else "fail"
             if not passed:
                 result.failures.append(f"{section} {case['id']}: {detail} (run: {function})")
@@ -926,7 +1090,7 @@ def run_vectors(
                 "function": function,
                 "vectors_sha256": digest,
                 "cases": outcomes,
-                "result": "pass" if all(value == "pass" for value in outcomes.values()) else "fail",
+                "result": "fail" if "fail" in outcomes.values() else "pass",
             })
     return result
 
@@ -1056,7 +1220,11 @@ def handover_family(
 
     # Step 4: the vector runs.
     method = next((adapter.onnx_input(identity)["resize"].get("method") for identity in adapter.identities()), None)
-    vectors = run_vectors(sections, spec_root=spec_root, resize_method=method)
+    modes, modes_error = model_modes(adapter, exports_root)
+    if modes is None:
+        fail(f"vector runs: the tool cannot read the modes of the family block ({modes_error}), so each case "
+             "runs and no case is 'not used'")
+    vectors = run_vectors(sections, spec_root=spec_root, resize_method=method, modes=modes)
     runs_path = atomic_write_text(payload / "vector-runs.yaml", vector_runs_text(vectors.runs, source_commit))
     note(f"vector runs: {_repo_path(runs_path, repo_root)}: " + ", ".join(
         f"{run_['section']} {run_['result']}" if run_["function"] == NO_FUNCTION
@@ -1064,6 +1232,7 @@ def handover_family(
         for run_ in vectors.runs))
     result.lines.extend(f"vector runs: fail: {item}" for item in vectors.failures)
     result.lines.extend(f"vector runs: not run: {item}" for item in vectors.not_run)
+    result.lines.extend(f"vector runs: not used: {item}" for item in vectors.not_used)
 
     # Step 5: the draft sidecar.
     layout = Path(adapter.family_dir(exports_root)).resolve().relative_to(exports_root.resolve())
@@ -1142,6 +1311,11 @@ __all__ = [
     "BATCH_OUTPUTS",
     "BATCH_REASONS",
     "EXPORTER_REPO",
+    "MODE_DEFAULTS",
+    "MODE_SOURCES",
+    "NOT_USED",
+    "PRESENCE_MODES",
+    "SECTION_MODES",
     "SECTION_RUNNERS",
     "SPEC_ROOT_DEFAULT",
     "CannotExpress",
@@ -1156,6 +1330,7 @@ __all__ = [
     "clear_batch_outputs",
     "external_entries",
     "external_path",
+    "family_modes",
     "fields_document",
     "git_head",
     "graph_input",
@@ -1164,6 +1339,7 @@ __all__ = [
     "is_host_case",
     "missing_verification_batches",
     "model_id_of",
+    "model_modes",
     "plain",
     "preprocess_image",
     "read_batch_report",
@@ -1172,6 +1348,7 @@ __all__ = [
     "run_vectors",
     "select_images",
     "sidecar_sections",
+    "unused_modes",
     "vector_runs_text",
     "verification_artifacts",
     "write_input_b",

@@ -242,13 +242,19 @@ def test_run_writes_every_step_for_a_converting_family(world: World) -> None:
     letterbox_run = keyed["pre.resize.letterbox", "onnx_runtime/preprocess.py::letterbox"]
     inverse_run = keyed["pre.resize.letterbox", "onnx_runtime/unprojection.py::inverse_points"]
     assert letterbox_run["cases"] == {"top-left-half-up-landscape": "pass"} and letterbox_run["result"] == "pass"
+    # The fake family block uses top_left, half_up, imagenet and bgr (hand-over.md, Payload: not used).
     assert inverse_run["cases"] == {"top-left-half-up-landscape-inverse": "pass",
-                                    "center-rounding-tie-half-up-inverse": "pass"}
+                                    "center-rounding-tie-half-up-inverse": "not used"}
+    assert inverse_run["result"] == "pass"
     digest = ho.hashlib.sha256(LETTERBOX_VECTORS.encode()).hexdigest()
     assert letterbox_run["vectors_sha256"] == inverse_run["vectors_sha256"] == digest
     normalize_run = keyed["pre.normalize", "onnx_runtime/preprocess.py::make_normalizer"]
-    assert normalize_run["cases"] == {"imagenet-bgr": "pass", "unit-float-rgb": "pass"}
+    assert normalize_run["cases"] == {"imagenet-bgr": "pass", "unit-float-rgb": "not used"}
     assert normalize_run["result"] == "pass"
+    assert ("fake-det: vector runs: not used: pre.resize.letterbox center-rounding-tie-half-up-inverse: "
+            "pad_position center (model: top_left)") in lines
+    assert ("fake-det: vector runs: not used: pre.normalize unit-float-rgb: normalization unit_float "
+            "(model: imagenet); color_format rgb (model: bgr)") in lines
     assert any("post.det.decode: the vector file has no numeric case" in line for line in lines)
     assert any("post.det.selection.top_k: the vector file has 1 numeric cases, but no host function" in line
                for line in lines)
@@ -880,6 +886,102 @@ def test_a_section_without_a_vector_file_has_no_vectors(tmp_path: Path) -> None:
     assert result.runs == [{"section": "post.pose.decode.simcc", "function": "none", "vectors_sha256": None,
                             "cases": None, "result": "no vectors"}]
     assert result.not_run == [] and result.failures == []
+
+
+POSE_BLOCK = {
+    "input": {"dtype": {"fp32": "float32", "fp16": "float32"}, "color_format": "rgb",
+              "normalization": {"mode": "custom", "mean": [1, 2, 3], "std": [4, 5, 6]},
+              "resize": {"method": "affine_person_crop", "crop_policy": {"expand_ratio": 1.25,
+                                                                          "maintain_aspect_ratio": True}}},
+    "sizes": {"m": {"input": {"resize": {"target_size": [256, 192]}},
+                    "onnx": {"precision_artifacts": {"fp32": {}, "fp16": {}}}},
+              "l": {"input": {"resize": {"compute_dtype": "float32"}},
+                    "onnx": {"precision_artifacts": {"fp32": {}}}}},
+}
+
+
+def test_family_modes_reads_each_block_the_defaults_and_the_presence_keys() -> None:
+    modes = ho.family_modes(POSE_BLOCK)
+    assert modes["resize.method"] == {"affine_person_crop"}
+    assert modes["resize.maintain_aspect_ratio"] == {True}
+    assert modes["normalization"] == {"custom"}  # the mode of a custom normalization
+    assert modes["dtype"] == {"float32"}  # each value of the precision mapping
+    assert modes["resize.compute_dtype"] == {"float32"}  # a sizes block adds its value
+    assert modes["precision"] == {"fp32", "fp16"}
+    assert modes["clamp_boxes"] == {True}  # the spec default
+    assert modes["normalization_by_precision"] == modes["score_field"] == {False}  # absent: not used
+    assert "box_scale" not in modes and "resize.pad_position" not in modes  # unknown: each value is used
+    assert ho.family_modes({"input": {"resize": {}}})["resize.compute_dtype"] == {"uint8"}
+    assert ho.family_modes({"input": {"normalization_by_precision": {"fp16": "none"}}})[
+        "normalization_by_precision"] == {True}
+
+
+def test_unused_modes_names_each_mode_that_the_model_does_not_use() -> None:
+    modes = {"resize.pad_position": frozenset({"top_left"}), "resize.rounding": frozenset({"half_up"}),
+             "resize.method": frozenset({"letterbox"}), "normalization": frozenset({"none"}),
+             "normalization_by_precision": frozenset({False}), "color_format": frozenset({"bgr"})}
+    used = {"params": {"target_size": [640, 640], "pad_position": "top_left", "rounding": "half_up"}}
+    assert ho.unused_modes("pre.resize.letterbox", used, modes) == []
+    centre = {"params": {"target_size": [8, 8], "pad_position": "center", "rounding": "half_even"}}
+    assert ho.unused_modes("pre.resize.letterbox", centre, modes) == [
+        "pad_position center (model: top_left)", "rounding half_even (model: half_up)"]
+    assert ho.unused_modes("pre.resize.letterbox", centre, None) == []  # no modes: each case is used
+    override = {"params": {"normalization": {"mode": "custom", "scale": 0.5},
+                           "normalization_by_precision": {"fp16": "none"}, "color_format": "bgr"}}
+    assert ho.unused_modes("pre.normalize", override, modes) == [
+        "normalization custom (model: none)", "normalization_by_precision present (model: absent)"]
+    nested = {"params": {"iou_threshold": 0.5, "class_agnostic": True, "resize": {"method": "none"}}}
+    # class_agnostic is not in the modes (unknown), so only the nested resize method is not used.
+    assert ho.unused_modes("post.det.selection.nms", nested, modes) == ["resize.method none (model: letterbox)"]
+    assert ho.unused_modes("post.pose.decode.simcc", centre, modes) == []  # a section with no mode parameter
+
+
+def test_a_not_used_case_does_not_run_and_does_not_block_the_run(tmp_path: Path) -> None:
+    params = {"target_size": [640, 640], "pad_position": "top_left", "rounding": "half_up"}
+    cases = [
+        _case("used", params, {"src_w": 1920, "src_h": 1080}, {"n_w": 640, "n_h": 360, "left": 0, "top": 0}),
+        # A wrong expect: the case would fail if it ran.
+        _case("centre", {**params, "pad_position": "center"}, {"src_w": 1920, "src_h": 1080},
+              {"n_w": 1, "n_h": 1, "left": 0, "top": 0}),
+    ]
+    _vector_file(tmp_path, "pre.resize.letterbox", cases)
+    modes = {"resize.pad_position": frozenset({"top_left"}), "resize.rounding": frozenset({"half_up"})}
+    result = ho.run_vectors(["pre.resize.letterbox"], spec_root=tmp_path, resize_method="letterbox", modes=modes)
+    assert result.runs[0]["cases"] == {"used": "pass", "centre": "not used"}
+    assert result.runs[0]["result"] == "pass"
+    assert result.failures == []
+    assert result.not_used == ["pre.resize.letterbox centre: pad_position center (model: top_left)"]
+    # A used case that fails still fails the run.
+    modes["resize.pad_position"] = frozenset({"top_left", "center"})
+    result = ho.run_vectors(["pre.resize.letterbox"], spec_root=tmp_path, resize_method="letterbox", modes=modes)
+    assert result.runs[0]["cases"] == {"used": "pass", "centre": "fail"} and result.runs[0]["result"] == "fail"
+
+
+def test_yolox_person_modes_come_from_its_family_block() -> None:
+    import yolox_person
+
+    adapter = yolox_person.ADAPTER
+    artifacts = [{"identity": identity, "batch": 3, "precision": precision, "sha256": "0" * 64,
+                  "path": Path(f"{adapter.artifact_stem(identity, 3, precision)}.onnx"),
+                  "output_shapes": [[3, 1, 4], [3, 1]]}
+                 for identity in adapter.identities() for precision in adapter.precisions]
+    modes = ho.family_modes(adapter.sidecar(artifacts))
+    assert modes["resize.method"] == {"letterbox"}
+    assert modes["resize.pad_position"] == {"top_left"} and modes["resize.rounding"] == {"half_up"}
+    assert modes["normalization"] == {"none"} and modes["color_format"] == {"bgr"} and modes["dtype"] == {"float32"}
+    assert modes["box_scale"] == {"pixel"} and modes["clamp_boxes"] == {False}
+    assert modes["score_field"] == modes["class_field"] == {False}
+
+
+def test_a_family_block_without_modes_runs_each_case_and_is_an_error(
+        world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ho, "model_modes", lambda adapter, exports_root: (None, "no valid artifacts of batch 3"))
+    status, lines, _fake = world.run()
+    assert status == 1
+    assert any("cannot read the modes of the family block (no valid artifacts of batch 3)" in line for line in lines)
+    runs = yaml.safe_load((world.folder / "payload" / "vector-runs.yaml").read_text(encoding="utf-8"))
+    normalize = next(run for run in runs["runs"] if run["section"] == "pre.normalize")
+    assert normalize["cases"] == {"imagenet-bgr": "pass", "unit-float-rgb": "pass"}
 
 
 def test_vector_runs_text_has_the_payload_form() -> None:
