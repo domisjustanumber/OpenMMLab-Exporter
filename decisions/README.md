@@ -60,6 +60,7 @@ These entries are `accepted` or `evidence`.
 | [EC75](entries/EC75-sidecar-license-block.md) | yolox and rtmw write the skellytracker SE3Y `license` block after `role`; check of `V-common.license-1` to `-7` with SPDX list `v3.29.0`; 5 rtmw unknowns | accepted |
 | [8QD0](entries/8QD0-yolox-and-rtmw-only-0039-ids-in-sidecar.md) | Only yolox and rtmw get sidecar work, the other four are deferred; the 0039 ids are the sidecar values; rtmw T4b `exact`; supersedes N19R | accepted |
 | [RVA4](entries/RVA4-exporter-guide-block-and-not-used-cases.md) | `AGENTS.md` holds the exporter guide block (skellytracker `42358a3`); `--handover` writes `not used` for a case of a mode that the family does not use | accepted |
+| [WRM2](entries/WRM2-affine-crop-rotated-evidence.md) | Rotated crop of skellytracker G3FA: mmpose v1.3.2 `M` (203840/203840) and crop (784/784) bit for bit; rotation 0 as landed; RTMW control passes | evidence |
 
 ### Proposed
 
