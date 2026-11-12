@@ -39,7 +39,6 @@ These entries are `accepted` or `evidence`.
 | [0052](entries/0052-hand-handedness-upstream.md) | The MediaPipe hand label `Right` names the right hand of the person in an image that is not mirrored (upstream `HandLandmarker` +0.861 / −0.862) | evidence |
 | [0054](entries/0054-rtmpose-halpe26-export-only.md) | `rtmpose-halpe26` (7 sizes, `--pose`) is export only; no sidecar; configs change only on line 1; the `m-384` config keeps `petrel` | accepted |
 | [0055](entries/0055-dwpose-wholebody133-ubody-export-only.md) | `dwpose-wholebody133-ubody` (5 sizes, `--pose`) is export only; no sidecar; display name `DWPose WholeBody` | accepted |
-| [0059](entries/0059-yolox-person-onnx-sdk-parity.md) | The 36 `yolox-person` artifacts match the rtmlib and skellytracker `onnx_sdk` graphs: fp32 within 6e-6 score and 0.0022 px; fp16 within one anchor per image | evidence |
 | [0060](entries/0060-rtmo-masked-score.md) | RTMO keeps the in-graph NMS; the host step `onnx_convert.masked_score` puts the masked score in `dets`; the host NMS cut and a capped cut are rejected | accepted |
 | [YA3F](entries/YA3F-decision-log-agents-md-and-private-data.md) | Decision log and its rules; `AGENTS.md` holds the instructions; `plans/` is local; no private data (the kit entry 0001 of skellytracker) | accepted |
 | [29WB](entries/29WB-kit-migration.md) | Kit migration: the log in `decisions/entries/`; old numbers stay; one script path repair; the D rows that later entries changed; supersedes 0038 | accepted |
@@ -56,7 +55,6 @@ These entries are `accepted` or `evidence`.
 | [36VX](entries/36VX-fp16-no-value-info.md) | fp16 conversion removes `value_info` as its last step; `FP16_CONVERSION_VERSION` 2 in `metadata_props`; an older fp16 is converted again | accepted |
 | [Y7JK](entries/Y7JK-yolox-person-argmax-score.md) | `yolox-person` (HumanArt YOLOX n to x) is export only; class-0 cut, then `onnx_convert.argmax_score`: 0 unless class 0 is the argmax; `nmscut1-class1-argmax1` | accepted |
 | [HJF1](entries/HJF1-host-adopts-landed-spec-text.md) | The host follows the landed crop (float32 `M`), SimCC and normalize text; every numeric vector case passes; int8 input refused; supersedes H1EF | accepted |
-| [TB5R](entries/TB5R-verification-batches-1-2-6-evidence.md) | `static-batch-v1` passes V3 and V5 at N = 1, 2 and 6 on all yolox and rtmw sizes (66/66, diff 0.0); evidence of the 1, 2, 3, 6 proposal | evidence |
 | [EC75](entries/EC75-sidecar-license-block.md) | yolox and rtmw write the skellytracker SE3Y `license` block after `role`; check of `V-common.license-1` to `-7` with SPDX list `v3.29.0`; 5 rtmw unknowns | accepted |
 | [8QD0](entries/8QD0-yolox-and-rtmw-only-0039-ids-in-sidecar.md) | Only yolox and rtmw get sidecar work, the other four are deferred; the 0039 ids are the sidecar values; rtmw T4b `exact`; supersedes N19R | accepted |
 | [RVA4](entries/RVA4-exporter-guide-block-and-not-used-cases.md) | `AGENTS.md` holds the exporter guide block (skellytracker `42358a3`); `--handover` writes `not used` for a case of a mode that the family does not use | accepted |

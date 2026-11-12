@@ -1,6 +1,6 @@
 # TB5R — Batch-conversion evidence at the target batches 1, 2 and 6
 
-**Status:** evidence, 2026-11-06 (user).
+**Status:** evidence, 2026-11-06 (user); used by [Z6J3](Z6J3-verification-batches-1-2-3-6.md), 2026-11-12 (main).
 
 ## Decision
 

@@ -1,6 +1,6 @@
 # 0059 — `yolox-person` artifacts against the `onnx_sdk` graphs of rtmlib and skellytracker
 
-**Status:** evidence, 2026-10-28 (limits confirmed by the user, 2026-10-28) · **Script:**
+**Status:** evidence, 2026-10-28 (limits confirmed by the user, 2026-10-28); used by [Y7JK](Y7JK-yolox-person-argmax-score.md), 2026-11-12 (main) · **Script:**
 `scripts/yolox_onnx_sdk_parity.py parity` (SHA-256 `90fd9ec295b317fd34330e3bb82fe3087eee75cf532f0ed4d3ebd4c8c7dce4f9`,
 the file of this commit) · **Data:** 12 COCO val2017 images, the 36 artifacts of
 [0058](0058-yolox-person-export-only.md), the six `onnx_sdk` zips (hashes in 0058).
