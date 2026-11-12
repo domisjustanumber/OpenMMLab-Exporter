@@ -1,4 +1,4 @@
-"""Host SimCC decode of the sidecar 2.0.0 spec (``post.pose.decode.simcc``).
+"""Host SimCC decode of the sidecar 2.0.0 spec (``post.keypoint.decode.simcc``).
 
 This module decodes the ``simcc_x`` and ``simcc_y`` outputs of a top-down pose model into
 keypoints in the model-input pixels of the crop. It uses NumPy only. It does not import ``cv2``
@@ -82,7 +82,7 @@ def _raw(simcc: ArrayLike, name: str) -> NDArray[np.float32]:
 
 
 def decode_simcc(simcc_x: ArrayLike, simcc_y: ArrayLike, input_hw: Sequence[int]) -> SimccDecode:
-    """Decode one batch of SimCC outputs (``post.pose.decode.simcc``, Behaviour).
+    """Decode one batch of SimCC outputs (``post.keypoint.decode.simcc``, Behaviour).
 
     ``input_hw`` is ``[height, width]`` of the model input. ``simcc_x`` and ``simcc_y`` must have
     the same N and K. The function raises ``ValueError`` when the shapes do not agree.

@@ -111,16 +111,18 @@ artifacts. The values:
   `resize` letterbox with `pad_position: top_left`, `rounding: half_up`, `pad_value: 114` and
   `interpolation: linear`.
 - `outputs`: `boxes` (`[-1, -1, 4]`, semantic `boxes`) and `scores` (`[-1, -1]`, semantic `scores`).
-- `decode`: `selection: nms`, xyxy boxes in pixels, `class_id_base: 0`, `person_class_id: 0`,
-  `is_person_only: true`, `confidence_threshold_default: 0.7`, `clamp_boxes: false` and
-  `nms: {iou_threshold: 0.65, score_threshold: 0.01, class_agnostic: false}`. There is no
-  `min_box_size` and no `post_nms_top_k`.
+- `object.classes`: `[person]`. The graph keeps only head class 0 (decision 0058), so the model has
+  one class with the class index 0 and no class source.
+- `object.decode`: `selection: nms`, xyxy boxes with `box_space: pixel`, `min_score: 0.7`,
+  `clamp_boxes: false` and `nms: {iou_threshold: 0.65, score_threshold: 0.01, class_agnostic: false}`.
+  There is no `keep_classes`, no `min_box_size` and no `post_nms_top_k`. The names follow
+  skellytracker ADR-88WQ ([ADR-V0K7](../decisions/entries/V0K7-sidecar-vocabulary-in-writers-and-host.md)).
 - `sizes`: `n`, `t`, `s`, `m`, `l` and `x`, in the size-rank order. Each size has `input.shape`,
   `input.resize.target_size`, `onnx.precision_artifacts` and `onnx.output_shapes`.
 
 The decode values come from the upstream `YOLOXHead` of mmdet 3.3.0. `_bbox_post_process` does not
-clip the boxes, and it has no minimum box size and no cap after the NMS. `confidence_threshold_default`
-is the spec default and a host value. The upstream has no such value.
+clip the boxes, and it has no minimum box size and no cap after the NMS. `min_score` is the spec
+default and a host value. The upstream has no such value.
 
 `SIDECAR_SECTIONS` of `adapter.py` names the spec sections of the sidecar. `--handover` uses them for
 the vector runs ([ADR-Z6J3](../decisions/entries/Z6J3-verification-batches-1-2-3-6.md)).

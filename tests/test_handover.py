@@ -28,8 +28,8 @@ FIELD_KEYS = ["bundle_format", "kind", "name", "contributor", "source_commit", "
               "verdict", "batch_conversion", "batch_conversion_reason", "batch_forced", "batch_forced_reason",
               "no_static_reason", "external"]
 EXTERNAL_KEYS = {"path", "role", "size", "batch", "precision", "published"}
-SECTIONS = ["format.versioning", "pre.resize.letterbox", "pre.normalize", "post.det.decode",
-            "post.det.selection.top_k"]
+SECTIONS = ["format.versioning", "pre.resize.letterbox", "pre.normalize", "post.object.decode",
+            "post.object.selection.top_k"]
 
 LETTERBOX_VECTORS = """\
 section: pre.resize.letterbox
@@ -80,7 +80,7 @@ cases:
 """
 
 DATA_ONLY_VECTORS = """\
-section: post.det.decode
+section: post.object.decode
 tolerance: 0.00001
 unverified: "test copy"
 cases:
@@ -88,11 +88,11 @@ cases:
     function: none
     params: {}
     input: {sidecar: {decode: {selection: nms}}}
-    expect: {failed: [V-post.det.decode-9]}
+    expect: {failed: [V-post.object.decode-9]}
 """
 
 TOP_K_VECTORS = """\
-section: post.det.selection.top_k
+section: post.object.selection.top_k
 tolerance: 0.00001
 unverified: "test copy"
 cases:
@@ -154,7 +154,7 @@ class World:
         self.vectors = self.spec / "specs" / "model-sidecar" / "vectors"
         self.vectors.mkdir(parents=True)
         for name, text in (("pre.resize.letterbox", LETTERBOX_VECTORS), ("pre.normalize", NORMALIZE_VECTORS),
-                           ("post.det.decode", DATA_ONLY_VECTORS), ("post.det.selection.top_k", TOP_K_VECTORS)):
+                           ("post.object.decode", DATA_ONLY_VECTORS), ("post.object.selection.top_k", TOP_K_VECTORS)):
             (self.vectors / f"{name}.yaml").write_bytes(text.encode("utf-8"))
         self.coco = make_dataset(tmp_path / "data")
         self.adapter = HandoverAdapter(Settings())
@@ -233,11 +233,11 @@ def test_run_writes_every_step_for_a_converting_family(world: World) -> None:
                            ("pre.resize.letterbox", "onnx_runtime/preprocess.py::letterbox"),
                            ("pre.resize.letterbox", "onnx_runtime/unprojection.py::inverse_points"),
                            ("pre.normalize", "onnx_runtime/preprocess.py::make_normalizer"),
-                           ("post.det.decode", "none")]
+                           ("post.object.decode", "none")]
     assert all(set(run) == {"section", "function", "vectors_sha256", "cases", "result"} for run in runs["runs"])
     assert keyed["format.versioning", "none"]["result"] == "no vectors"
     # A vector file with validator cases only also gets a no vectors run (skellytracker, 2026-11-09).
-    assert keyed["post.det.decode", "none"] == {"section": "post.det.decode", "function": "none",
+    assert keyed["post.object.decode", "none"] == {"section": "post.object.decode", "function": "none",
                                                 "vectors_sha256": None, "cases": None, "result": "no vectors"}
     letterbox_run = keyed["pre.resize.letterbox", "onnx_runtime/preprocess.py::letterbox"]
     inverse_run = keyed["pre.resize.letterbox", "onnx_runtime/unprojection.py::inverse_points"]
@@ -255,8 +255,8 @@ def test_run_writes_every_step_for_a_converting_family(world: World) -> None:
             "pad_position center (model: top_left)") in lines
     assert ("fake-det: vector runs: not used: pre.normalize unit-float-rgb: normalization unit_float "
             "(model: imagenet); color_format rgb (model: bgr)") in lines
-    assert any("post.det.decode: the vector file has no numeric case" in line for line in lines)
-    assert any("post.det.selection.top_k: the vector file has 1 numeric cases, but no host function" in line
+    assert any("post.object.decode: the vector file has no numeric case" in line for line in lines)
+    assert any("post.object.selection.top_k: the vector file has 1 numeric cases, but no host function" in line
                for line in lines)
     assert not any("vector runs: fail:" in line for line in lines)
 
@@ -500,7 +500,7 @@ def test_select_images_takes_the_lowest_ids_with_a_non_crowd_person(tmp_path: Pa
 
 def test_preprocess_image_uses_the_affine_crop_for_affine_person_crop() -> None:
     image = np.arange(40 * 30 * 3, dtype=np.uint8).reshape(40, 30, 3)
-    resize = {"method": "affine_person_crop", "interpolation": "linear",
+    resize = {"method": "affine_crop", "interpolation": "linear",
               "crop_policy": {"expand_ratio": 1.25, "maintain_aspect_ratio": True, "pad_value": 0}}
     spec = {"height": 32, "width": 24, "resize": resize, "normalization": "imagenet_rgb", "color_format": "rgb"}
     tensor = ho.preprocess_image(image, (2, 3, 20, 35), spec)
@@ -519,7 +519,7 @@ def test_preprocess_image_uses_the_affine_crop_for_affine_person_crop() -> None:
 
 def test_preprocess_image_gives_the_compute_dtype_to_the_normalizer(monkeypatch: pytest.MonkeyPatch) -> None:
     image = np.arange(40 * 30 * 3, dtype=np.uint8).reshape(40, 30, 3)
-    resize = {"method": "affine_person_crop", "interpolation": "linear", "crop_policy": {"expand_ratio": 1.25}}
+    resize = {"method": "affine_crop", "interpolation": "linear", "crop_policy": {"expand_ratio": 1.25}}
     spec = {"height": 32, "width": 24, "resize": resize, "normalization": "imagenet_rgb", "color_format": "rgb"}
     seen: list[Any] = []
 
@@ -623,8 +623,8 @@ def test_affine_cases_run_through_the_host_crop(tmp_path: Path) -> None:
               {"source_xy": [201, 250]}, "inverse"),
         _case("unknown-function", params, {"bbox_xyxy": [100, 50, 300, 450]}, {"x": 1}, "rotate"),
     ]
-    _vector_file(tmp_path, "pre.resize.affine_person_crop", cases, 0.0001)
-    result = ho.run_vectors(["pre.resize.affine_person_crop"], spec_root=tmp_path, resize_method=None)
+    _vector_file(tmp_path, "pre.resize.affine_crop", cases, 0.0001)
+    result = ho.run_vectors(["pre.resize.affine_crop"], spec_root=tmp_path, resize_method=None)
     runs = {run["function"]: run for run in result.runs}
     assert list(runs) == ["onnx_runtime/preprocess.py::affine_crop_geometry",
                           "onnx_runtime/preprocess.py::unproject_affine",
@@ -635,7 +635,7 @@ def test_affine_cases_run_through_the_host_crop(tmp_path: Path) -> None:
     assert runs["onnx_runtime/preprocess.py::unproject_affine"]["cases"] == {
         "tall-box-grows-width-inverse": "pass", "wrong-expect": "fail"}
     assert runs["onnx_runtime/preprocess.py::affine_person_crop"] == {
-        "section": "pre.resize.affine_person_crop", "function": "onnx_runtime/preprocess.py::affine_person_crop",
+        "section": "pre.resize.affine_crop", "function": "onnx_runtime/preprocess.py::affine_person_crop",
         "vectors_sha256": runs["onnx_runtime/preprocess.py::unproject_affine"]["vectors_sha256"],
         "cases": {"scalar-pad-fills-each-channel": "pass"}, "result": "pass"}
     assert [run["result"] for run in result.runs] == ["fail", "fail", "pass"]
@@ -645,77 +645,80 @@ def test_affine_cases_run_through_the_host_crop(tmp_path: Path) -> None:
                and line.endswith("(run: onnx_runtime/preprocess.py::affine_crop_geometry)") for line in result.failures)
 
 
-NMS_BASE = {"iou_threshold": 0.5, "score_threshold": 0.05, "confidence_threshold_default": 0}
-NMS_FIELDS = ["x1", "y1", "x2", "y2", "score", "class_id"]
+NMS_BASE = {"classes": ["person"], "iou_threshold": 0.5, "score_threshold": 0.05, "min_score": 0}
+NMS_FIELDS = ["x1", "y1", "x2", "y2", "score", "class_index"]
 LETTERBOX_512 = {"method": "letterbox", "target_size": [512, 512], "pad_position": "center", "rounding": "half_even"}
 
 
 def test_nms_cases_run_through_the_host_decoder(tmp_path: Path) -> None:
-    # Copies of cases of vectors/post.det.selection.nms.yaml (skellytracker 8351b7f), with their ids.
-    person = {**NMS_BASE, "is_person_only": True}
+    # Copies of cases of vectors/post.object.selection.nms.yaml (skellytracker 139d965), with their ids.
+    person = NMS_BASE
     cases = [
         _case("suppress-overlap-and-threshold", {**person, "class_agnostic": False},
               {"boxes": [[0, 0, 10, 10], [1, 1, 11, 11], [20, 20, 30, 30], [0, 0, 10, 10]],
                "scores": [0.9, 0.8, 0.7, 0.04]},
-              {"kept_rows": [0, 2], "scores": [0.9, 0.7], "class_ids": [0, 0],
+              {"kept_rows": [0, 2], "scores": [0.9, 0.7], "class_indices": [0, 0],
                "boxes_xyxy": [[0, 0, 10, 10], [20, 20, 30, 30]], "boxes_space": "model_input"}),
         _case("class-agnostic-suppresses-across-classes",
-              {**NMS_BASE, "score_field": "score", "class_field": "class_id", "class_agnostic": True},
+              {**NMS_BASE, "classes": ["person", "car"], "score_field": "score", "class_field": "class_index",
+               "class_agnostic": True},
               {"fields": NMS_FIELDS, "rows": [[0, 0, 10, 10, 0.875, 0], [0, 0, 10, 10, 0.75, 1]]},
-              {"kept_rows": [0], "scores": [0.875], "class_ids": [0], "boxes_xyxy": [[0, 0, 10, 10]],
+              {"kept_rows": [0], "scores": [0.875], "class_indices": [0], "boxes_xyxy": [[0, 0, 10, 10]],
                "boxes_space": "model_input"}),
-        _case("class-id-base",
-              {**NMS_BASE, "score_field": "score", "class_field": "class_id", "class_id_base": 1,
-               "person_class_id": 1},
+        _case("class-is-the-model-class-index",
+              {**NMS_BASE, "classes": ["person", "car", "bicycle"], "score_field": "score",
+               "class_field": "class_index"},
               {"fields": NMS_FIELDS, "rows": [[0, 0, 8, 8, 0.75, 0], [10, 0, 18, 8, 0.5, 2]]},
-              {"kept_rows": [0, 1], "scores": [0.75, 0.5], "class_ids": [1, 3],
+              {"kept_rows": [0, 1], "scores": [0.75, 0.5], "class_indices": [0, 2],
                "boxes_xyxy": [[0, 0, 8, 8], [10, 0, 18, 8]], "boxes_space": "model_input"}),
-        _case("no-class-source-uses-person-class-id", {**person, "person_class_id": 2},
-              {"boxes": [[0, 0, 8, 8], [10, 0, 18, 8]], "scores": [0.75, 0.5]},
-              {"kept_rows": [0, 1], "scores": [0.75, 0.5], "class_ids": [2, 2],
-               "boxes_xyxy": [[0, 0, 8, 8], [10, 0, 18, 8]], "boxes_space": "model_input"}),
+        _case("class-filter-comes-before-nms",
+              {**NMS_BASE, "classes": ["person", "car"], "score_field": "score", "class_field": "class_index",
+               "class_agnostic": True, "keep_classes": ["person"]},
+              {"fields": NMS_FIELDS, "rows": [[0, 0, 10, 10, 0.9, 1], [0, 0, 10, 10, 0.8, 0]]},
+              {"kept_rows": [1], "scores": [0.8], "class_indices": [0], "boxes_xyxy": [[0, 0, 10, 10]],
+               "boxes_space": "model_input"}),
         _case("box-format-cxcywh", {**person, "box_format": "cxcywh"},
               {"boxes": [[6, 5, 12, 10], [10, 5, 12, 10]], "scores": [0.75, 0.5]},
-              {"kept_rows": [0, 1], "scores": [0.75, 0.5], "class_ids": [0, 0],
+              {"kept_rows": [0, 1], "scores": [0.75, 0.5], "class_indices": [0, 0],
                "boxes_xyxy": [[0, 0, 12, 10], [4, 0, 16, 10]], "boxes_space": "model_input"}),
         _case("size-filter-comes-after-post-nms-top-k",
               {**person, "post_nms_top_k": 2, "min_box_size": 10, "input_size": [100, 100],
                "resize": {"method": "none"}},
               {"src_w": 100, "src_h": 100, "boxes": [[0, 0, 10, 10], [50, 50, 70, 70], [20, 0, 40, 20]],
                "scores": [0.9, 0.8, 0.7]},
-              {"kept_rows": [1], "scores": [0.8], "class_ids": [0], "boxes_xyxy": [[50, 50, 70, 70]],
+              {"kept_rows": [1], "scores": [0.8], "class_indices": [0], "boxes_xyxy": [[50, 50, 70, 70]],
                "boxes_space": "source"}),
         _case("nms-comes-before-the-clamp", {**person, "input_size": [100, 100], "resize": {"method": "none"}},
               {"src_w": 100, "src_h": 100, "boxes": [[-20, 0, 10, 10], [0, 0, 10, 10]], "scores": [0.9, 0.8]},
-              {"kept_rows": [0, 1], "scores": [0.9, 0.8], "class_ids": [0, 0],
+              {"kept_rows": [0, 1], "scores": [0.9, 0.8], "class_indices": [0, 0],
                "boxes_xyxy": [[0, 0, 10, 10], [0, 0, 10, 10]], "boxes_space": "source"}),
         _case("size-filter-uses-source-pixels",
               {**person, "min_box_size": 100, "input_size": [512, 512], "resize": LETTERBOX_512},
               {"src_w": 1920, "src_h": 1080, "boxes": [[100, 150, 200, 250], [300, 150, 330, 200]],
                "scores": [0.9, 0.8]},
-              {"kept_rows": [0, 1], "scores": [0.9, 0.8], "class_ids": [0, 0],
+              {"kept_rows": [0, 1], "scores": [0.9, 0.8], "class_indices": [0, 0],
                "boxes_xyxy": [[375, 142.5, 750, 517.5], [1125, 142.5, 1237.5, 330]], "boxes_space": "source"}),
         # Two test-only cases: a parameter that the host does not have, and a wrong expect.
         _case("unknown-parameter", {**person, "soft_nms": True}, {"boxes": [[0, 0, 8, 8]], "scores": [0.9]},
               {"kept_rows": [0]}),
-        _case("wrong-class-id", person, {"boxes": [[0, 0, 8, 8]], "scores": [0.9]},
-              {"kept_rows": [0], "scores": [0.9], "class_ids": [1], "boxes_xyxy": [[0, 0, 8, 8]],
+        _case("wrong-class-index", person, {"boxes": [[0, 0, 8, 8]], "scores": [0.9]},
+              {"kept_rows": [0], "scores": [0.9], "class_indices": [1], "boxes_xyxy": [[0, 0, 8, 8]],
                "boxes_space": "model_input"}),
     ]
-    run, result = _outcomes(tmp_path, "post.det.selection.nms", cases, tolerance=0.00001)
+    run, result = _outcomes(tmp_path, "post.object.selection.nms", cases, tolerance=0.00001)
     assert run["function"] == "onnx_runtime/decode_nms.py::NmsDecoder" and len(result.runs) == 1
     assert run["cases"] == {**{case["id"]: "pass" for case in cases[:-2]}, "unknown-parameter": "fail",
-                            "wrong-class-id": "fail"}
+                            "wrong-class-index": "fail"}
     assert any("unknown-parameter: cannot express: the host has no parameter soft_nms" in line
                for line in result.failures)
-    assert any("wrong-class-id: got" in line for line in result.failures)
+    assert any("wrong-class-index: got" in line for line in result.failures)
 
 
 def test_unprojection_cases_route_points_boxes_and_the_size_filter(tmp_path: Path) -> None:
     # Copies of cases of vectors/post.unprojection.yaml (skellytracker 8351b7f), with their ids.
     letterbox_resize = {"method": "letterbox", "target_size": [640, 640], "pad_position": "center",
                         "rounding": "half_even"}
-    affine_resize = {"method": "affine_person_crop", "target_size": [256, 192], "expand_ratio": 1,
+    affine_resize = {"method": "affine_crop", "target_size": [256, 192], "expand_ratio": 1,
                      "maintain_aspect_ratio": True}
     box = {"scale": "pixel", "input_size": [640, 640], "resize": letterbox_resize}
     cases = [
@@ -764,7 +767,7 @@ def test_unprojection_cases_route_points_boxes_and_the_size_filter(tmp_path: Pat
          {"box-width-above-min-box-size-is-kept": "pass", "box-min-box-size-after-the-clamp": "pass"}, "pass"),
     ]
     # The case selects the host function, not the resize method of the family.
-    for method in ("affine_person_crop", "letterbox"):
+    for method in ("affine_crop", "letterbox"):
         result = ho.run_vectors(["post.unprojection"], spec_root=tmp_path, resize_method=method)
         assert [(run["function"], run["cases"], run["result"]) for run in result.runs] == expected
         assert result.failures == []
@@ -849,7 +852,7 @@ def test_normalize_cases_take_the_compute_dtype_of_resize(tmp_path: Path) -> Non
 
 
 def test_simcc_cases_run_through_the_host_decode(tmp_path: Path) -> None:
-    # Copies of cases of vectors/post.pose.decode.simcc.yaml (skellytracker 0631470), with their ids.
+    # Copies of cases of vectors/post.keypoint.decode.simcc.yaml (skellytracker 0631470), with their ids.
     target = {"target_size": [4, 3]}
     nan = float("nan")
     cases = [
@@ -868,7 +871,7 @@ def test_simcc_cases_run_through_the_host_decode(tmp_path: Path) -> None:
         _case("unknown-function", target, {"simcc_x": [[[0, 1]]], "simcc_y": [[[0, 1]]]}, {"bins": [[[1, 1]]]},
               "softmax"),
     ]
-    run, result = _outcomes(tmp_path, "post.pose.decode.simcc", cases, tolerance=0.000001)
+    run, result = _outcomes(tmp_path, "post.keypoint.decode.simcc", cases, tolerance=0.000001)
     assert len(result.runs) == 1 and run["function"] == "onnx_runtime/simcc.py::decode_simcc"
     # The error case is not a host run.
     assert run["cases"] == {"score-is-the-y-peak": "pass", "nan-in-x-gives-a-nan-score": "pass",
@@ -882,8 +885,8 @@ def test_simcc_cases_run_through_the_host_decode(tmp_path: Path) -> None:
 
 
 def test_a_section_without_a_vector_file_has_no_vectors(tmp_path: Path) -> None:
-    result = ho.run_vectors(["post.pose.decode.simcc"], spec_root=tmp_path, resize_method=None)
-    assert result.runs == [{"section": "post.pose.decode.simcc", "function": "none", "vectors_sha256": None,
+    result = ho.run_vectors(["post.keypoint.decode.simcc"], spec_root=tmp_path, resize_method=None)
+    assert result.runs == [{"section": "post.keypoint.decode.simcc", "function": "none", "vectors_sha256": None,
                             "cases": None, "result": "no vectors"}]
     assert result.not_run == [] and result.failures == []
 
@@ -891,7 +894,7 @@ def test_a_section_without_a_vector_file_has_no_vectors(tmp_path: Path) -> None:
 POSE_BLOCK = {
     "input": {"dtype": {"fp32": "float32", "fp16": "float32"}, "color_format": "rgb",
               "normalization": {"mode": "custom", "mean": [1, 2, 3], "std": [4, 5, 6]},
-              "resize": {"method": "affine_person_crop", "crop_policy": {"expand_ratio": 1.25,
+              "resize": {"method": "affine_crop", "crop_policy": {"expand_ratio": 1.25,
                                                                           "maintain_aspect_ratio": True}}},
     "sizes": {"m": {"input": {"resize": {"target_size": [256, 192]}},
                     "onnx": {"precision_artifacts": {"fp32": {}, "fp16": {}}}},
@@ -902,7 +905,7 @@ POSE_BLOCK = {
 
 def test_family_modes_reads_each_block_the_defaults_and_the_presence_keys() -> None:
     modes = ho.family_modes(POSE_BLOCK)
-    assert modes["resize.method"] == {"affine_person_crop"}
+    assert modes["resize.method"] == {"affine_crop"}
     assert modes["resize.maintain_aspect_ratio"] == {True}
     assert modes["normalization"] == {"custom"}  # the mode of a custom normalization
     assert modes["dtype"] == {"float32"}  # each value of the precision mapping
@@ -910,7 +913,7 @@ def test_family_modes_reads_each_block_the_defaults_and_the_presence_keys() -> N
     assert modes["precision"] == {"fp32", "fp16"}
     assert modes["clamp_boxes"] == {True}  # the spec default
     assert modes["normalization_by_precision"] == modes["score_field"] == {False}  # absent: not used
-    assert "box_scale" not in modes and "resize.pad_position" not in modes  # unknown: each value is used
+    assert "box_space" not in modes and "resize.pad_position" not in modes  # unknown: each value is used
     assert ho.family_modes({"input": {"resize": {}}})["resize.compute_dtype"] == {"uint8"}
     assert ho.family_modes({"input": {"normalization_by_precision": {"fp16": "none"}}})[
         "normalization_by_precision"] == {True}
@@ -932,8 +935,8 @@ def test_unused_modes_names_each_mode_that_the_model_does_not_use() -> None:
         "normalization custom (model: none)", "normalization_by_precision present (model: absent)"]
     nested = {"params": {"iou_threshold": 0.5, "class_agnostic": True, "resize": {"method": "none"}}}
     # class_agnostic is not in the modes (unknown), so only the nested resize method is not used.
-    assert ho.unused_modes("post.det.selection.nms", nested, modes) == ["resize.method none (model: letterbox)"]
-    assert ho.unused_modes("post.pose.decode.simcc", centre, modes) == []  # a section with no mode parameter
+    assert ho.unused_modes("post.object.selection.nms", nested, modes) == ["resize.method none (model: letterbox)"]
+    assert ho.unused_modes("post.keypoint.decode.simcc", centre, modes) == []  # a section with no mode parameter
 
 
 def test_a_not_used_case_does_not_run_and_does_not_block_the_run(tmp_path: Path) -> None:
@@ -969,8 +972,8 @@ def test_yolox_person_modes_come_from_its_family_block() -> None:
     assert modes["resize.method"] == {"letterbox"}
     assert modes["resize.pad_position"] == {"top_left"} and modes["resize.rounding"] == {"half_up"}
     assert modes["normalization"] == {"none"} and modes["color_format"] == {"bgr"} and modes["dtype"] == {"float32"}
-    assert modes["box_scale"] == {"pixel"} and modes["clamp_boxes"] == {False}
-    assert modes["score_field"] == modes["class_field"] == {False}
+    assert modes["box_space"] == {"pixel"} and modes["clamp_boxes"] == {False}
+    assert modes["score_field"] == modes["class_field"] == modes["keep_classes"] == {False}
 
 
 def test_a_family_block_without_modes_runs_each_case_and_is_an_error(
@@ -998,7 +1001,7 @@ def test_vector_runs_text_has_the_payload_form() -> None:
 SECTION_ID = re.compile(r"(format|common|pre|post)\.[a-z_]+(\.[a-z_]+)*")
 
 
-@pytest.mark.parametrize("package, method", [("yolox_person", "letterbox"), ("rtmw", "affine_person_crop")])
+@pytest.mark.parametrize("package, method", [("yolox_person", "letterbox"), ("rtmw", "affine_crop")])
 def test_the_2_0_0_writers_supply_the_hand_over_hook(package: str, method: str) -> None:
     import importlib
 
@@ -1017,8 +1020,8 @@ RESIZE_SECTION_METHODS = {
     "pre.resize.stretch": {"stretch"},
     "pre.resize.fit": {"fit"},
     "pre.resize.none": {"none"},
-    "pre.resize.affine_person_crop": {"affine_person_crop"},
-    "pre.resize.interpolation": {"letterbox", "stretch", "fit", "affine_person_crop"},
+    "pre.resize.affine_crop": {"affine_crop"},
+    "pre.resize.interpolation": {"letterbox", "stretch", "fit", "affine_crop"},
 }
 """A copy of the ``input.resize.method=<m>`` selectors in the front matter of the ``pre/`` section files."""
 

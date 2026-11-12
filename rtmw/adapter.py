@@ -45,17 +45,17 @@ SIDECAR_SECTIONS: tuple[str, ...] = (
     "common.input",
     "common.outputs",
     "common.license",
-    "pre.resize.affine_person_crop",
+    "pre.resize.affine_crop",
     "pre.resize.interpolation",
     "pre.normalize",
-    "post.pose.schema",
-    "post.pose.decode.simcc",
-    "post.overlay",
+    "post.keypoint.schema",
+    "post.keypoint.decode.simcc",
+    "post.keypoint.overlay",
     "post.unprojection",
 )
 """The spec sections of ``rtmw-wholebody133.yaml``, in the order of the spec section map (hand-over ``sections``).
 
-``pre.resize.interpolation`` is in the list. One of its selectors is ``input.resize.method=affine_person_crop``,
+``pre.resize.interpolation`` is in the list. One of its selectors is ``input.resize.method=affine_crop``,
 and the sidecar writes ``input.resize.interpolation``.
 """
 

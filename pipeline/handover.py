@@ -56,7 +56,9 @@ import yaml
 
 from onnx_runtime.decode_nms import NmsDecoder
 from onnx_runtime.preprocess import (
+    AFFINE_METHOD,
     affine_crop_geometry,
+    affine_crop_roi_geometry,
     affine_person_crop,
     letterbox,
     load_image_bgr,
@@ -315,7 +317,7 @@ def preprocess_image(image: np.ndarray, box_xyxy: Sequence[float], spec: Mapping
     """Return the CHW float32 tensor of one BGR image, as ``adapter.onnx_input`` declares the host code.
 
     The method of ``spec["resize"]`` selects the host function: ``letterbox`` or
-    ``affine_person_crop`` (with *box_xyxy*). Then ``make_normalizer(normalization, color_format)``
+    ``affine_crop`` (with *box_xyxy*). Then ``make_normalizer(normalization, color_format)``
     makes the tensor, with the ``compute_dtype`` of ``spec["resize"]`` (default ``uint8``). Raise
     :class:`HandoverError` for another method. ``letterbox`` resizes only in ``uint8``. Thus raise
     :class:`HandoverError` for ``letterbox`` with another ``compute_dtype``.
@@ -328,7 +330,7 @@ def preprocess_image(image: np.ndarray, box_xyxy: Sequence[float], spec: Mapping
         if compute_dtype != "uint8":
             raise HandoverError(f"the host letterbox resizes only in uint8, not compute_dtype {compute_dtype!r}")
         canvas, _meta = letterbox(image, target, resize)
-    elif method == "affine_person_crop":
+    elif method == AFFINE_METHOD:
         canvas, _meta = affine_person_crop(image, box_xyxy, target, resize, color_format=str(spec["color_format"]))
     else:
         raise HandoverError(f"the host has no preprocessing for input.resize.method {method!r}")
@@ -530,13 +532,15 @@ class HostFunctions:
         decode: Mapping[str, Any],
         *,
         fields: Sequence[str] | None = None,
+        classes: Sequence[Any] | None = None,
         input_hw: Sequence[int] | None = None,
     ) -> NmsDecoder:
-        """Return the CPU ``NmsDecoder`` of a decode block, a ``fields`` layout and a model input size."""
-        key = json.dumps([decode, None if fields is None else list(fields),
+        """Return the CPU ``NmsDecoder`` of a decode block, a ``fields`` layout, the classes and an input size."""
+        key = json.dumps([decode, None if fields is None else list(fields), None if classes is None else list(classes),
                           None if input_hw is None else list(input_hw)], sort_keys=True)
         if key not in self._decoders:
-            self._decoders[key] = NmsDecoder(decode, score_rank=2, fields=fields, input_hw=input_hw, provider="cpu")
+            self._decoders[key] = NmsDecoder(decode, score_rank=2, fields=fields, classes=classes, input_hw=input_hw,
+                                             provider="cpu")
         return self._decoders[key]
 
     @staticmethod
@@ -574,38 +578,46 @@ def letterbox_case(host: HostFunctions, function: str, params: Mapping[str, Any]
 
 def _affine_block(values: Mapping[str, Any]) -> dict[str, Any]:
     keys = ("expand_ratio", "maintain_aspect_ratio", "pad_value")
-    return {"method": "affine_person_crop", "crop_policy": {key: values[key] for key in keys if key in values}}
+    return {"method": AFFINE_METHOD, "crop_policy": {key: values[key] for key in keys if key in values}}
+
+
+def _affine_meta(given: Mapping[str, Any], target: Sequence[int], resize: Mapping[str, Any]) -> Any:
+    """Return the crop of the ``roi`` or the ``bbox_xyxy`` of a case input."""
+    if "roi" in given:
+        return affine_crop_roi_geometry(given["roi"], target, resize)
+    return affine_crop_geometry(given["bbox_xyxy"], target, resize)
 
 
 def affine_case(host: HostFunctions, function: str, params: Mapping[str, Any], given: Mapping[str, Any]) -> dict:
-    """Run a ``pre.resize.affine_person_crop`` case.
+    """Run a ``pre.resize.affine_crop`` case.
 
-    ``affine_crop_geometry`` (run), ``unproject_affine`` (inverse) and ``affine_person_crop`` (border:
-    the value of crop pixel (0, 0), in BGR order).
+    ``affine_crop_geometry`` (run, box input) or ``affine_crop_roi_geometry`` (run, ROI input),
+    ``unproject_affine`` (inverse) and ``affine_person_crop`` (border: the value of crop pixel (0, 0),
+    in BGR order).
     """
     _known(params, {"target_size", "expand_ratio", "maintain_aspect_ratio", "pad_value"})
     resize = _affine_block(params)
     if function == "run":
-        meta = affine_crop_geometry(given["bbox_xyxy"], params["target_size"], resize)
+        meta = _affine_meta(given, params["target_size"], resize)
         return {"center": [meta.center_x, meta.center_y], "crop_w": meta.crop_w, "crop_h": meta.crop_h,
                 "matrix": meta.matrix}
     if function == "inverse":
-        meta = affine_crop_geometry(given["bbox_xyxy"], params["target_size"], resize)
+        meta = _affine_meta(given, params["target_size"], resize)
         return {"source_xy": unproject_affine(given["model_xy"], meta, scale="pixel")}
     if function == "border":
         image = np.full((int(given["src_h"]), int(given["src_w"]), 3), 7, np.uint8)
         crop, _meta = affine_person_crop(image, given["bbox_xyxy"], params["target_size"], resize)
         return {"border": crop[0, 0]}
-    raise CannotExpress(f"the host has no function {function!r} for an affine person crop")
+    raise CannotExpress(f"the host has no function {function!r} for an affine crop")
 
 
 def _resize_block(resize: Mapping[str, Any]) -> dict[str, Any]:
     """Return the sidecar ``input.resize`` block of the ``resize`` of a vector case.
 
-    A vector case gives the ``crop_policy`` keys of ``affine_person_crop`` at the top level of
+    A vector case gives the ``crop_policy`` keys of ``affine_crop`` at the top level of
     ``resize``. The host reads them from ``crop_policy``. The other methods keep their keys.
     """
-    if resize.get("method") != "affine_person_crop" or "crop_policy" in resize:
+    if resize.get("method") != AFFINE_METHOD or "crop_policy" in resize:
         return dict(resize)
     block = _affine_block(resize)
     if "target_size" in resize:
@@ -617,7 +629,7 @@ def _case_geometry(params: Mapping[str, Any], given: Mapping[str, Any]) -> Any:
     """Return the geometry of the ``resize`` of a case (``resize_geometry`` of ``onnx_runtime/unprojection.py``).
 
     The source size is ``src_w`` x ``src_h`` of the input. The target size is ``resize.target_size``,
-    else ``input_size``. An ``affine_person_crop`` uses the person box ``bbox_xyxy`` of the input.
+    else ``input_size``. An ``affine_crop`` uses the box ``bbox_xyxy`` of the input.
     """
     resize = params["resize"]
     src_wh = (given["src_w"], given["src_h"]) if "src_w" in given and "src_h" in given else None
@@ -660,16 +672,16 @@ def normalize_case(host: HostFunctions, function: str, params: Mapping[str, Any]
 
 
 _NMS_KEYS = ("iou_threshold", "score_threshold", "class_agnostic", "post_nms_top_k")
-_NMS_DECODE_KEYS = ("box_format", "box_scale", "score_activation", "confidence_threshold_default", "clamp_boxes",
-                    "min_box_size", "class_id_map", "class_id_base", "is_person_only", "person_class_id",
-                    "score_field", "class_field")
-"""The ``decode`` fields of a ``post.det.selection.nms`` case. ``NmsDecoder`` reads each of them."""
+_NMS_DECODE_KEYS = ("box_format", "box_space", "score_activation", "min_score", "clamp_boxes", "min_box_size",
+                    "keep_classes", "score_field", "class_field")
+"""The ``object.decode`` fields of a ``post.object.selection.nms`` case. ``NmsDecoder`` reads each of them."""
 
 
 def nms_case(host: HostFunctions, function: str, params: Mapping[str, Any], given: Mapping[str, Any]) -> dict:
-    """Run a ``post.det.selection.nms`` case with ``NmsDecoder.decode``.
+    """Run a ``post.object.selection.nms`` case with ``NmsDecoder.decode``.
 
-    The decode block holds each decode field of the case, and ``nms`` holds the ``nms`` fields. The
+    The decode block holds each decode field of the case, and ``nms`` holds the ``nms`` fields.
+    ``classes`` is ``object.classes``. The
     input is a ``boxes`` and ``scores`` layout, or a ``fields`` layout with its ``rows`` (the
     detections tensor). ``kept_rows`` are the input rows that the decoder gives. A case without
     ``resize`` stops before the unprojection, the clamp and the size filter (``model_input``). A
@@ -677,7 +689,7 @@ def nms_case(host: HostFunctions, function: str, params: Mapping[str, Any], give
     """
     if function != "run":
         raise CannotExpress(f"the host has no function {function!r} for NMS")
-    _known(params, {*_NMS_DECODE_KEYS, *_NMS_KEYS, "input_size", "resize"})
+    _known(params, {*_NMS_DECODE_KEYS, *_NMS_KEYS, "classes", "input_size", "resize"})
     decode: dict[str, Any] = {"selection": "nms", "boxes_output": "boxes",
                               **{key: params[key] for key in _NMS_DECODE_KEYS if key in params},
                               "nms": {key: params[key] for key in _NMS_KEYS if key in params}}
@@ -692,9 +704,9 @@ def nms_case(host: HostFunctions, function: str, params: Mapping[str, Any], give
         fields = None
         boxes = np.asarray(given["boxes"], np.float32).reshape(1, -1, 4)
     geometry = _case_geometry(params, given) if "resize" in params else None
-    decoder = host.decoder(decode, fields=fields, input_hw=params.get("input_size"))
+    decoder = host.decoder(decode, fields=fields, classes=params.get("classes"), input_hw=params.get("input_size"))
     (found,) = decoder.decode(boxes, scores, [geometry])
-    return {"kept_rows": found.rows, "scores": found.scores, "class_ids": found.class_ids, "boxes_xyxy": found.boxes,
+    return {"kept_rows": found.rows, "scores": found.scores, "class_indices": found.class_indices, "boxes_xyxy": found.boxes,
             "boxes_space": "model_input" if geometry is None else "source"}
 
 
@@ -706,8 +718,8 @@ def _box_filter_case(host: HostFunctions, params: Mapping[str, Any], decoded: An
     and no size filter. ``output_xyxy`` has the ``clamp_boxes`` and ``min_box_size`` of the case. It
     is ``None`` (``null``) when the decoder drops the box.
     """
-    decode = {"selection": "nms", "boxes_output": "boxes", "scores_output": "scores", "is_person_only": True,
-              "box_scale": params["scale"], "confidence_threshold_default": 0.0,
+    decode = {"selection": "nms", "boxes_output": "boxes", "scores_output": "scores",
+              "box_space": params["scale"], "min_score": 0.0,
               "nms": {"iou_threshold": 0.5, "score_threshold": 0.0}}
     boxes = np.asarray(decoded, np.float32).reshape(1, 1, 4)
     scores = np.ones((1, 1), np.float32)
@@ -726,7 +738,7 @@ def unprojection_case(host: HostFunctions, function: str, params: Mapping[str, A
     """Run a ``post.unprojection`` case.
 
     ``resize_geometry`` gives the geometry of the resize method of the case: ``letterbox``,
-    ``stretch``, ``fit``, ``none`` or ``affine_person_crop``. Then:
+    ``stretch``, ``fit``, ``none`` or ``affine_crop``. Then:
 
     - A point (``decoded_xy``): ``to_model_pixels`` gives ``model_xy``. ``unproject_points`` gives
       ``source_xy``.
@@ -754,7 +766,7 @@ def unprojection_case(host: HostFunctions, function: str, params: Mapping[str, A
 
 
 def simcc_case(host: HostFunctions, function: str, params: Mapping[str, Any], given: Mapping[str, Any]) -> dict:
-    """Run a ``post.pose.decode.simcc`` case with ``decode_simcc``.
+    """Run a ``post.keypoint.decode.simcc`` case with ``decode_simcc``.
 
     ``target_size`` is ``[height, width]`` of the model input. The input gives the raw ``simcc_x``
     and ``simcc_y`` values, each ``(N, K, bins)``. The host reads them as float32. The result has
@@ -770,6 +782,7 @@ def simcc_case(host: HostFunctions, function: str, params: Mapping[str, Any], gi
 
 LETTERBOX_FUNCTION = "onnx_runtime/preprocess.py::letterbox"
 AFFINE_GEOMETRY_FUNCTION = "onnx_runtime/preprocess.py::affine_crop_geometry"
+AFFINE_ROI_GEOMETRY_FUNCTION = "onnx_runtime/preprocess.py::affine_crop_roi_geometry"
 AFFINE_CROP_FUNCTION = "onnx_runtime/preprocess.py::affine_person_crop"
 UNPROJECT_AFFINE_FUNCTION = "onnx_runtime/preprocess.py::unproject_affine"
 NORMALIZER_FUNCTION = "onnx_runtime/preprocess.py::make_normalizer"
@@ -789,7 +802,9 @@ def letterbox_route(function: str, params: Mapping[str, Any], given: Mapping[str
 
 
 def affine_route(function: str, params: Mapping[str, Any], given: Mapping[str, Any]) -> str | None:
-    """Return the host function of a ``pre.resize.affine_person_crop`` case."""
+    """Return the host function of a ``pre.resize.affine_crop`` case. A ``roi`` input runs the ROI geometry."""
+    if function == "run" and "roi" in given:
+        return AFFINE_ROI_GEOMETRY_FUNCTION
     return {"run": AFFINE_GEOMETRY_FUNCTION, "inverse": UNPROJECT_AFFINE_FUNCTION,
             "border": AFFINE_CROP_FUNCTION}.get(function)
 
@@ -836,11 +851,11 @@ class SectionRunner:
 
 SECTION_RUNNERS: dict[str, SectionRunner] = {
     "pre.resize.letterbox": SectionRunner({None: LETTERBOX_FUNCTION}, letterbox_case, letterbox_route),
-    "pre.resize.affine_person_crop": SectionRunner({None: AFFINE_GEOMETRY_FUNCTION}, affine_case, affine_route),
+    "pre.resize.affine_crop": SectionRunner({None: AFFINE_GEOMETRY_FUNCTION}, affine_case, affine_route),
     "pre.normalize": SectionRunner({None: NORMALIZER_FUNCTION}, normalize_case),
-    "post.det.selection.nms": SectionRunner({None: NMS_DECODER_FUNCTION}, nms_case),
+    "post.object.selection.nms": SectionRunner({None: NMS_DECODER_FUNCTION}, nms_case),
     "post.unprojection": SectionRunner({None: UNPROJECT_POINTS_FUNCTION}, unprojection_case, unprojection_route),
-    "post.pose.decode.simcc": SectionRunner({None: SIMCC_FUNCTION}, simcc_case),
+    "post.keypoint.decode.simcc": SectionRunner({None: SIMCC_FUNCTION}, simcc_case),
 }
 """The sections that have host code. The key is the section ID (the name of the vector file)."""
 
@@ -862,38 +877,38 @@ MODE_SOURCES: dict[str, tuple[str, ...]] = {
     "normalization": ("input", "normalization"),
     "normalization_by_precision": ("input", "normalization_by_precision"),
     "dtype": ("input", "dtype"),
-    "box_format": ("decode", "box_format"),
-    "box_scale": ("decode", "box_scale"),
-    "is_person_only": ("decode", "is_person_only"),
-    "clamp_boxes": ("decode", "clamp_boxes"),
-    "class_agnostic": ("decode", "nms", "class_agnostic"),
-    "score_field": ("decode", "score_field"),
-    "class_field": ("decode", "class_field"),
+    "box_format": ("object", "decode", "box_format"),
+    "box_space": ("object", "decode", "box_space"),
+    "keep_classes": ("object", "decode", "keep_classes"),
+    "clamp_boxes": ("object", "decode", "clamp_boxes"),
+    "class_agnostic": ("object", "decode", "nms", "class_agnostic"),
+    "score_field": ("object", "decode", "score_field"),
+    "class_field": ("object", "decode", "class_field"),
 }
 """The sidecar path of each mode key. The tool also reads the same path in each ``sizes.<size>`` block."""
 
 MODE_DEFAULTS: dict[str, Any] = {"resize.compute_dtype": "uint8", "clamp_boxes": True}
 """The spec default of a mode key that the sidecar can omit (``pre/interpolation.md`` and
-``post/detection-decode.md``, Fields)."""
+``post/object/decode.md``, Fields)."""
 
-PRESENCE_MODES = frozenset({"normalization_by_precision", "score_field", "class_field"})
+PRESENCE_MODES = frozenset({"normalization_by_precision", "score_field", "class_field", "keep_classes"})
 """The optional keys whose presence is the mode. A sidecar that omits the key does not use the mode."""
 
 SECTION_MODES: dict[str, dict[str, str]] = {
     "pre.resize.letterbox": {"pad_position": "resize.pad_position", "rounding": "resize.rounding"},
-    "pre.resize.affine_person_crop": {"maintain_aspect_ratio": "resize.maintain_aspect_ratio"},
+    "pre.resize.affine_crop": {"maintain_aspect_ratio": "resize.maintain_aspect_ratio"},
     "pre.normalize": {
         "normalization": "normalization", "normalization_by_precision": "normalization_by_precision",
         "color_format": "color_format", "dtype": "dtype", "precision": "precision",
         "resize.compute_dtype": "resize.compute_dtype",
     },
-    "post.det.selection.nms": {
-        "class_agnostic": "class_agnostic", "is_person_only": "is_person_only", "box_format": "box_format",
+    "post.object.selection.nms": {
+        "class_agnostic": "class_agnostic", "keep_classes": "keep_classes", "box_format": "box_format",
         "score_field": "score_field", "class_field": "class_field", "resize.method": "resize.method",
         "resize.pad_position": "resize.pad_position", "resize.rounding": "resize.rounding",
     },
     "post.unprojection": {
-        "scale": "box_scale", "clamp_boxes": "clamp_boxes", "resize.method": "resize.method",
+        "scale": "box_space", "clamp_boxes": "clamp_boxes", "resize.method": "resize.method",
         "resize.pad_position": "resize.pad_position", "resize.rounding": "resize.rounding",
         "resize.maintain_aspect_ratio": "resize.maintain_aspect_ratio",
     },

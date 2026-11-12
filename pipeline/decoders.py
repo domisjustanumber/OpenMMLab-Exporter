@@ -3,7 +3,8 @@
 This module uses ASD-STE100 Simplified Technical English.
 
 An adapter names its decoder with ``onnx_decode(identity) -> {"key", "params"}``. ``params`` is the
-sidecar ``decode`` block. This module maps the key to a decoder in ``onnx_runtime``. The pipeline then
+sidecar ``object.decode`` block. An optional ``classes`` holds ``object.classes``. Without it, the
+decoder uses one class. This module maps the key to a decoder in ``onnx_runtime``. The pipeline then
 decodes the ONNX passes as the sidecar declares (decision 0009). A key without a decoder raises
 :class:`UnknownDecoderError`. The caller writes an ``error`` report for it.
 
@@ -36,12 +37,14 @@ def _nms_boxes_scores(
     device_id: int,
     output_ranks: Mapping[str, int],
     confidence_threshold: float | None,
+    classes: Sequence[Any] | None = None,
 ) -> Decoder:
     boxes_name = str(params["boxes_output"])
     scores_name = str(params.get("class_logits_output") or params["scores_output"])
     decoder = NmsDecoder(
         params,
         score_rank=int(output_ranks.get(scores_name, 2)),
+        classes=classes,
         confidence_threshold=confidence_threshold,
         provider=provider,
         device_id=device_id,
@@ -67,7 +70,7 @@ def build_decoder(
     """Return the decoder for ``adapter.onnx_decode(identity)``.
 
     Args:
-        onnx_decode: ``{"key", "params"}`` from the adapter.
+        onnx_decode: ``{"key", "params"}`` from the adapter, with an optional ``classes``.
         provider: the provider key of the pass. The decode graph runs on it.
         output_ranks: the rank of each graph output, from the session.
         confidence_threshold: the run-time threshold. ``None`` uses the sidecar default. An
@@ -83,6 +86,7 @@ def build_decoder(
         device_id=device_id,
         output_ranks=dict(output_ranks or {}),
         confidence_threshold=confidence_threshold,
+        classes=onnx_decode.get("classes"),
     )
 
 

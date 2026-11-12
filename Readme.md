@@ -561,15 +561,17 @@ A family shares one input contract. The channel order is a property of the famil
 - `sizes.<size>.onnx.precision_artifacts.<precision>` has the `filename` and the `sha256` of each b3
   artifact. `sizes.<size>.onnx.output_shapes` has the graph output shapes, with -1 for a symbolic dim.
 - **`yolox-person.yaml`** (`role: [object_detector]`) declares the NMS-free outputs `boxes`
-  (`[-1, -1, 4]`, xyxy in model-input pixels) and `scores` (`[-1, -1]`). `decode` declares
-  `selection: nms` with the upstream `test_cfg` (score 0.01, IoU 0.65, per class),
-  `clamp_boxes: false` and `confidence_threshold_default: 0.7`. The input declares the mmdet letterbox
-  (`top_left`, `half_up`, pad 114, `linear`), `normalization: none` and BGR.
-- **`rtmw-wholebody133.yaml`** (`role: [pose_estimator]`) declares `simcc_x` and `simcc_y`. The input
-  declares `affine_person_crop` (expand ratio 1.25, aspect ratio kept, pad 0, `linear`),
-  `normalization: imagenet` and RGB. Under `pose` it declares `top_down_single_person`,
-  `requires_object_detector: true`, `geometry: 2d`, the SimCC decode, 133 tracked points and a
-  `wholebody` skeleton, plus an `overlay` block.
+  (`[-1, -1, 4]`, xyxy in model-input pixels) and `scores` (`[-1, -1]`). The `object` block declares
+  `classes: [person]` and a `decode` with `selection: nms`, the upstream `test_cfg` (score 0.01,
+  IoU 0.65, per class), `clamp_boxes: false` and `min_score: 0.7`. The input declares the mmdet
+  letterbox (`top_left`, `half_up`, pad 114, `linear`), `normalization: none` and BGR.
+- **`rtmw-wholebody133.yaml`** (`role: [keypoint_detector]`) declares `simcc_x` and `simcc_y`. The input
+  declares `affine_crop` (expand ratio 1.25, aspect ratio kept, pad 0, `linear`),
+  `normalization: imagenet` and RGB. Under `keypoint` it declares `top_down_single_person`,
+  `geometry: 2d`, the SimCC decode, 133 `point_names`, a `wholebody` skeleton and an `overlay` with
+  three parts.
+- The two writers use the names of the skellytracker sidecar vocabulary (skellytracker ADR-88WQ,
+  ADR-GKD1 and ADR-G3FA; [ADR-V0K7](decisions/entries/V0K7-sidecar-vocabulary-in-writers-and-host.md)).
 - The draft writers: `rtmdet-person.yaml` declares `boxes` and `scores` with `selection: nms` (see
   [ADR-CT0V](decisions/entries/CT0V-detector-output-and-decode.md)). `rtmo-coco17-body7.yaml`
   declares `dets` and `keypoints` with the NMS in the graph (`selection: none`) and `fit` (see

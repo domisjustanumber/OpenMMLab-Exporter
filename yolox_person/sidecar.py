@@ -16,14 +16,18 @@ The values come from the constants of this package:
 - ``input``: the input name of ``contract.py`` and the letterbox of ``preprocess.py``. The contract
   checks that every artifact has a float32 input and float32 outputs, also fp16 (``keep_io_types``).
   Thus ``dtype`` is ``float32`` for each precision.
-- ``decode.nms``: the upstream ``test_cfg`` (``identity.TEST_CFG``): ``score_thr=0.01`` and
+- ``object.classes``: ``[person]``. The graph keeps only head class 0 (decision 0058), so the
+  ``scores`` output has one class, with the class index 0.
+- ``object.decode.nms``: the upstream ``test_cfg`` (``identity.TEST_CFG``): ``score_thr=0.01`` and
   ``iou_threshold=0.65``.
-- ``decode.clamp_boxes``, ``decode.min_box_size`` and ``decode.nms.post_nms_top_k``: the upstream
-  YOLOX post-process. See :data:`CLAMP_BOXES`.
-- ``decode.confidence_threshold_default``: 0.7, the spec default. It is host policy, not an upstream
-  value.
+- ``object.decode.clamp_boxes``, ``object.decode.min_box_size`` and
+  ``object.decode.nms.post_nms_top_k``: the upstream YOLOX post-process. See :data:`CLAMP_BOXES`.
+- ``object.decode.min_score``: 0.7, the spec default. It is host policy, not an upstream value.
 - ``license``: the constant of ``license.py`` (skellytracker ADR-SE3Y, ADR-EC75). It comes directly
   after ``role`` and before ``input``.
+
+The names follow the sidecar vocabulary of skellytracker ADR-88WQ: the ``object`` block holds
+``classes`` and ``decode``, with ``box_space`` and ``min_score``.
 
 The adapter sets ``capabilities["sidecar"]`` to False (decision 0050). Thus the run writes no
 ``yolox-person.yaml`` yet. ``capabilities["sidecar_writer"]`` is True: this writer follows spec 2.0.0.
@@ -36,7 +40,7 @@ from typing import Any
 
 from . import preprocess
 from .contract import INPUT_NAME, OUTPUT_NAMES
-from .identity import FAMILY, FAMILY_DISPLAY_NAME, IDENTITIES, SCORE_CLASS, TEST_CFG
+from .identity import FAMILY, FAMILY_DISPLAY_NAME, IDENTITIES, TEST_CFG
 from .license import license_block
 
 ROLE = ("object_detector",)
@@ -46,12 +50,11 @@ GRAPH_DTYPE = "float32"
 
 BOXES_OUTPUT, SCORES_OUTPUT = OUTPUT_NAMES
 
-CLASS_ID_BASE = 0
-PERSON_CLASS_ID = CLASS_ID_BASE + SCORE_CLASS
-"""The emitted class id of the one class that ``scores`` keeps (person, head class 0, decision 0058)."""
+CLASSES: tuple[str, ...] = ("person",)
+"""``object.classes``: the one class that ``scores`` keeps (head class 0, decision 0058). Its index is 0."""
 
-CONFIDENCE_THRESHOLD_DEFAULT = 0.7
-"""The spec default of ``decode.confidence_threshold_default``. It is host policy, not an upstream value."""
+MIN_SCORE = 0.7
+"""The spec default of ``object.decode.min_score``. It is host policy, not an upstream value."""
 
 # The upstream post-process: mmdet 3.3.0 in the image domscott/openmmlab-exporter:df-dcab32049439,
 # /usr/local/lib/python3.8/dist-packages/mmdet/models/dense_heads/yolox_head.py.
@@ -102,20 +105,23 @@ def _decode_block() -> dict[str, Any]:
         "score_threshold": float(TEST_CFG["score_thr"]),
         "class_agnostic": CLASS_AGNOSTIC,
     }
+    # V-post.object.decode-9: the sidecar has no class source (no class_field, no class_logits_output),
+    # so object.classes has one class. No keep_classes: the host keeps each row of that class.
     return {
         "selection": "nms",
         "boxes_output": BOXES_OUTPUT,
         "scores_output": SCORES_OUTPUT,
         "box_format": "xyxy",
-        "box_scale": "pixel",
-        "class_id_base": CLASS_ID_BASE,
-        "person_class_id": PERSON_CLASS_ID,
-        # V-post.det.decode-9: the sidecar has no class source (no class_field, no class_logits_output).
-        "is_person_only": True,
-        "confidence_threshold_default": CONFIDENCE_THRESHOLD_DEFAULT,
+        "box_space": "pixel",
+        "min_score": MIN_SCORE,
         "clamp_boxes": CLAMP_BOXES,
         "nms": nms,
     }
+
+
+def _object_block() -> dict[str, Any]:
+    """The ``object`` block: ``classes`` and ``decode`` (``post.object.decode``)."""
+    return {"classes": list(CLASSES), "decode": _decode_block()}
 
 
 def build_sidecar(
@@ -177,7 +183,7 @@ def build_sidecar(
         "license": license_block(),  # skellytracker ADR-SE3Y: after role, before input (ADR-EC75)
         "input": _input_block(present),
         "outputs": _output_blocks(present),
-        "decode": _decode_block(),
+        "object": _object_block(),
         "sizes": sizes,
     }
 
@@ -185,11 +191,10 @@ def build_sidecar(
 __all__ = [
     "BOXES_OUTPUT",
     "CLAMP_BOXES",
+    "CLASSES",
     "CLASS_AGNOSTIC",
-    "CLASS_ID_BASE",
-    "CONFIDENCE_THRESHOLD_DEFAULT",
     "GRAPH_DTYPE",
-    "PERSON_CLASS_ID",
+    "MIN_SCORE",
     "ROLE",
     "SCORES_OUTPUT",
     "build_sidecar",

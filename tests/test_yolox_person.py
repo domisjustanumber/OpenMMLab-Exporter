@@ -608,22 +608,23 @@ def test_report_blocks(adapter) -> None:
 
 # Allow-lists copied from the Fields tables of skellytracker specs/model-sidecar (spec 2.0.0).
 # Top level of an object_detector sidecar: common/identity.md, common/input.md, common/batching.md,
-# common/outputs.md and post/detection-decode.md. The pipeline writes schema_version, source and batching.
-# license: skellytracker ADR-SE3Y item 2 (section common.license, not written yet; ADR-EC75).
+# common/outputs.md, common/license.md and post/object/decode.md (the object block, skellytracker ADR-88WQ).
+# The pipeline writes schema_version, source and batching.
 SPEC_TOP_KEYS = {"schema_version", "source", "model_id", "display_name", "role", "license", "sizes", "input",
-                 "batching", "outputs", "decode"}
+                 "batching", "outputs", "object"}
+# post/object/decode.md (Fields): object.classes and object.decode.
+SPEC_OBJECT_KEYS = {"classes", "decode"}
 # common/input.md (Fields) and pre/normalization.md (Fields).
 SPEC_INPUT_KEYS = {"name", "dtype", "color_format", "resize", "normalization", "normalization_by_precision"}
 # common/input.md (input.resize), pre/resize-letterbox.md and pre/interpolation.md. target_size is per size.
 SPEC_LETTERBOX_KEYS = {"method", "pad_value", "pad_position", "rounding", "interpolation", "compute_dtype"}
-# common/outputs.md and post/detection-outputs.md (outputs (detection)).
+# common/outputs.md and post/object/outputs.md.
 SPEC_OUTPUT_KEYS = {"name", "dtype", "shape", "semantic", "fields", "class_axis", "packed_keypoints"}
-# post/detection-decode.md (decode (detection)) and post/selection-nms.md. A boxes primary output has no
-# score_field and no class_field (V-post.det.decode-2). selection nms has no class_logits_output, top_k or
-# max_detections (V-post.det.selection.nms-1).
-SPEC_NMS_DECODE_KEYS = {"selection", "boxes_output", "scores_output", "box_format", "box_scale", "class_id_base",
-                        "class_id_map", "is_person_only", "person_class_id", "confidence_threshold_default",
-                        "clamp_boxes", "min_box_size", "nms"}
+# post/object/decode.md (object.decode) and post/object/selection-nms.md. A boxes primary output has no
+# score_field and no class_field (V-post.object.decode-2). selection nms has no class_logits_output, top_k or
+# max_detections (V-post.object.selection.nms-1).
+SPEC_NMS_DECODE_KEYS = {"selection", "boxes_output", "scores_output", "box_format", "box_space", "keep_classes",
+                        "min_score", "clamp_boxes", "min_box_size", "nms"}
 SPEC_NMS_KEYS = {"iou_threshold", "score_threshold", "class_agnostic", "post_nms_top_k"}
 # common/sizes-and-artifacts.md (sizes, sizes.<size>.onnx and the per-precision artifact fields).
 SPEC_SIZE_KEYS = {"input", "onnx"}
@@ -653,7 +654,7 @@ def test_sidecar_document_has_the_exact_spec_keys_and_values(adapter) -> None:
     entries = _fake_entries()
     document = adapter.sidecar(entries)
 
-    assert list(document) == ["model_id", "display_name", "role", "license", "input", "outputs", "decode", "sizes"]
+    assert list(document) == ["model_id", "display_name", "role", "license", "input", "outputs", "object", "sizes"]
     assert set(document) <= SPEC_TOP_KEYS
     assert not {"schema_version", "source", "batching"} & set(document)  # the pipeline writes these
     assert (document["model_id"], document["display_name"], document["role"]) == (
@@ -681,7 +682,12 @@ def test_sidecar_document_has_the_exact_spec_keys_and_values(adapter) -> None:
          "semantic": "scores"},
     ]
 
-    decode = document["decode"]
+    block = document["object"]
+    assert list(block) == ["classes", "decode"]
+    assert set(block) <= SPEC_OBJECT_KEYS
+    # V-post.object.decode-9 and -10: no class source, so one class; the graph keeps head class SCORE_CLASS.
+    assert block["classes"] == ["person"] and SCORE_CLASS == 0
+    decode = block["decode"]
     assert set(decode) <= SPEC_NMS_DECODE_KEYS
     assert set(decode["nms"]) <= SPEC_NMS_KEYS
     assert decode == {
@@ -689,18 +695,15 @@ def test_sidecar_document_has_the_exact_spec_keys_and_values(adapter) -> None:
         "boxes_output": "boxes",
         "scores_output": "scores",
         "box_format": "xyxy",
-        "box_scale": "pixel",
-        "class_id_base": 0,
-        "person_class_id": 0,
-        "is_person_only": True,
-        "confidence_threshold_default": 0.7,
+        "box_space": "pixel",
+        "min_score": 0.7,
         "clamp_boxes": False,  # YOLOXHead._bbox_post_process does not clip (mmdet 3.3.0)
         "nms": {"iou_threshold": 0.65, "score_threshold": 0.01, "class_agnostic": False},
     }
     assert "min_box_size" not in decode and "post_nms_top_k" not in decode["nms"]
+    assert "keep_classes" not in decode  # the host keeps each row of the one class
     assert decode["nms"]["iou_threshold"] == TEST_CFG["nms"]["iou_threshold"]
     assert decode["nms"]["score_threshold"] == TEST_CFG["score_thr"]
-    assert decode["person_class_id"] == decode["class_id_base"] + SCORE_CLASS
 
     sizes = document["sizes"]
     assert list(sizes) == ["n", "t", "s", "m", "l", "x"]  # the size rank, not alphabetical
@@ -757,10 +760,10 @@ def test_sidecar_lists_only_the_sizes_and_precisions_it_gets(adapter) -> None:
 def test_sidecar_returns_new_data_at_each_call(adapter) -> None:
     first = adapter.sidecar(_fake_entries())
     first["input"]["resize"]["pad_value"] = 0
-    first["decode"]["nms"]["iou_threshold"] = 0.1
+    first["object"]["decode"]["nms"]["iou_threshold"] = 0.1
     second = adapter.sidecar(_fake_entries())
     assert second["input"]["resize"]["pad_value"] == 114
-    assert second["decode"]["nms"]["iou_threshold"] == 0.65
+    assert second["object"]["decode"]["nms"]["iou_threshold"] == 0.65
 
 
 def test_sidecar_rejects_bad_entries(adapter) -> None:
@@ -796,7 +799,7 @@ def test_pipeline_builds_a_valid_sidecar_from_the_family_dir(adapter, tmp_path: 
     document, reason = core_sidecar.build_family_sidecar(adapter, tmp_path, batch_conversion=True)
     assert reason is None and document is not None
     assert list(document) == ["schema_version", "source", "model_id", "display_name", "role", "license", "input",
-                              "batching", "outputs", "decode", "sizes"]
+                              "batching", "outputs", "object", "sizes"]
     assert document["license"] == yolox_license.LICENSE
     assert set(document) <= SPEC_TOP_KEYS
     assert document["batching"] == {"batch": 3, "batch_conversion": {"profile_id": "static-batch-v1"}}

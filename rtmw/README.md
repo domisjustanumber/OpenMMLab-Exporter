@@ -31,7 +31,7 @@ exporter departure. skellytracker accepted the proposal `proposal-model-id-suffi
 | `identity.py` | The five identities: files, input size, channel order `rgb` ([ADR-5MH4](../decisions/entries/5MH4-pose-family-contracts.md)), 133 keypoints |
 | `export.py` | Dynamic export in the container with mmdeploy, then `specialize_batch` on the host |
 | `contract.py` | The artifact contract |
-| `preprocess.py` | The host `input` values: `imagenet_rgb`, `affine_person_crop`, expand ratio 1.25. The sidecar writes `imagenet` |
+| `preprocess.py` | The host `input` values: `imagenet_rgb`, `affine_crop`, expand ratio 1.25. The sidecar writes `imagenet` |
 | `keypoints.py` | The 133 COCO-WholeBody names, the skeleton edges and the overlay groups |
 | `sidecar.py` | The spec 2.0.0 sidecar document without `schema_version`, `source` and `batching` (the pipeline adds them) |
 | `license.py` | The `license` block of the sidecar (skellytracker ADR-SE3Y, [License and training data](#license-and-training-data)) |
@@ -48,25 +48,29 @@ exporter departure. skellytracker accepted the proposal `proposal-model-id-suffi
 
 ## Sidecar
 
-The sidecar has no top-level `decode`. The pose block declares `top_down_single_person`,
-`requires_object_detector: true` and the SimCC decode. The decode of the keypoints is the work of the
-consumer of the sidecar. This package does not decode them.
+The sidecar has no `object` block. The `keypoint` block declares `top_down_single_person` and the
+SimCC decode. `top_down_single_person` also says that the model needs a crop (skellytracker
+ADR-GKD1). The decode of the keypoints is the work of the consumer of the sidecar. This package does
+not decode them. The writer uses the names of skellytracker ADR-88WQ, ADR-GKD1 and ADR-G3FA
+([ADR-V0K7](../decisions/entries/V0K7-sidecar-vocabulary-in-writers-and-host.md)).
 
 `sidecar.build_sidecar` gets the b3 entries and returns the document. The pipeline adds
 `schema_version`, `source` and `batching` (ADR-9JQK). The values:
 
-- `model_id: rtmw-wholebody133`, `role: [pose_estimator]`.
+- `model_id: rtmw-wholebody133`, `role: [keypoint_detector]`.
 - `license`: the constant of `license.py`, directly after `role` ([ADR-EC75](../decisions/entries/EC75-sidecar-license-block.md)). See
   [License and training data](#license-and-training-data).
 - `input`: name and dtype from the graph, `color_format: rgb`, `normalization: imagenet` and `resize`
-  `{method: affine_person_crop, interpolation: linear, crop_policy: {expand_ratio: 1.25,
+  `{method: affine_crop, interpolation: linear, crop_policy: {expand_ratio: 1.25,
   maintain_aspect_ratio: true, pad_value: 0}}`. `spec_normalization()` maps the host `imagenet_rgb`
   to `imagenet` in the writer only. It stops when the host mean and standard deviation are not the
   spec values.
 - `outputs`: `simcc_x` and `simcc_y`, with `keypoint_axis: 1` and `keypoint_count: 133`.
-- `pose`: `geometry: 2d`, `landmark_schema: COCO_WholeBody`, the 133 inline `tracked_points`, one
-  `wholebody` skeleton and `decode: {method: simcc}`. There is no visibility field (decision 0041).
-- `overlay`: the `wholebody` skeleton and the groups `body`, `left_hand` and `right_hand`.
+- `keypoint`: `estimator_type: top_down_single_person`, `geometry: 2d`,
+  `landmark_schema: COCO_WholeBody`, the 133 inline `point_names`, one `wholebody` entry in
+  `skeletons`, `decode: {method: simcc}` and `overlay`. There is no visibility field (decision 0041).
+- `keypoint.overlay`: the `wholebody` skeleton and the parts `body`, `left_hand` and `right_hand`,
+  each with `edges` and `edge_color`.
 - `sizes`: `m`, `l-256`, `x-256`, `l-384` and `x-384`, in the size-rank order. A symbolic keypoint axis
   is -1 in `onnx.output_shapes`.
 

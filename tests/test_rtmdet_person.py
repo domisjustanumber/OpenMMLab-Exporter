@@ -519,10 +519,12 @@ def test_sidecar_schema(adapter, tmp_path: Path) -> None:
     assert decode["selection"] == "nms"
     assert decode["boxes_output"] == "boxes" and decode["scores_output"] == "scores"
     assert "class_logits_output" not in decode
-    assert decode["box_format"] == "xyxy" and decode["box_scale"] == "pixel"
-    assert decode["class_id_base"] == 0 and decode["person_class_id"] == 0
-    assert decode["is_person_only"] is True and decode["clamp_boxes"] is True
-    assert decode["confidence_threshold_default"] == 0.7
+    assert decode["box_format"] == "xyxy" and decode["box_space"] == "pixel"
+    # The host decoder reads this block, so it has the names of skellytracker ADR-88WQ. The model has
+    # one class (index 0) and no class fields.
+    assert not {"class_id_base", "person_class_id", "is_person_only"} & set(decode)
+    assert decode["clamp_boxes"] is True
+    assert decode["min_score"] == 0.7
     assert decode["nms"] == {"iou_threshold": 0.6, "score_threshold": 0.05,
                              "class_agnostic": False, "post_nms_top_k": 100}
 

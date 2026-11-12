@@ -19,7 +19,7 @@ from onnx_runtime import unprojection as up
 VECTOR_TOLERANCE = 0.0001
 
 _LB_CENTER = {"method": "letterbox", "target_size": [640, 640], "pad_position": "center", "rounding": "half_even"}
-_AFFINE = {"method": "affine_person_crop", "target_size": [256, 192], "expand_ratio": 1, "maintain_aspect_ratio": True}
+_AFFINE = {"method": "affine_crop", "target_size": [256, 192], "expand_ratio": 1, "maintain_aspect_ratio": True}
 
 # (case id, params, input, expect): the point cases of vectors/post.unprojection.yaml.
 POINT_CASES: list[tuple[str, dict, dict, dict]] = [
@@ -155,10 +155,10 @@ MIN_BOX_SIZE_GEOMETRY: list[tuple[str, dict, dict, list, list]] = [
 
 def _resize_block(resize: dict) -> dict:
     """Return the sidecar ``input.resize`` block of a case ``resize`` (crop_policy keys are flat in the case)."""
-    if resize["method"] != "affine_person_crop":
+    if resize["method"] != "affine_crop":
         return resize
     policy = {key: resize[key] for key in ("expand_ratio", "maintain_aspect_ratio") if key in resize}
-    return {"method": "affine_person_crop", "target_size": resize["target_size"], "crop_policy": policy}
+    return {"method": "affine_crop", "target_size": resize["target_size"], "crop_policy": policy}
 
 
 def _geometry(params: dict, given: dict) -> up.Geometry:
@@ -258,7 +258,7 @@ def test_letterbox_boxes_are_bit_identical_to_nms_decoder(clamp: bool) -> None:
     boxes = np.stack([x1, y1, x1 + 41.9, y1 + 27.3], axis=1).astype(np.float32)
     scores = np.linspace(0.9, 0.3, rows, dtype=np.float32)
     meta = (3, 17, 427, 285, 641, 428)
-    decode = {"selection": "nms", "boxes_output": "b", "scores_output": "s", "confidence_threshold_default": 0.0,
+    decode = {"selection": "nms", "boxes_output": "b", "scores_output": "s", "min_score": 0.0,
               "clamp_boxes": clamp, "nms": {"iou_threshold": 0.5, "score_threshold": 0.05}}
     ((out_boxes, _scores, _classes),) = NmsDecoder(decode)(boxes[None], scores[None], [meta])
     assert len(out_boxes) == rows

@@ -24,6 +24,9 @@ DECODE_KEY = "nms_boxes_scores"
 CONFIDENCE_THRESHOLD_DEFAULT = 0.7
 """The runtime score threshold of the sidecar decode (decision 0009)."""
 
+CLASSES: tuple[str, ...] = ("person",)
+"""``object.classes``: the one class of the person-only head, model class index 0."""
+
 # Comparison thresholds (D5). An fp32 artifact is compared with the source checkpoint. An fp16
 # artifact is compared with its fp32 parent. The warn threshold is the fail threshold.
 _THRESHOLDS = {"fp32": 0.005, "fp16": 0.01}
@@ -157,17 +160,18 @@ def onnx_input(identity: RtmdetPersonIdentity) -> dict[str, Any]:
 
 
 def decode_params() -> dict[str, Any]:
-    """The sidecar ``decode`` block of the family (decision 0009)."""
+    """The ``object.decode`` block of the family (decision 0009; skellytracker ADR-88WQ names).
+
+    The model has no class source, so its one class has the index 0: the class that the scorer maps
+    to COCO category 1. :func:`onnx_decode` gives ``object.classes``.
+    """
     return {
         "selection": "nms",
         "boxes_output": "boxes",
         "scores_output": "scores",
         "box_format": "xyxy",
-        "box_scale": "pixel",
-        "class_id_base": 0,
-        "person_class_id": 0,
-        "is_person_only": True,
-        "confidence_threshold_default": CONFIDENCE_THRESHOLD_DEFAULT,
+        "box_space": "pixel",
+        "min_score": CONFIDENCE_THRESHOLD_DEFAULT,
         "clamp_boxes": True,
         "nms": {
             "iou_threshold": NMS["iou_threshold"],
@@ -179,8 +183,8 @@ def decode_params() -> dict[str, Any]:
 
 
 def onnx_decode() -> dict[str, Any]:
-    """The decoder of the ONNX passes: a key for ``onnx_runtime`` and the sidecar decode block."""
-    return {"key": DECODE_KEY, "params": decode_params()}
+    """The decoder of the ONNX passes: a key for ``onnx_runtime``, the decode block and the classes."""
+    return {"key": DECODE_KEY, "params": decode_params(), "classes": list(CLASSES)}
 
 
 # The notes follow ASD-STE100. Each sentence with a number has a measured value from the decision
@@ -219,6 +223,7 @@ __all__ = [
     "ACCURACY_NOTES",
     "FP16_ACCURACY_NOTES",
     "CHECKPOINT_FORMAT",
+    "CLASSES",
     "DECODE_KEY",
     "ONNX_FORMAT",
     "PERFORMANCE_NOTES",

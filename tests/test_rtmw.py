@@ -292,7 +292,7 @@ def test_accuracy_methods_follow_d6(adapter, tmp_path: Path) -> None:
     onnx_input = adapter.onnx_input(X384)
     assert (onnx_input["height"], onnx_input["width"]) == (384, 288)
     assert onnx_input["normalization"] == "imagenet_rgb" and onnx_input["color_format"] == "rgb"
-    assert onnx_input["resize"]["method"] == "affine_person_crop"
+    assert onnx_input["resize"]["method"] == "affine_crop"
     assert adapter.onnx_decode(M) == {"key": "simcc", "params": {"method": "simcc"}}
 
 
@@ -357,8 +357,7 @@ def test_adapter_is_a_2_0_0_writer_with_no_run_sidecar() -> None:
 def test_sidecar_key_allow_list(adapter, tmp_path: Path) -> None:
     """Every level has exactly the keys that spec 2.0.0 defines for this model, in this order."""
     document = adapter.sidecar(_family(tmp_path))
-    assert list(document) == ["model_id", "display_name", "role", "license", "input", "outputs", "pose", "overlay",
-                              "sizes"]
+    assert list(document) == ["model_id", "display_name", "role", "license", "input", "outputs", "keypoint", "sizes"]
     assert list(document["license"]) == ["model", "training_data"]
     assert list(document["license"]["model"]) == ["id", "url"]
     for entry in document["license"]["training_data"]:
@@ -372,16 +371,16 @@ def test_sidecar_key_allow_list(adapter, tmp_path: Path) -> None:
     for output in document["outputs"]:
         assert list(output) == ["name", "dtype", "semantic", "keypoint_axis", "keypoint_count"]
         assert list(output["dtype"]) == ["fp32", "fp16"]
-    pose = document["pose"]
-    assert list(pose) == ["estimator_type", "requires_object_detector", "geometry", "landmark_schema",
-                          "tracked_points", "connections", "decode"]
-    assert [list(connection) for connection in pose["connections"]] == [["name", "edges"]]
-    assert list(pose["decode"]) == ["method"]
-    overlay = document["overlay"]
-    assert list(overlay) == ["skeleton", "keypoint_color", "groups"]
-    assert list(overlay["groups"]) == ["body", "left_hand", "right_hand"]
-    for group in overlay["groups"].values():
-        assert list(group) == ["connections", "connection_color"]
+    block = document["keypoint"]
+    assert list(block) == ["estimator_type", "geometry", "landmark_schema", "point_names", "skeletons", "decode",
+                           "overlay"]
+    assert [list(skeleton) for skeleton in block["skeletons"]] == [["name", "edges"]]
+    assert list(block["decode"]) == ["method"]
+    overlay = block["overlay"]
+    assert list(overlay) == ["skeleton", "keypoint_color", "parts"]
+    assert list(overlay["parts"]) == ["body", "left_hand", "right_hand"]
+    for part in overlay["parts"].values():
+        assert list(part) == ["edges", "edge_color"]
     for size in document["sizes"].values():
         assert list(size) == ["input", "onnx"]
         assert list(size["input"]) == ["shape", "resize"]
@@ -391,7 +390,9 @@ def test_sidecar_key_allow_list(adapter, tmp_path: Path) -> None:
         for artifact in size["onnx"]["precision_artifacts"].values():
             assert list(artifact) == ["filename", "sha256"]
     removed = {"schema_version", "source", "batching", "layout", "rank", "batch_axis", "batch_artifacts",
-               "is_3d", "visibility", "flip_test", "decode_visibility"}
+               "is_3d", "visibility", "flip_test", "decode_visibility",
+               # skellytracker ADR-88WQ and ADR-GKD1: the old names, with no alias
+               "pose", "tracked_points", "connections", "groups", "connection_color", "requires_object_detector"}
     assert not removed & _keys_everywhere(document)
     assert all("shape" not in output for output in document["outputs"])  # SimCC bins change with the size
 
@@ -426,13 +427,13 @@ def test_sidecar_values(adapter, tmp_path: Path) -> None:
     document = adapter.sidecar(_family(tmp_path))
     assert document["model_id"] == "rtmw-wholebody133" == Path(ADAPTER.sidecar_filename()).stem  # 0039
     assert document["display_name"] == "RTMW WholeBody"
-    assert document["role"] == ["pose_estimator"]
+    assert document["role"] == ["keypoint_detector"]
     assert document["input"] == {
         "name": "input",
         "dtype": {"fp32": "float32", "fp16": "float32"},
         "color_format": "rgb",
         "normalization": "imagenet",
-        "resize": {"method": "affine_person_crop", "interpolation": "linear",
+        "resize": {"method": "affine_crop", "interpolation": "linear",
                    "crop_policy": {"expand_ratio": 1.25, "maintain_aspect_ratio": True, "pad_value": 0}},
     }
     assert document["outputs"] == [
@@ -441,22 +442,21 @@ def test_sidecar_values(adapter, tmp_path: Path) -> None:
         {"name": "simcc_y", "dtype": {"fp32": "float32", "fp16": "float32"}, "semantic": "simcc_y",
          "keypoint_axis": 1, "keypoint_count": 133},
     ]
-    pose = document["pose"]
-    assert pose["estimator_type"] == "top_down_single_person"
-    assert pose["requires_object_detector"] is True
-    assert pose["geometry"] == "2d"
-    assert pose["landmark_schema"] == "COCO_WholeBody"
-    assert pose["tracked_points"] == list(keypoints.WHOLEBODY133_TRACKED_POINTS)
-    assert pose["connections"] == [{"name": "wholebody", "edges": keypoints.edge_names(keypoints.WHOLEBODY133_EDGES)}]
-    assert pose["decode"] == {"method": "simcc"}
-    groups = keypoints.overlay_groups()
-    assert document["overlay"] == {
+    block = document["keypoint"]
+    assert block["estimator_type"] == "top_down_single_person"  # ADR-GKD1: a top-down model uses a crop
+    assert block["geometry"] == "2d"
+    assert block["landmark_schema"] == "COCO_WholeBody"
+    assert block["point_names"] == list(keypoints.WHOLEBODY133_TRACKED_POINTS)
+    assert block["skeletons"] == [{"name": "wholebody", "edges": keypoints.edge_names(keypoints.WHOLEBODY133_EDGES)}]
+    assert block["decode"] == {"method": "simcc"}
+    parts = keypoints.overlay_groups()
+    assert block["overlay"] == {
         "skeleton": "wholebody",
         "keypoint_color": [0, 183, 235],
-        "groups": {
-            "body": {"connections": groups["body"], "connection_color": [0, 200, 83]},
-            "left_hand": {"connections": groups["left_hand"], "connection_color": [0, 130, 200]},
-            "right_hand": {"connections": groups["right_hand"], "connection_color": [255, 82, 82]},
+        "parts": {
+            "body": {"edges": parts["body"], "edge_color": [0, 200, 83]},
+            "left_hand": {"edges": parts["left_hand"], "edge_color": [0, 130, 200]},
+            "right_hand": {"edges": parts["right_hand"], "edge_color": [255, 82, 82]},
         },
     }
     for size_key, size in document["sizes"].items():
@@ -481,26 +481,27 @@ def test_sidecar_maps_the_host_normalizer_in_the_writer_only(monkeypatch: pytest
         rtmw_sidecar.spec_normalization()
 
 
-def test_sidecar_pose_and_overlay_rules(adapter, tmp_path: Path) -> None:
+def test_sidecar_keypoint_and_overlay_rules(adapter, tmp_path: Path) -> None:
     document = adapter.sidecar(_family(tmp_path, sizes=["m"]))
-    pose, overlay = document["pose"], document["overlay"]
-    tracked = pose["tracked_points"]
-    assert len(set(tracked)) == len(tracked) == 133  # V-post.pose.schema-4
-    assert all(output["keypoint_count"] == len(tracked) for output in document["outputs"])  # schema-8
-    names = [connection["name"] for connection in pose["connections"]]
-    assert len(set(names)) == len(names)  # V-post.pose.schema-5
-    assert all(endpoint in tracked for c in pose["connections"] for edge in c["edges"] for endpoint in edge)
+    block = document["keypoint"]
+    overlay = block["overlay"]
+    names_of_points = block["point_names"]
+    assert len(set(names_of_points)) == len(names_of_points) == 133  # V-post.keypoint.schema-4
+    assert all(output["keypoint_count"] == len(names_of_points) for output in document["outputs"])  # schema-8
+    names = [skeleton["name"] for skeleton in block["skeletons"]]
+    assert len(set(names)) == len(names)  # V-post.keypoint.schema-5
+    assert all(endpoint in names_of_points for s in block["skeletons"] for edge in s["edges"] for endpoint in edge)
     assert sorted(o["semantic"] for o in document["outputs"]) == ["simcc_x", "simcc_y"]  # schema-7, 2d
-    assert overlay["skeleton"] in names  # V-post.overlay-1
-    skeleton = {tuple(edge) for edge in pose["connections"][0]["edges"]}
-    assert len(overlay["keypoint_color"]) == 3  # V-post.overlay-5
+    assert overlay["skeleton"] in names  # V-post.keypoint.overlay-1
+    skeleton = {tuple(edge) for edge in block["skeletons"][0]["edges"]}
+    assert len(overlay["keypoint_color"]) == 3  # V-post.keypoint.overlay-5
     selected: list[tuple[str, str]] = []
-    for group in overlay["groups"].values():
-        assert len(group["connection_color"]) == 3 and "prefix" not in group  # V-post.overlay-2 and -5
-        assert {tuple(edge) for edge in group["connections"]} <= skeleton  # V-post.overlay-4
-        selected += [tuple(edge) for edge in group["connections"]]
-    assert [len(g["connections"]) for g in overlay["groups"].values()] == [25, 20, 20]
-    assert sorted(selected) == sorted(skeleton)  # every edge in exactly one group
+    for part in overlay["parts"].values():
+        assert len(part["edge_color"]) == 3 and "prefix" not in part  # V-post.keypoint.overlay-2 and -5
+        assert {tuple(edge) for edge in part["edges"]} <= skeleton  # V-post.keypoint.overlay-4
+        selected += [tuple(edge) for edge in part["edges"]]
+    assert [len(part["edges"]) for part in overlay["parts"].values()] == [25, 20, 20]
+    assert sorted(selected) == sorted(skeleton)  # every edge in exactly one part
 
 
 def test_sidecar_sizes_follow_the_size_rank(adapter, tmp_path: Path) -> None:
@@ -532,7 +533,7 @@ def test_sidecar_passes_the_pipeline_checks(adapter, tmp_path: Path) -> None:
     document, reason = pipeline_sidecar.build_family_sidecar(adapter, tmp_path, batch_conversion=True)
     assert reason is None
     assert list(document) == ["schema_version", "source", "model_id", "display_name", "role", "license", "input",
-                              "batching", "outputs", "pose", "overlay", "sizes"]
+                              "batching", "outputs", "keypoint", "sizes"]
     assert document["license"] == rtmw_license.LICENSE
     assert document["batching"] == {"batch": 3, "batch_conversion": {"profile_id": "static-batch-v1"}}
     pipeline_sidecar.check_sidecar_artifacts(document, entries, PUBLISHED_BATCH)

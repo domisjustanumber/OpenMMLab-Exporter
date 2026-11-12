@@ -55,9 +55,9 @@ SIDECAR_SECTIONS: tuple[str, ...] = (
     "pre.resize.letterbox",
     "pre.resize.interpolation",
     "pre.normalize",
-    "post.det.outputs",
-    "post.det.decode",
-    "post.det.selection.nms",
+    "post.object.outputs",
+    "post.object.decode",
+    "post.object.selection.nms",
     "post.unprojection",
 )
 """The spec sections of ``yolox-person.yaml``, in the order of the spec section map (hand-over ``sections``)."""

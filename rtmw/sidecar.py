@@ -11,20 +11,26 @@ The function reads the graph of each path with ``onnx`` to get the input name an
 
 The function returns the document without ``schema_version``, ``source`` and ``batching``. The
 pipeline adds these three keys (``pipeline.sidecar``). The top-level keys are ``model_id``,
-``display_name``, ``role``, ``license``, ``input``, ``outputs``, ``pose``, ``overlay`` and ``sizes``, in
-this order. ``license`` is the constant of ``license.py`` (skellytracker ADR-SE3Y, ADR-EC75).
-The sidecar has no top-level ``decode``: the pose decode is ``pose.decode``.
+``display_name``, ``role``, ``license``, ``input``, ``outputs``, ``keypoint`` and ``sizes``, in this
+order. ``license`` is the constant of ``license.py`` (skellytracker ADR-SE3Y, ADR-EC75). The
+sidecar has no ``object`` block: the decode is ``keypoint.decode``.
+
+The names follow the sidecar vocabulary of skellytracker ADR-88WQ (role ``keypoint_detector``, the
+``keypoint`` block, ``point_names``, ``skeletons`` and ``keypoint.overlay.parts``), ADR-GKD1 (no
+``requires_object_detector``: ``estimator_type`` says that the model needs a crop) and ADR-G3FA
+(``input.resize.method: affine_crop``).
 
 The ``model_id`` is ``rtmw-wholebody133`` (decision 0039). The values follow the upstream mmpose
 v1.3.2 test pipeline (decisions 0004 and 0019):
 
-- ``input``: RGB, ``normalization: imagenet``, ``affine_person_crop`` with expand ratio 1.25, the
-  aspect fix and pad value 0.
+- ``input``: RGB, ``normalization: imagenet``, ``affine_crop`` with expand ratio 1.25, the aspect
+  fix and pad value 0.
 - ``outputs``: ``simcc_x`` and ``simcc_y``, 133 keypoints on axis 1. They have no family ``shape``,
   because the bin counts change with the input size.
-- ``pose``: top-down single person, ``geometry: 2d``, the 133 COCO-WholeBody names inline, one
-  skeleton ``wholebody`` and ``decode.method: simcc``. There is no visibility field (decision 0041).
-- ``overlay``: the skeleton ``wholebody`` and three groups with explicit edge lists.
+- ``keypoint``: top-down single person, ``geometry: 2d``, the 133 COCO-WholeBody names inline in
+  ``point_names``, one skeleton ``wholebody`` and ``decode.method: simcc``. There is no visibility
+  field (decision 0041).
+- ``keypoint.overlay``: the skeleton ``wholebody`` and three parts with explicit edge lists.
 
 The host normalizer of this package has the name ``imagenet_rgb``. Only this module maps it to the
 spec value ``imagenet``.
@@ -48,7 +54,7 @@ PRECISION_ORDER = ("fp32", "fp16")
 """The order of the precision keys in ``input.dtype``, ``outputs[].dtype`` and ``precision_artifacts``."""
 
 SKELETON_NAME = "wholebody"
-"""The name of the one ``pose.connections`` entry. ``overlay.skeleton`` names it."""
+"""The name of the one ``keypoint.skeletons`` entry. ``keypoint.overlay.skeleton`` names it."""
 
 CROP_PAD_VALUE = 0
 """``crop_policy.pad_value``. mmpose 1.3.2 ``TopdownAffine`` calls ``cv2.warpAffine`` with the
@@ -132,7 +138,7 @@ def spec_normalization() -> str:
 def resize_block() -> dict[str, Any]:
     """The family ``input.resize`` block. It has no ``target_size``: each size has its own."""
     block = preprocess.resize_block()
-    # V-pre.resize.affine_person_crop-3: no pad_value, pad_position or rounding at the resize level.
+    # V-pre.resize.affine_crop-3: no pad_value, pad_position or rounding at the resize level.
     block["crop_policy"] = {**block["crop_policy"], "pad_value": CROP_PAD_VALUE}
     return block
 
@@ -157,36 +163,36 @@ def _output_blocks(contracts: Mapping[str, Mapping[str, Any]]) -> list[dict[str,
             "dtype": {precision: contract["output_dtypes"][name] for precision, contract in contracts.items()},
             "semantic": name,  # the graph output names are the semantics simcc_x and simcc_y
             "keypoint_axis": 1,
-            "keypoint_count": KEYPOINT_COUNT,  # V-post.pose.schema-8: equals len(pose.tracked_points)
+            "keypoint_count": KEYPOINT_COUNT,  # V-post.keypoint.schema-8: equals len(keypoint.point_names)
         }
         for name in OUTPUT_NAMES
     ]
 
 
-def pose_block() -> dict[str, Any]:
-    """The sidecar ``pose`` block: top-down single person, 2d, 133 points, SimCC decode."""
+def overlay_block() -> dict[str, Any]:
+    """The ``keypoint.overlay`` block: the skeleton and three parts with explicit edge lists."""
+    parts = overlay_groups()
     return {
-        "estimator_type": "top_down_single_person",
-        "requires_object_detector": True,  # V-post.pose.schema-2
-        "geometry": "2d",  # V-post.pose.schema-1 and -9
-        "landmark_schema": "COCO_WholeBody",
-        "tracked_points": list(WHOLEBODY133_TRACKED_POINTS),
-        "connections": [{"name": SKELETON_NAME, "edges": edge_names(WHOLEBODY133_EDGES)}],
-        "decode": {"method": "simcc"},
+        "skeleton": SKELETON_NAME,  # V-post.keypoint.overlay-1: a keypoint.skeletons name
+        "keypoint_color": list(KEYPOINT_COLOR),
+        "parts": {
+            "body": {"edges": parts["body"], "edge_color": list(BODY_COLOR)},
+            "left_hand": {"edges": parts["left_hand"], "edge_color": list(LEFT_HAND_COLOR)},
+            "right_hand": {"edges": parts["right_hand"], "edge_color": list(RIGHT_HAND_COLOR)},
+        },
     }
 
 
-def overlay_block() -> dict[str, Any]:
-    """The sidecar ``overlay`` block: the skeleton and three groups with explicit edge lists."""
-    groups = overlay_groups()
+def keypoint_block() -> dict[str, Any]:
+    """The sidecar ``keypoint`` block: top-down single person, 2d, 133 points, SimCC decode, overlay."""
     return {
-        "skeleton": SKELETON_NAME,  # V-post.overlay-1: a pose.connections name
-        "keypoint_color": list(KEYPOINT_COLOR),
-        "groups": {
-            "body": {"connections": groups["body"], "connection_color": list(BODY_COLOR)},
-            "left_hand": {"connections": groups["left_hand"], "connection_color": list(LEFT_HAND_COLOR)},
-            "right_hand": {"connections": groups["right_hand"], "connection_color": list(RIGHT_HAND_COLOR)},
-        },
+        "estimator_type": "top_down_single_person",  # ADR-GKD1: a top-down model uses a crop
+        "geometry": "2d",  # V-post.keypoint.schema-1 and -9
+        "landmark_schema": "COCO_WholeBody",
+        "point_names": list(WHOLEBODY133_TRACKED_POINTS),
+        "skeletons": [{"name": SKELETON_NAME, "edges": edge_names(WHOLEBODY133_EDGES)}],
+        "decode": {"method": "simcc"},
+        "overlay": overlay_block(),
     }
 
 
@@ -256,12 +262,11 @@ def build_sidecar(artifacts: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     return {
         "model_id": Path(SIDECAR_FILENAME).stem,  # V-common.identity-1: the sidecar basename
         "display_name": FAMILY_DISPLAY_NAME,
-        "role": ["pose_estimator"],
+        "role": ["keypoint_detector"],
         "license": license_block(),  # skellytracker ADR-SE3Y: after role, before input (ADR-EC75)
         "input": _input_block(contracts),
         "outputs": _output_blocks(contracts),
-        "pose": pose_block(),
-        "overlay": overlay_block(),
+        "keypoint": keypoint_block(),
         "sizes": _sizes_block(per_size),
     }
 
@@ -272,8 +277,8 @@ __all__ = [
     "SKELETON_NAME",
     "SidecarError",
     "build_sidecar",
+    "keypoint_block",
     "overlay_block",
-    "pose_block",
     "resize_block",
     "spec_normalization",
 ]

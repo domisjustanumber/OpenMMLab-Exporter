@@ -1,4 +1,4 @@
-"""Sidecar ``decode.selection: nms`` (``post.det.selection.nms`` and ``post.det.decode``).
+"""Sidecar ``object.decode.selection: nms`` (``post.object.selection.nms`` and ``post.object.decode``).
 
 This module uses ASD-STE100 Simplified Technical English.
 
@@ -21,11 +21,13 @@ The decode steps (the order of the spec, ADR-17KN of skellytracker):
 
 1. Candidates have ``score > nms.score_threshold`` (strict).
 2. Convert the boxes from ``box_format`` (``xyxy``, ``xywh`` or ``cxcywh``) to ``xyxy``. Apply
-   ``box_scale`` (``pixel``, ``normalized_01`` or ``normalized_11``) to get model-input pixels.
-3. Map each model class index to the emitted class id: ``class_id_map[index]``, or
-   ``class_id_base + index``. Drop each candidate that maps to ``-1``. When ``is_person_only`` is
-   true, drop each candidate whose class id is not ``person_class_id``. A candidate with no class
-   source gets ``person_class_id`` when ``is_person_only`` is true. These drops come before the NMS.
+   ``box_space`` (``pixel``, ``normalized_01`` or ``normalized_11``) to get model-input pixels.
+3. The class of a candidate is its model class index: the ``class_field`` value (rounded to the
+   nearest integer, a tie to the even integer), or the class axis of ``[B, Q, C]`` scores. A
+   candidate with no class source has the class index 0. Drop each candidate with an index outside
+   ``[0, C)``, with a gap (``object.classes[index]`` is ``null``), or with a class name that is not
+   in ``keep_classes`` when ``keep_classes`` is present. ``C`` is the length of ``object.classes``.
+   These drops come before the NMS.
 4. Hard NMS suppresses IoU > ``nms.iou_threshold``, for each class, or over all classes when
    ``nms.class_agnostic`` is true. The boxes are unclamped and in model-input pixels. The IoU has
    no "+1" pixel area.
@@ -35,17 +37,20 @@ The decode steps (the order of the spec, ADR-17KN of skellytracker):
    When ``clamp_boxes`` is true (the default), clamp each x to ``[0, src_w]`` and each y to
    ``[0, src_h]``. When ``min_box_size`` is present, keep a box only when
    ``x2 - x1 > min_box_size`` and ``y2 - y1 > min_box_size``, in source pixels, after the clamp.
-7. Keep the detections with ``score > confidence threshold``.
+7. Keep the detections with ``score > min_score`` (the confidence threshold).
 
 Run-time threshold: the decoder filters at ``max(nms.score_threshold, confidence threshold)``
 before the NMS. This equals the spec order (step 7 last). A lower score can never suppress a
 higher score. ``post_nms_top_k`` keeps the highest scores first, so a candidate below the final
 threshold cannot take the place of a candidate above it. The size filter looks at one box only.
 
-The rtmdet-person decode block (``boxes``, ``scores [B, A]``, ``is_person_only`` true,
-``person_class_id`` 0, no ``min_box_size``) gives the same result as the decoder before these
-steps were added, bit for bit. Its class id 0 is the class index that the scorer maps to COCO
-category 1.
+The rtmdet-person decode block (``boxes``, ``scores [B, A]``, one class, no ``min_box_size``)
+gives the same result as the decoder before these steps were added, bit for bit. Its class index 0
+is the class that the scorer maps to COCO category 1.
+
+The decoder refuses the keys that the sidecar vocabulary removed or renamed (skellytracker
+ADR-88WQ): ``box_scale``, ``confidence_threshold_default``, ``class_id_base``, ``class_id_map``,
+``is_person_only`` and ``person_class_id``.
 
 Behaviour change for class scores ``[B, Q, C]`` only: the tie order of step 5 (row, then class)
 replaces the class-first order of the ONNX output. When equal scores meet at the
@@ -70,7 +75,11 @@ from .session import create_session
 _OPSET = 13
 
 BOX_FORMATS: tuple[str, ...] = ("xyxy", "xywh", "cxcywh")
-BOX_SCALES: tuple[str, ...] = ("pixel", "normalized_01", "normalized_11")
+BOX_SPACES: tuple[str, ...] = ("pixel", "normalized_01", "normalized_11")
+REMOVED_KEYS: tuple[str, ...] = (
+    "box_scale", "confidence_threshold_default", "class_id_base", "class_id_map", "is_person_only", "person_class_id",
+)
+"""The decode keys that skellytracker ADR-88WQ removed or renamed. The decoder refuses each of them."""
 
 _GEOMETRIES = (
     LetterboxMeta,
@@ -80,7 +89,7 @@ _GEOMETRIES = (
     AffineCropMeta,
 )
 _DROPPED = np.float32(-np.inf)
-"""The score of a candidate that the class mapping drops. No ``score_threshold`` keeps it."""
+"""The score of a candidate that the class filter drops. No ``score_threshold`` keeps it."""
 
 
 def build_nms_decode_model(score_rank: int) -> bytes:
@@ -136,33 +145,33 @@ class NmsDetections(NamedTuple):
     """The detections of one image, highest score first.
 
     ``boxes`` are xyxy in source pixels, or in model-input pixels for an image without a geometry.
-    ``class_ids`` are the emitted class ids. ``rows`` are the input row indexes of the detections.
+    ``class_indices`` are the model class indexes. ``rows`` are the input row indexes of the detections.
     """
 
     boxes: NDArray[Any]
     scores: NDArray[np.float32]
-    class_ids: NDArray[np.int64]
+    class_indices: NDArray[np.int64]
     rows: NDArray[np.int64]
 
 
 def convert_boxes(
     boxes: NDArray[Any],
     box_format: str = "xyxy",
-    box_scale: str = "pixel",
+    box_space: str = "pixel",
     input_hw: Sequence[int] | None = None,
 ) -> NDArray[Any]:
-    """Convert ``(..., 4)`` boxes from ``box_format`` and ``box_scale`` to xyxy model-input pixels.
+    """Convert ``(..., 4)`` boxes from ``box_format`` and ``box_space`` to xyxy model-input pixels.
 
     This is shared step 2 (box conversion) of the detection decode. ``xywh`` is the top-left corner
     and the size. ``cxcywh`` is the centre and the size. ``input_hw`` is ``[height, width]`` of the
-    model input. A normalized scale needs it. For ``xyxy`` and ``pixel``, the function returns the
+    model input. A normalized space needs it. For ``xyxy`` and ``pixel``, the function returns the
     input array unchanged.
     """
     if box_format not in BOX_FORMATS:
         raise ValueError(f"unsupported box_format: {box_format!r}")
-    if box_scale not in BOX_SCALES:
-        raise ValueError(f"unsupported box_scale: {box_scale!r}")
-    if box_format == "xyxy" and box_scale == "pixel":
+    if box_space not in BOX_SPACES:
+        raise ValueError(f"unsupported box_space: {box_space!r}")
+    if box_format == "xyxy" and box_space == "pixel":
         return boxes
     out = np.array(boxes, dtype=boxes.dtype if boxes.dtype in (np.float32, np.float64) else np.float64)
     a, b, c, d = (out[..., i].copy() for i in range(4))
@@ -172,40 +181,53 @@ def convert_boxes(
         half_w, half_h = c * out.dtype.type(0.5), d * out.dtype.type(0.5)
         out[..., 0], out[..., 1] = a - half_w, b - half_h
         out[..., 2], out[..., 3] = a + half_w, b + half_h
-    if box_scale != "pixel":
+    if box_space != "pixel":
         if input_hw is None:
-            raise ValueError(f"box_scale {box_scale!r} needs input_hw, the model input size")
-        out = unprojection.boxes_to_model_pixels(out, box_scale, input_hw)
+            raise ValueError(f"box_space {box_space!r} needs input_hw, the model input size")
+        out = unprojection.boxes_to_model_pixels(out, box_space, input_hw)
     return out
 
 
-def _class_mapper(decode: Mapping[str, Any]) -> tuple[NDArray[np.int64] | None, int]:
-    raw_map = decode.get("class_id_map")
-    if raw_map is None:
-        return None, int(decode.get("class_id_base", 0))
-    if isinstance(raw_map, (str, Mapping)):
-        raise ValueError("class_id_map must be a resolved list of integers, not a $ref")
-    values = np.asarray(raw_map, np.int64).reshape(-1)
-    if np.any(values < -1):
-        raise ValueError("class_id_map values must be -1 or non-negative")
-    kept = values[values >= 0]
-    if np.unique(kept).size != kept.size:
-        raise ValueError("the non-negative values of class_id_map must be unique")
-    return values, 0
+def _class_filter(classes: Sequence[Any] | None, keep_classes: Sequence[Any] | None) -> NDArray[np.bool_]:
+    """Return one flag for each class index: True when the class filter keeps the class (shared step 1).
+
+    ``classes`` is ``object.classes``, resolved. ``None`` gives one class with no name: a host
+    decode block of a model with no class source. ``null`` marks a gap. ``keep_classes`` names the
+    kept classes. When it is absent, the filter drops only the gaps.
+    """
+    if classes is None:
+        if keep_classes is not None:
+            raise ValueError("keep_classes needs object.classes")
+        return np.ones(1, np.bool_)
+    if isinstance(classes, (str, Mapping)):
+        raise ValueError("object.classes must be a resolved list of names, not a $ref")
+    names = list(classes)
+    if not names:
+        raise ValueError("object.classes must have at least one item")
+    if keep_classes is None:
+        return np.array([name is not None for name in names], np.bool_)
+    if isinstance(keep_classes, (str, Mapping)):
+        raise ValueError("keep_classes must be a list of class names")
+    wanted = set(keep_classes)
+    unknown = sorted(str(name) for name in wanted - {name for name in names if name is not None})
+    if unknown:
+        raise ValueError(f"keep_classes names classes that are not in object.classes: {unknown}")
+    return np.array([name is not None and name in wanted for name in names], np.bool_)
 
 
 class NmsDecoder:
     """Run a sidecar's ``selection: nms`` decode for a batch of images.
 
     Args:
-        decode: the sidecar ``decode`` block.
+        decode: the sidecar ``object.decode`` block.
         score_rank: 2 for ``scores [B, Q]``, 3 for class scores ``[B, Q, C]``. A ``fields`` layout
             ignores it.
         fields: the ``fields`` of a ``detections [B, Q, F]`` primary output. ``None`` reads the
             ``boxes [B, Q, 4]`` layout.
-        input_hw: ``[height, width]`` of the model input. A normalized ``box_scale`` needs it
+        classes: the sidecar ``object.classes``, resolved. ``None`` gives one class with no name.
+        input_hw: ``[height, width]`` of the model input. A normalized ``box_space`` needs it
             when the geometry of the image does not give it.
-        confidence_threshold: run-time threshold. ``None`` uses the sidecar default.
+        confidence_threshold: run-time threshold. ``None`` uses the sidecar ``min_score``.
         provider: provider key of the pass (``cpu`` or ``cuda``).
         device_id: CUDA device index.
         ort_module: injected onnxruntime module for tests.
@@ -217,6 +239,7 @@ class NmsDecoder:
         *,
         score_rank: int = 2,
         fields: Sequence[str] | None = None,
+        classes: Sequence[Any] | None = None,
         input_hw: Sequence[int] | None = None,
         confidence_threshold: float | None = None,
         provider: str = "cpu",
@@ -225,17 +248,20 @@ class NmsDecoder:
     ) -> None:
         if decode.get("selection") != "nms":
             raise ValueError(f"NmsDecoder needs decode.selection: nms, got {decode.get('selection')!r}")
+        removed = [key for key in REMOVED_KEYS if key in decode]
+        if removed:
+            raise ValueError(f"the decode block has keys that the spec removed or renamed (ADR-88WQ): {removed}")
         self.box_format = str(decode.get("box_format", "xyxy"))
-        self.box_scale = str(decode.get("box_scale", "pixel"))
+        self.box_space = str(decode.get("box_space", "pixel"))
         if self.box_format not in BOX_FORMATS:
             raise ValueError(f"box_format must be one of {BOX_FORMATS}, got {self.box_format!r}")
-        if self.box_scale not in BOX_SCALES:
-            raise ValueError(f"box_scale must be one of {BOX_SCALES}, got {self.box_scale!r}")
+        if self.box_space not in BOX_SPACES:
+            raise ValueError(f"box_space must be one of {BOX_SPACES}, got {self.box_space!r}")
         if decode.get("score_activation", "none") != "none":
             raise ValueError("only score_activation: none is supported")
         nms = decode["nms"]
         self.class_agnostic = bool(nms.get("class_agnostic", False))
-        default = decode.get("confidence_threshold_default", 0.7)
+        default = decode.get("min_score", 0.7)
         self.confidence_threshold = float(default if confidence_threshold is None else confidence_threshold)
         self.score_threshold = max(float(nms["score_threshold"]), self.confidence_threshold)
         self.top_k = nms.get("post_nms_top_k")
@@ -244,9 +270,8 @@ class NmsDecoder:
         if min_box_size is not None and not float(min_box_size) >= 0:
             raise ValueError(f"min_box_size must be a non-negative number, got {min_box_size!r}")
         self.min_box_size = None if min_box_size is None else float(min_box_size)
-        self.class_id_map, self.class_id_base = _class_mapper(decode)
-        self.is_person_only = bool(decode.get("is_person_only", False))
-        self.person_class_id = int(decode.get("person_class_id", 0))
+        self.class_kept = _class_filter(classes, decode.get("keep_classes"))
+        self.class_count = int(self.class_kept.size)
         self.input_hw = None if input_hw is None else tuple(int(value) for value in input_hw)
 
         self.fields = None if fields is None else [str(name) for name in fields]
@@ -258,7 +283,7 @@ class NmsDecoder:
             score_field, class_field = decode.get("score_field"), decode.get("class_field")
             if score_field is not None:
                 # fields[0:4] hold the box, so a score column needs a fifth field. A scores_output
-                # tensor needs no fifth field (V-post.det.decode-3).
+                # tensor needs no fifth field (V-post.object.decode-3).
                 if len(self.fields) < 5:
                     raise ValueError("score_field needs a fifth field after the box fields[0:4]")
                 if score_field not in self.fields:
@@ -295,35 +320,18 @@ class NmsDecoder:
         )
         self.session = self.bundle.session
 
-    # -- class mapping (shared step 1) ---------------------------------------------------------
+    # -- class filter (shared step 1) ----------------------------------------------------------
 
     def map_classes(self, indexes: NDArray[Any]) -> NDArray[np.int64]:
-        """Return the emitted class id of each model class index, or ``-1`` for a dropped candidate.
+        """Return the class index of each candidate, or ``-1`` for a candidate that the filter drops.
 
-        ``class_id_map`` takes precedence over ``class_id_base``. A negative index, or an index
-        outside ``class_id_map``, gives ``-1``. When ``is_person_only`` is true, each class id that
-        is not ``person_class_id`` gives ``-1``.
+        The filter drops an index outside ``[0, C)``, a gap and a class that ``keep_classes`` does not
+        name.
         """
         index = np.asarray(indexes, np.int64)
-        if self.class_id_map is not None:
-            inside = (index >= 0) & (index < self.class_id_map.size)
-            mapped = np.where(inside, self.class_id_map[np.clip(index, 0, max(self.class_id_map.size - 1, 0))], -1)
-        else:
-            mapped = np.where(index >= 0, self.class_id_base + index, -1)
-        if self.is_person_only:
-            mapped = np.where(mapped == self.person_class_id, mapped, -1)
-        return mapped.astype(np.int64)
-
-    def _no_source_class(self) -> int:
-        """The class id of a candidate with no class source.
-
-        With ``is_person_only``, it is ``person_class_id``. A sidecar without it fails
-        ``V-post.det.decode-9``. For such a block the host uses model class index 0 and the class
-        mapping, as the decoder did before the class mapping was added.
-        """
-        if self.is_person_only:
-            return self.person_class_id
-        return int(self.map_classes(np.zeros(1, np.int64))[0])
+        inside = (index >= 0) & (index < self.class_count)
+        kept = inside & self.class_kept[np.clip(index, 0, self.class_count - 1)]
+        return np.where(kept, index, -1).astype(np.int64)
 
     # -- decode ---------------------------------------------------------------------------------
 
@@ -358,6 +366,7 @@ class NmsDecoder:
             else:
                 row_scores = np.asarray(scores)
             if self.class_column is not None:
+                # np.rint rounds a tie to the even integer (shared step 1).
                 row_class = self.map_classes(np.rint(rows[..., self.class_column]))
             else:
                 row_class = None
@@ -365,7 +374,7 @@ class NmsDecoder:
             if scores is None:
                 raise ValueError("a boxes layout needs a scores tensor")
             box_part, row_scores, row_class = np.asarray(boxes), np.asarray(scores), None
-        box_part = convert_boxes(box_part, self.box_format, self.box_scale, self._input_hw(metas))
+        box_part = convert_boxes(box_part, self.box_format, self.box_space, self._input_hw(metas))
         box_part = np.ascontiguousarray(box_part, dtype=np.float32)
         row_scores = np.ascontiguousarray(row_scores, dtype=np.float32)
 
@@ -373,8 +382,8 @@ class NmsDecoder:
             if row_scores.ndim != 3:
                 raise ValueError(f"class scores must be [B, Q, C], got {row_scores.shape}")
             classes = row_scores.shape[2]
-            if self.class_id_map is not None and self.class_id_map.size != classes:
-                raise ValueError(f"class_id_map has {self.class_id_map.size} values for {classes} classes")
+            if self.class_count != classes:
+                raise ValueError(f"object.classes has {self.class_count} names for {classes} score classes")
             column_class = self.map_classes(np.arange(classes))
             if np.any(column_class < 0):
                 row_scores = np.where(column_class >= 0, row_scores, _DROPPED).astype(np.float32)
@@ -388,8 +397,10 @@ class NmsDecoder:
 
         if row_scores.ndim != 2:
             raise ValueError(f"scores must be [B, Q], got {row_scores.shape}")
-        if row_class is None:  # no class source
-            return box_part, row_scores, np.array([self._no_source_class()], np.int64), None
+        if row_class is None:  # no class source: the class index 0 (V-post.object.decode-9)
+            if not self.class_kept[0]:
+                row_scores = np.full_like(row_scores, _DROPPED)
+            return box_part, row_scores, np.array([0], np.int64), None
         masked = np.where(row_class >= 0, row_scores, _DROPPED).astype(np.float32)
         if self.class_agnostic:
             return box_part, masked, None, row_class
@@ -406,7 +417,7 @@ class NmsDecoder:
         """Decode a batch and return the detections of each image with their input rows.
 
         Args:
-            boxes: ``[B, Q, 4]`` boxes in ``box_format`` and ``box_scale``, or the
+            boxes: ``[B, Q, 4]`` boxes in ``box_format`` and ``box_space``, or the
                 ``detections [B, Q, F]`` tensor of a ``fields`` layout.
             scores: ``[B, Q]`` or ``[B, Q, C]``. ``None`` for a ``fields`` layout with
                 ``score_field``.
@@ -445,7 +456,7 @@ class NmsDecoder:
             if self.top_k:
                 order, rows, axis_index = order[: self.top_k], rows[: self.top_k], axis_index[: self.top_k]
             # A [B, Q] graph gives class index 0, so a candidate with no class source gets class_of_axis[0].
-            class_ids = class_of_row[index, rows] if class_of_row is not None else class_of_axis[axis_index]
+            class_indices = class_of_row[index, rows] if class_of_row is not None else class_of_axis[axis_index]
             out_boxes = det_boxes[order]
             out_scores = det_scores[order]
             geometry = _geometry(meta)
@@ -455,10 +466,10 @@ class NmsDecoder:
                     keep = ((out_boxes[:, 2] - out_boxes[:, 0]) > self.min_box_size) & (
                         (out_boxes[:, 3] - out_boxes[:, 1]) > self.min_box_size
                     )
-                    out_boxes, out_scores, class_ids, rows = (
-                        out_boxes[keep], out_scores[keep], class_ids[keep], rows[keep]
+                    out_boxes, out_scores, class_indices, rows = (
+                        out_boxes[keep], out_scores[keep], class_indices[keep], rows[keep]
                     )
-            results.append(NmsDetections(out_boxes, out_scores, class_ids.astype(np.int64), rows.astype(np.int64)))
+            results.append(NmsDetections(out_boxes, out_scores, class_indices.astype(np.int64), rows.astype(np.int64)))
         return results
 
     def _unproject(self, boxes: NDArray[np.float32], geometry: Any) -> NDArray[Any]:
@@ -478,9 +489,9 @@ class NmsDecoder:
         The arguments are those of :meth:`decode`.
 
         Returns:
-            Per image ``(boxes_src [k, 4], scores [k], class_ids [k])``, highest score first.
+            Per image ``(boxes_src [k, 4], scores [k], class_indices [k])``, highest score first.
         """
-        return [(found.boxes, found.scores, found.class_ids) for found in self.decode(boxes, scores, metas)]
+        return [(found.boxes, found.scores, found.class_indices) for found in self.decode(boxes, scores, metas)]
 
 
 def _geometry(meta: Any) -> Any:
@@ -493,4 +504,6 @@ def _geometry(meta: Any) -> Any:
     return LetterboxMeta(*values)
 
 
-__all__ = ["BOX_FORMATS", "BOX_SCALES", "NmsDecoder", "NmsDetections", "build_nms_decode_model", "convert_boxes"]
+__all__ = [
+    "BOX_FORMATS", "BOX_SPACES", "REMOVED_KEYS", "NmsDecoder", "NmsDetections", "build_nms_decode_model", "convert_boxes",
+]

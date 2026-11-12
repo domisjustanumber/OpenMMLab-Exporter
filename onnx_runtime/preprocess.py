@@ -19,19 +19,23 @@ The letterbox returns a :class:`LetterboxMeta`. It holds the scale and the paddi
 decoder needs to unproject boxes to the source image.
 Input images are BGR uint8 arrays, as ``cv2.imread`` returns them.
 
-The module also has the top-down person crop of the sidecar 2.0.0 spec
-(``pre.resize.affine_person_crop``):
+The module also has the top-down crop of the sidecar 2.0.0 spec (``pre.resize.affine_crop``,
+``input.resize.method: affine_crop``):
 
-1. :func:`affine_crop_geometry` expands the person box and sets its aspect ratio. It returns an
-   :class:`AffineCropMeta` with the warp matrix ``M``.
+1. :func:`affine_crop_geometry` turns a box into its ROI with rotation 0.
+   :func:`affine_crop_roi_geometry` expands an ROI ``(c_x, c_y, w, h, rotation)`` along its own
+   axes and sets its aspect ratio. Both return an :class:`AffineCropMeta` with the warp matrix
+   ``M``.
 2. :func:`affine_person_crop` warps the image with ``cv2.warpAffine``. Pixel centres are at
    integer coordinates (spec decision G79P).
 3. :func:`to_model_pixels` and :func:`unproject_affine` map decoded keypoints back to source
    pixels (``post.unprojection``). They add no ``0.5`` offset.
 
-The crop follows the float32 steps of the spec text (skellytracker ADR-3S5G). The centre and the
-crop size are float32. ``M`` comes from three float32 point pairs with ``cv2.getAffineTransform``.
-For a float32 box, this is the ``M`` of mmpose bit for bit.
+The crop follows the float32 steps of the spec text (skellytracker ADR-3S5G and ADR-G3FA). The
+centre and the crop size are float32. The turned points use a float64 ``cos`` and ``sin`` and round
+once to float32. ``M`` comes from three float32 point pairs with ``cv2.getAffineTransform``. For a
+float32 box, this is the ``M`` of mmpose bit for bit. For an ROI with rotation ``r``, it is the
+``M`` of mmpose ``get_warp_matrix`` with ``rot = degrees(r)`` (OpenMMLab-Exporter ADR-WRM2).
 """
 
 from __future__ import annotations
@@ -381,19 +385,22 @@ DEFAULT_CROP_POLICY: dict[str, Any] = {
     "maintain_aspect_ratio": True,
     "pad_value": 0,
 }
-"""The spec defaults of ``input.resize.crop_policy`` for ``affine_person_crop``."""
+"""The spec defaults of ``input.resize.crop_policy`` for ``affine_crop``."""
+
+AFFINE_METHOD = "affine_crop"
+"""The ``input.resize.method`` of the top-down crop (skellytracker ADR-G3FA)."""
 
 COORDINATE_SCALES: tuple[str, ...] = ("pixel", "normalized_01", "normalized_11")
 
 
 class AffineCropMeta(NamedTuple):
-    """The crop of one person box, in source pixels, and the target size.
+    """The crop of one ROI, in source pixels, and the target size.
 
-    ``center_x`` and ``center_y`` are the centre of the box. ``crop_w`` and ``crop_h`` are the
-    crop size after the expansion and the aspect-ratio step. These four values are float32
-    values, stored as Python floats. ``target_w`` and ``target_h`` are the model input size.
-    ``warp`` is ``M`` row by row: the 6 float64 values that ``cv2.getAffineTransform`` gives.
-    :func:`affine_crop_geometry` sets it. The rotation is always 0.
+    ``center_x`` and ``center_y`` are the centre of the ROI. ``crop_w`` and ``crop_h`` are the
+    crop size along the ROI axes after the expansion and the aspect-ratio step. These four values
+    are float32 values, stored as Python floats. ``target_w`` and ``target_h`` are the model input
+    size. ``warp`` is ``M`` row by row: the 6 float64 values that ``cv2.getAffineTransform`` gives.
+    ``rotation`` is the ROI rotation in radians (0 for a box).
     """
 
     center_x: float
@@ -403,6 +410,7 @@ class AffineCropMeta(NamedTuple):
     target_w: int
     target_h: int
     warp: tuple[float, float, float, float, float, float]
+    rotation: float = 0.0
 
     @property
     def scale_x(self) -> float:
@@ -446,21 +454,21 @@ class AffineCropMeta(NamedTuple):
 
 
 def _affine_resize(resize: Mapping[str, Any] | None) -> Mapping[str, Any]:
-    """Return the ``input.resize`` block. Refuse a method other than ``affine_person_crop``."""
-    resize = {"method": "affine_person_crop"} if resize is None else resize
-    if resize.get("method") != "affine_person_crop":
+    """Return the ``input.resize`` block. Refuse a method other than ``affine_crop``."""
+    resize = {"method": AFFINE_METHOD} if resize is None else resize
+    if resize.get("method") != AFFINE_METHOD:
         raise ValueError(f"unsupported resize method: {resize.get('method')!r}")
     return resize
 
 
 def crop_policy(resize: Mapping[str, Any] | None = None) -> dict[str, Any]:
-    """Return the ``crop_policy`` of an ``affine_person_crop`` resize, with the spec defaults."""
+    """Return the ``crop_policy`` of an ``affine_crop`` resize, with the spec defaults."""
     policy = {**DEFAULT_CROP_POLICY, **(_affine_resize(resize).get("crop_policy") or {})}
     unknown = set(policy) - set(DEFAULT_CROP_POLICY)
     if unknown:
         raise ValueError(f"unknown crop_policy keys: {sorted(unknown)}")
     ratio = policy["expand_ratio"]
-    # V-pre.resize.affine_person_crop-1: a positive expand_ratio and a boolean maintain_aspect_ratio.
+    # V-pre.resize.affine_crop-1: a positive expand_ratio and a boolean maintain_aspect_ratio.
     if isinstance(ratio, bool) or not isinstance(ratio, (int, float)) or not ratio > 0:
         raise ValueError(f"crop_policy.expand_ratio must be a positive number, not {ratio!r}")
     keep = policy["maintain_aspect_ratio"]
@@ -474,33 +482,65 @@ def affine_crop_geometry(
     target_hw: tuple[int, int],
     resize: Mapping[str, Any] | None = None,
 ) -> AffineCropMeta:
-    """Return the crop of a person box ``[x1, y1, x2, y2]`` in source pixels.
+    """Return the crop of a box ``[x1, y1, x2, y2]`` in source pixels.
 
-    This is the normative warp of ``pre.resize.affine_person_crop`` (Behaviour). Each value is
-    float32, and each operation rounds its result to float32:
+    The box gives its ROI with rotation 0 (``pre.resize.affine_crop``, Behaviour, float32): the box
+    rounds to float32, ``c = (x1 + x2) * 0.5``, ``w = x2 - x1`` and ``h = y2 - y1``. Then
+    :func:`affine_crop_roi_geometry` makes the crop. The result equals the box steps of the text
+    before skellytracker ADR-G3FA bit for bit.
+    """
+    half = np.float32(0.5)
+    x1, y1, x2, y2 = (np.float32(float(value)) for value in bbox_xyxy)
+    roi = ((x1 + x2) * half, (y1 + y2) * half, x2 - x1, y2 - y1, 0.0)
+    return affine_crop_roi_geometry(roi, target_hw, resize, label=f"box {list(bbox_xyxy)!r}")
 
-    - The box and ``expand_ratio`` round to float32 first.
-    - The centre is the box centre.
-    - The size is the box size times ``expand_ratio``.
+
+def affine_crop_roi_geometry(
+    roi: Sequence[float],
+    target_hw: tuple[int, int],
+    resize: Mapping[str, Any] | None = None,
+    *,
+    label: str | None = None,
+) -> AffineCropMeta:
+    """Return the crop of an ROI ``(c_x, c_y, w, h, rotation)`` in source pixels.
+
+    This is the normative warp of ``pre.resize.affine_crop`` (Behaviour):
+
+    - ``c_x``, ``c_y``, ``w``, ``h`` and ``expand_ratio`` round to float32. Each operation of the
+      crop size rounds its result to float32. ``w`` is along the ROI x axis, ``h`` along its y axis.
+    - The size is the ROI size times ``expand_ratio``.
     - If ``maintain_aspect_ratio`` is true, ``a = f32(T_w / T_h)``. If ``w > h * a`` (strict),
       then ``h = w / a``. Otherwise ``w = h * a``.
-    - ``M`` comes from three float32 point pairs with ``cv2.getAffineTransform``. With
-      ``maintain_aspect_ratio`` true, ``M`` uses the centre and ``w`` only.
+    - ``cs = cos(rotation)`` and ``sn = sin(rotation)`` are float64. ``P1`` is half the crop width
+      from the centre, against the ROI x axis ``(cs, sn)``: one float64 expression for each
+      coordinate, rounded once to float32. With ``maintain_aspect_ratio`` true, ``P2`` turns
+      ``P0 - P1`` by 90 degrees around ``P1``, in float32. Else ``P2`` is half the crop height from
+      the centre, against the ROI y axis ``(-sn, cs)``, in float64 and rounded once.
+    - ``M`` comes from the three float32 point pairs with ``cv2.getAffineTransform``.
 
-    ``target_hw`` is ``[T_h, T_w]`` (``input.resize.target_size``). ``resize`` is the sidecar
-    ``input.resize`` block. Missing ``crop_policy`` keys take the spec defaults.
+    Each ROI value must be finite, and the crop size must be positive after the aspect step.
+    Else the function raises ``ValueError``. ``target_hw`` is ``[T_h, T_w]``
+    (``input.resize.target_size``). ``resize`` is the sidecar ``input.resize`` block. Missing
+    ``crop_policy`` keys take the spec defaults.
     """
+    import math
+
     import cv2
 
     policy = crop_policy(resize)
     target_h, target_w = (int(value) for value in target_hw)
     if target_h <= 0 or target_w <= 0:
         raise ValueError(f"target size must be positive, not {target_hw!r}")
+    values = [float(value) for value in roi]
+    if len(values) != 5:
+        raise ValueError(f"an ROI has five values (c_x, c_y, w, h, rotation), not {len(values)}")
+    if not all(math.isfinite(value) for value in values):
+        raise ValueError(f"each ROI value must be finite: {values!r}")
     half = np.float32(0.5)
-    x1, y1, x2, y2 = (np.float32(float(value)) for value in bbox_xyxy)
+    center_x, center_y, width, height = (np.float32(value) for value in values[:4])
+    rotation = values[4]
     ratio = np.float32(float(policy["expand_ratio"]))
-    center_x, center_y = (x1 + x2) * half, (y1 + y2) * half
-    width, height = (x2 - x1) * ratio, (y2 - y1) * ratio
+    width, height = width * ratio, height * ratio
     keep = policy["maintain_aspect_ratio"]
     if keep:
         aspect = np.float32(target_w / target_h)
@@ -509,19 +549,23 @@ def affine_crop_geometry(
         else:
             width = height * aspect
     if not (width > 0 and height > 0):
-        raise ValueError(f"the person box {list(bbox_xyxy)!r} gives an empty crop")
+        raise ValueError(f"the {label or f'ROI {values!r}'} gives an empty crop")
+    cs, sn = math.cos(rotation), math.sin(rotation)
+    half_w, half_h = float(width * half), float(height * half)
     # The three point pairs: src holds P0, P1, P2 in source pixels, dst holds Q0, Q1, Q2.
     src = np.zeros((3, 2), np.float32)
     dst = np.zeros((3, 2), np.float32)
     src[0] = (center_x, center_y)
     dst[0] = (target_w * 0.5, target_h * 0.5)
-    src[1] = (center_x - width * half, center_y)
+    src[1] = (float(center_x) - half_w * cs, float(center_y) - half_w * sn)
     dst[1] = (0.0, target_h * 0.5)
     if keep:
-        src[2] = (src[1, 0], src[1, 1] + (src[0, 0] - src[1, 0]))
+        d_x = src[0, 0] - src[1, 0]
+        d_y = src[0, 1] - src[1, 1]
+        src[2] = (src[1, 0] - d_y, src[1, 1] + d_x)
         dst[2] = (0.0, target_h * 0.5 + target_w * 0.5)
     else:
-        src[2] = (center_x, center_y - height * half)
+        src[2] = (float(center_x) + half_h * sn, float(center_y) - half_h * cs)
         dst[2] = (target_w * 0.5, 0.0)
     warp = cv2.getAffineTransform(src, dst)
     return AffineCropMeta(
@@ -532,6 +576,7 @@ def affine_crop_geometry(
         target_w,
         target_h,
         tuple(float(value) for value in warp.ravel()),
+        rotation,
     )
 
 
@@ -565,9 +610,9 @@ def affine_person_crop(
     *,
     color_format: str = "bgr",
 ) -> tuple[NDArray[Any], AffineCropMeta]:
-    """Warp the person box of a BGR image to ``target_hw``. Return the crop and its meta.
+    """Warp the box of a BGR image to ``target_hw``. Return the crop and its meta.
 
-    ``resize`` is the sidecar ``input.resize`` block with ``method: affine_person_crop``. The
+    ``resize`` is the sidecar ``input.resize`` block with ``method: affine_crop``. The
     call is ``cv2.warpAffine(src, M, (T_w, T_h), <interpolation>, BORDER_CONSTANT, border)``.
     The destination pixel ``(x, y)`` samples the source at ``M^-1 (x, y, 1)`` (spec decision
     G79P). ``color_format`` is ``input.color_format``. It sets the channel order of an array
@@ -603,7 +648,7 @@ def to_model_pixels(
 ) -> NDArray[np.float64]:
     """Convert decoded ``(..., 2)`` positions to model-input pixels (``post.unprojection``).
 
-    ``scale`` is ``box_scale`` or ``coordinate_scale``. ``input_hw`` is ``[height, width]`` of
+    ``scale`` is ``box_space`` or ``coordinate_space``. ``input_hw`` is ``[height, width]`` of
     the model input. ``normalized_01`` multiplies by the width and the height.
     ``normalized_11`` maps ``[-1, 1]`` to ``[0, width]`` and ``[0, height]``.
     """
@@ -639,11 +684,13 @@ def unproject_affine(
 
 
 __all__ = [
+    "AFFINE_METHOD",
     "COMPUTE_DTYPES",
     "COORDINATE_SCALES",
     "DEFAULT_CROP_POLICY",
     "AffineCropMeta",
     "affine_crop_geometry",
+    "affine_crop_roi_geometry",
     "affine_person_crop",
     "border_value",
     "crop_policy",

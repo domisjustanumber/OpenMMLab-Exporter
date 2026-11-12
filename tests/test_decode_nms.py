@@ -46,11 +46,12 @@ def _decode(classes, conf=None, top_k=50):
     decode = {
         "selection": "nms",
         "boxes_output": "boxes",
-        "confidence_threshold_default": 0.0,
+        "min_score": 0.0,
         "nms": {"iou_threshold": 0.5, "score_threshold": 0.2, "post_nms_top_k": top_k},
     }
     decode["class_logits_output" if classes > 1 else "scores_output"] = "s"
-    return NmsDecoder(decode, score_rank=3 if classes > 1 else 2, confidence_threshold=conf)
+    names = [f"class{index}" for index in range(classes)]
+    return NmsDecoder(decode, score_rank=3 if classes > 1 else 2, classes=names, confidence_threshold=conf)
 
 
 @pytest.mark.parametrize("classes", [1, 3])
@@ -110,12 +111,12 @@ def test_post_nms_top_k_limits_each_image():
     assert all(np.all(np.diff(r[1]) <= 0) for r in results)  # highest score first
 
 
-def test_default_confidence_threshold_comes_from_the_sidecar():
+def test_default_confidence_threshold_comes_from_the_sidecar_min_score():
     decode = {
         "selection": "nms",
         "boxes_output": "boxes",
         "scores_output": "scores",
-        "confidence_threshold_default": 0.7,
+        "min_score": 0.7,
         "nms": {"iou_threshold": 0.6, "score_threshold": 0.05, "post_nms_top_k": 100},
     }
     decoder = NmsDecoder(decode)
@@ -151,16 +152,20 @@ def test_rejects_unsupported_decode_blocks():
         NmsDecoder({"selection": "top_k", "nms": {}}, score_rank=2)
     with pytest.raises(ValueError, match="box_format"):
         NmsDecoder({**base, "box_format": "yxyx"})
-    with pytest.raises(ValueError, match="box_scale"):
-        NmsDecoder({**base, "box_scale": "normalized_02"})
+    with pytest.raises(ValueError, match="box_space"):
+        NmsDecoder({**base, "box_space": "normalized_02"})
     with pytest.raises(ValueError, match="score_activation"):
         NmsDecoder({**base, "score_activation": "sigmoid"})
     with pytest.raises(ValueError, match="min_box_size"):
         NmsDecoder({**base, "min_box_size": -1})
-    with pytest.raises(ValueError, match="class_id_map"):
-        NmsDecoder({**base, "class_id_map": [0, 0]})
-    with pytest.raises(ValueError, match="class_id_map"):
-        NmsDecoder({**base, "class_id_map": {"$ref": "#/classes"}})
+    with pytest.raises(ValueError, match="\\$ref"):
+        NmsDecoder(base, classes={"$ref": "#/classes"})
+    with pytest.raises(ValueError, match="at least one"):
+        NmsDecoder(base, classes=[])
+    with pytest.raises(ValueError, match="not in object.classes"):
+        NmsDecoder({**base, "keep_classes": ["car"]}, classes=["person"])
+    with pytest.raises(ValueError, match="needs object.classes"):
+        NmsDecoder({**base, "keep_classes": ["person"]})
     with pytest.raises(ValueError, match="score_field"):
         NmsDecoder({**base, "score_field": "conf"}, fields=["x1", "y1", "x2", "y2", "score"])
     with pytest.raises(ValueError, match="class_field"):
@@ -236,8 +241,18 @@ def test_rtmdet_decode_params_give_the_previous_result_bit_for_bit(confidence, t
         assert not new_classes.any()  # class index 0: the scorer maps it to COCO category 1
 
 
+@pytest.mark.parametrize("key", ["box_scale", "confidence_threshold_default", "class_id_base", "class_id_map",
+                                 "is_person_only", "person_class_id"])
+def test_refuses_each_key_that_the_vocabulary_removed(key):
+    # skellytracker ADR-88WQ: one name for each concept, with no alias. An old block must not pass silently.
+    base = {"selection": "nms", "boxes_output": "b", "scores_output": "s",
+            "nms": {"iou_threshold": 0.5, "score_threshold": 0.1}}
+    with pytest.raises(ValueError, match=key):
+        NmsDecoder({**base, key: 0})
+
+
 def _layout_decode(**extra):
-    decode = {"selection": "nms", "boxes_output": "b", "scores_output": "s", "confidence_threshold_default": 0.0,
+    decode = {"selection": "nms", "boxes_output": "b", "scores_output": "s", "min_score": 0.0,
               "nms": {"iou_threshold": 0.5, "score_threshold": 0.05}}
     nms = extra.pop("nms", {})
     decode.update(extra)
@@ -248,19 +263,19 @@ def _layout_decode(**extra):
 def test_decode_returns_the_input_rows():
     boxes = np.array([[[0, 0, 10, 10], [1, 1, 11, 11], [20, 20, 30, 30]]], np.float32)
     scores = np.array([[0.6, 0.9, 0.7]], np.float32)
-    (found,) = NmsDecoder(_layout_decode(is_person_only=True)).decode(boxes, scores, None)
+    (found,) = NmsDecoder(_layout_decode()).decode(boxes, scores, None)
     assert found.rows.tolist() == [1, 2]
     assert found.boxes.tolist() == [[1, 1, 11, 11], [20, 20, 30, 30]]  # no geometry: model-input pixels
 
 
 def test_xywh_and_normalized_boxes_become_model_pixels():
     # xywh normalized_01 on a 100 (h) x 200 (w) input: [0.1, 0.2, 0.3, 0.4] is [20, 20, 80, 60].
-    decode = _layout_decode(box_format="xywh", box_scale="normalized_01", is_person_only=True)
+    decode = _layout_decode(box_format="xywh", box_space="normalized_01")
     boxes = np.array([[[0.1, 0.2, 0.3, 0.4]]], np.float32)
     (found,) = NmsDecoder(decode, input_hw=(100, 200)).decode(boxes, np.ones((1, 1), np.float32), None)
     np.testing.assert_allclose(found.boxes, [[20, 20, 80, 60]], rtol=1e-6)
     # cxcywh normalized_11: the centre (0, 0) is the canvas centre (100, 50).
-    decode = _layout_decode(box_format="cxcywh", box_scale="normalized_11", is_person_only=True)
+    decode = _layout_decode(box_format="cxcywh", box_space="normalized_11")
     boxes = np.array([[[0.0, 0.0, 0.5, 0.5]]], np.float32)
     (found,) = NmsDecoder(decode, input_hw=(100, 200)).decode(boxes, np.ones((1, 1), np.float32), None)
     np.testing.assert_allclose(found.boxes, [[75, 37.5, 125, 62.5]], rtol=1e-6)
@@ -269,67 +284,80 @@ def test_xywh_and_normalized_boxes_become_model_pixels():
 
 
 def test_normalized_boxes_take_the_input_size_of_the_geometry():
-    decode = _layout_decode(box_scale="normalized_01", is_person_only=True)
+    decode = _layout_decode(box_space="normalized_01")
     geometry = up.stretch_geometry(400, 200, (100, 100))  # x scale 4, y scale 2
     boxes = np.array([[[0.1, 0.1, 0.5, 0.5]]], np.float32)
     (found,) = NmsDecoder(decode).decode(boxes, np.ones((1, 1), np.float32), [geometry])
     np.testing.assert_allclose(found.boxes, [[40, 20, 200, 100]], rtol=1e-6)
 
 
-def test_class_scores_with_a_class_id_map_and_person_only():
-    # [B, Q, C] class scores. Class 1 maps to -1 and goes before the NMS; class 2 maps to 0 (person).
+def test_class_scores_with_a_gap_and_keep_classes():
+    # [B, Q, C] class scores. Class 1 is a gap (null) and goes before the NMS. The class is the model index.
     boxes = np.array([[[0, 0, 10, 10], [50, 50, 60, 60]]], np.float32)
     scores = np.array([[[0.2, 0.9, 0.6], [0.8, 0.1, 0.3]]], np.float32)
-    decode = _layout_decode(class_id_map=[5, -1, 0])
-    (found,) = NmsDecoder(decode, score_rank=3).decode(boxes, scores, None)
-    assert found.class_ids.tolist() == [5, 0, 0, 5]
+    classes = ["car", None, "person"]
+    (found,) = NmsDecoder(_layout_decode(), score_rank=3, classes=classes).decode(boxes, scores, None)
+    assert found.class_indices.tolist() == [0, 2, 2, 0]
     assert found.rows.tolist() == [1, 0, 1, 0]
     np.testing.assert_allclose(found.scores, [0.8, 0.6, 0.3, 0.2])
-    (found,) = NmsDecoder({**decode, "is_person_only": True}, score_rank=3).decode(boxes, scores, None)
-    assert found.class_ids.tolist() == [0, 0]
-    with pytest.raises(ValueError, match="class_id_map"):
-        NmsDecoder(_layout_decode(class_id_map=[0, 1]), score_rank=3).decode(boxes, scores, None)
+    decode = _layout_decode(keep_classes=["person"])
+    (found,) = NmsDecoder(decode, score_rank=3, classes=classes).decode(boxes, scores, None)
+    assert found.class_indices.tolist() == [2, 2]
+    with pytest.raises(ValueError, match="object.classes has 2 names"):
+        NmsDecoder(_layout_decode(), score_rank=3, classes=["car", "person"]).decode(boxes, scores, None)
 
 
 def test_class_agnostic_class_scores_suppress_pairs_of_one_row():
     # The two pairs of row 0 have IoU 1: the class-agnostic NMS keeps only the higher one.
     boxes = np.array([[[0, 0, 10, 10], [50, 50, 60, 60]]], np.float32)
     scores = np.array([[[0.7, 0.9], [0.8, 0.8]]], np.float32)
-    (found,) = NmsDecoder(_layout_decode(nms={"class_agnostic": True}), score_rank=3).decode(boxes, scores, None)
+    decoder = NmsDecoder(_layout_decode(nms={"class_agnostic": True}), score_rank=3, classes=["a", "b"])
+    (found,) = decoder.decode(boxes, scores, None)
     assert found.rows.tolist() == [0, 1]
-    assert found.class_ids.tolist() == [1, 0]  # the tie of row 1 goes to the lower class index
+    assert found.class_indices.tolist() == [1, 0]  # the tie of row 1 goes to the lower class index
     np.testing.assert_allclose(found.scores, [0.9, 0.8])
 
 
 def test_detections_layout_with_a_scores_output_and_the_class_column_as_float():
-    fields = ["x1", "y1", "x2", "y2", "class_id"]
-    rows = np.array([[[0, 0, 10, 10, 1.0], [0, 0, 10, 10, 0.0], [30, 30, 40, 40, 2.0]]], np.float32)
-    scores = np.array([[0.9, 0.8, 0.7]], np.float32)
-    decode = _layout_decode(class_field="class_id", class_id_base=10)
-    (found,) = NmsDecoder(decode, fields=fields).decode(rows, scores, None)
-    assert found.rows.tolist() == [0, 1, 2]  # per-class NMS: rows 0 and 1 have other classes
-    assert found.class_ids.tolist() == [11, 10, 12]
+    fields = ["x1", "y1", "x2", "y2", "class_index"]
+    rows = np.array([[[0, 0, 10, 10, 1.0], [0, 0, 10, 10, 0.0], [30, 30, 40, 40, 2.0], [50, 50, 60, 60, 3.0]]],
+                    np.float32)
+    scores = np.array([[0.9, 0.8, 0.7, 0.6]], np.float32)
+    decode = _layout_decode(class_field="class_index")
+    decoder = NmsDecoder(decode, fields=fields, classes=["a", "b", "c"])
+    (found,) = decoder.decode(rows, scores, None)
+    assert found.rows.tolist() == [0, 1, 2]  # per-class NMS: rows 0 and 1 have other classes; row 3 is outside C
+    assert found.class_indices.tolist() == [1, 0, 2]
     with pytest.raises(ValueError, match="scores"):
-        NmsDecoder(decode, fields=fields).decode(rows, None, None)
+        decoder.decode(rows, None, None)
+
+
+def test_class_field_rounds_a_tie_to_the_even_integer():
+    # Shared step 1: 0.5 rounds to 0 and 1.5 rounds to 2.
+    fields = ["x1", "y1", "x2", "y2", "class_index"]
+    rows = np.array([[[0, 0, 10, 10, 0.5], [30, 30, 40, 40, 1.5]]], np.float32)
+    decoder = NmsDecoder(_layout_decode(class_field="class_index"), fields=fields, classes=["a", "b", "c"])
+    (found,) = decoder.decode(rows, np.array([[0.9, 0.8]], np.float32), None)
+    assert found.class_indices.tolist() == [0, 2]
 
 
 def test_class_scores_tie_at_the_top_k_limit_keeps_the_lower_row_first():
     # Spec tie order (row, then class). The ONNX output order (class first) would keep (1, 0) in place of (0, 1).
     boxes = np.array([[[0, 0, 10, 10], [50, 50, 60, 60]]], np.float32)
     scores = np.full((1, 2, 2), 0.5, np.float32)
-    decoder = NmsDecoder(_layout_decode(nms={"post_nms_top_k": 2}), score_rank=3)
+    decoder = NmsDecoder(_layout_decode(nms={"post_nms_top_k": 2}), score_rank=3, classes=["a", "b"])
     (found,) = decoder.decode(boxes, scores, None)
-    assert list(zip(found.rows.tolist(), found.class_ids.tolist())) == [(0, 0), (0, 1)]
+    assert list(zip(found.rows.tolist(), found.class_indices.tolist())) == [(0, 0), (0, 1)]
 
 
 def test_detections_layout_with_only_the_box_fields_takes_the_score_from_scores_output():
-    # V-post.det.decode-3 needs score_field or scores_output. With scores_output, fields[0:4] are enough.
+    # V-post.object.decode-3 needs score_field or scores_output. With scores_output, fields[0:4] are enough.
     fields = ["x1", "y1", "x2", "y2"]
     rows = np.array([[[0, 0, 10, 10], [1, 1, 11, 11], [30, 30, 40, 40]]], np.float32)
     scores = np.array([[0.8, 0.9, 0.7]], np.float32)
-    (found,) = NmsDecoder(_layout_decode(is_person_only=True), fields=fields).decode(rows, scores, None)
+    (found,) = NmsDecoder(_layout_decode(), fields=fields).decode(rows, scores, None)
     assert found.rows.tolist() == [1, 2]
-    assert found.class_ids.tolist() == [0, 0]
+    assert found.class_indices.tolist() == [0, 0]
     np.testing.assert_allclose(found.scores, [0.9, 0.7])
 
 
@@ -340,11 +368,11 @@ def test_detections_layout_refuses_too_few_fields():
         NmsDecoder({**_layout_decode(score_field="x2"), "scores_output": None}, fields=["x1", "y1", "x2", "y2"])
 
 
-def test_every_candidate_dropped_by_the_class_mapping_gives_empty_results():
-    fields = ["x1", "y1", "x2", "y2", "score", "class_id"]
+def test_every_candidate_dropped_by_the_class_filter_gives_empty_results():
+    fields = ["x1", "y1", "x2", "y2", "score", "class_index"]
     rows = np.array([[[0, 0, 10, 10, 0.9, 1]], [[0, 0, 10, 10, 0.9, 1]]], np.float32)
-    decode = _layout_decode(score_field="score", class_field="class_id", class_id_map=[0, -1])
-    results = NmsDecoder(decode, fields=fields)(rows, None, [(0, 0, 10, 10, 10, 10)] * 2)
+    decode = _layout_decode(score_field="score", class_field="class_index")
+    results = NmsDecoder(decode, fields=fields, classes=["person", None])(rows, None, [(0, 0, 10, 10, 10, 10)] * 2)
     assert [len(found[1]) for found in results] == [0, 0]
     assert results[0][0].shape == (0, 4) and results[0][2].dtype == np.int64
 
@@ -353,7 +381,7 @@ def test_every_candidate_dropped_by_the_class_mapping_gives_empty_results():
 def test_other_resize_methods_unproject_with_the_unprojection_module(geometry):
     boxes = np.array([[[10, 20, 30, 40], [-10, -10, 70, 70]]], np.float32)
     scores = np.array([[0.9, 0.8]], np.float32)
-    (found,) = NmsDecoder(_layout_decode(is_person_only=True)).decode(boxes, scores, [geometry])
+    (found,) = NmsDecoder(_layout_decode()).decode(boxes, scores, [geometry])
     expected = up.unproject_boxes(boxes[0], geometry, clamp=True)
     np.testing.assert_array_equal(found.boxes, expected)
     assert found.boxes[1].tolist() == [0, 0, 200, 100]  # the clamp to the source
@@ -362,20 +390,23 @@ def test_other_resize_methods_unproject_with_the_unprojection_module(geometry):
 def test_size_filter_drops_the_scores_classes_and_rows_too():
     boxes = np.array([[[0, 0, 5, 50], [20, 20, 60, 60], [70, 0, 99, 4]]], np.float32)
     scores = np.array([[0.9, 0.8, 0.7]], np.float32)
-    decode = _layout_decode(is_person_only=True, person_class_id=3, min_box_size=5)
+    decode = _layout_decode(min_box_size=5)
     (found,) = NmsDecoder(decode).decode(boxes, scores, [up.NoResizeMeta(100, 100)])
     assert found.rows.tolist() == [1]
-    assert found.class_ids.tolist() == [3]
+    assert found.class_indices.tolist() == [0]
     np.testing.assert_allclose(found.scores, [0.8])
     # No geometry: the decode stops before the unprojection, the clamp and the size filter.
     (found,) = NmsDecoder(decode).decode(boxes, scores, None)
     assert found.rows.tolist() == [0, 1, 2]
 
 
-def test_a_block_without_a_class_source_or_is_person_only_keeps_class_index_zero():
-    # V-post.det.decode-9 refuses this block. The host still gives the class index 0 of the old decoder.
+def test_a_block_without_a_class_source_gives_class_index_zero():
+    # V-post.object.decode-9: a sidecar with no class source has one class, the class index 0.
     boxes = np.array([[[0, 0, 10, 10]]], np.float32)
     (found,) = NmsDecoder(_layout_decode()).decode(boxes, np.ones((1, 1), np.float32), None)
-    assert found.class_ids.tolist() == [0]
-    (found,) = NmsDecoder(_layout_decode(class_id_base=1)).decode(boxes, np.ones((1, 1), np.float32), None)
-    assert found.class_ids.tolist() == [1]
+    assert found.class_indices.tolist() == [0]
+    (found,) = NmsDecoder(_layout_decode(), classes=["person"]).decode(boxes, np.ones((1, 1), np.float32), None)
+    assert found.class_indices.tolist() == [0]
+    # A gap at index 0 drops each candidate.
+    (found,) = NmsDecoder(_layout_decode(), classes=[None]).decode(boxes, np.ones((1, 1), np.float32), None)
+    assert found.class_indices.tolist() == []

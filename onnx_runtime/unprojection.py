@@ -6,7 +6,7 @@ uses NumPy only. It does not import ``cv2`` or ``onnxruntime``.
 The unprojection has two steps:
 
 1. :func:`to_model_pixels` converts the decoded values to model-input pixels. ``scale`` is
-   ``decode.box_scale`` or ``pose.decode.coordinate_scale``: ``pixel``, ``normalized_01`` or
+   ``object.decode.box_space`` or ``keypoint.decode.coordinate_space``: ``pixel``, ``normalized_01`` or
    ``normalized_11``.
 2. The Inverse of the resize method maps model-input pixels to source pixels:
 
@@ -16,7 +16,7 @@ The unprojection has two steps:
    - ``fit``: ``x_src = (x - left) / s``, with the unrounded ``s``, ``left`` and ``top``
      (:class:`FitMeta`).
    - ``none``: the identity (:class:`NoResizeMeta`).
-   - ``affine_person_crop``: the inverse of the warp ``M``
+   - ``affine_crop``: the inverse of the warp ``M``
      (:class:`~onnx_runtime.preprocess.AffineCropMeta`).
 
 No step adds or removes a ``0.5`` offset (spec decision G79P). The source coordinates keep the
@@ -52,7 +52,7 @@ from .preprocess import (
     unproject_affine,
 )
 
-RESIZE_METHODS: tuple[str, ...] = ("letterbox", "stretch", "fit", "none", "affine_person_crop")
+RESIZE_METHODS: tuple[str, ...] = ("letterbox", "stretch", "fit", "none", "affine_crop")
 """The values of ``input.resize.method`` that have an Inverse."""
 
 
@@ -170,14 +170,14 @@ def resize_geometry(
 
     ``src_wh`` is ``(src_w, src_h)``. ``letterbox``, ``stretch``, ``fit`` and ``none`` need it.
     ``target_hw`` is ``[T_h, T_w]``. The default is ``resize["target_size"]``. ``none`` does not use
-    it. ``bbox_xyxy`` is the person box of an ``affine_person_crop``.
+    it. ``bbox_xyxy`` is the box of an ``affine_crop``.
     """
     method = resize.get("method")
     if method not in RESIZE_METHODS:
         raise ValueError(f"unsupported resize method: {method!r}")
-    if method == "affine_person_crop":
+    if method == "affine_crop":
         if bbox_xyxy is None:
-            raise ValueError("affine_person_crop needs the person box bbox_xyxy")
+            raise ValueError("affine_crop needs the box bbox_xyxy")
         return affine_crop_geometry(bbox_xyxy, _target_of(resize, target_hw), resize)
     if src_wh is None:
         raise ValueError(f"the resize method {method!r} needs the source size src_wh")
@@ -250,7 +250,7 @@ def _inverse_axes(
 def inverse_points(model_xy: NDArray[Any] | Sequence[Any], geometry: Geometry) -> NDArray[np.float64]:
     """Map ``(..., 2)`` positions in model-input pixels to source pixels (the Inverse).
 
-    An ``affine_person_crop`` geometry uses :func:`~onnx_runtime.preprocess.unproject_affine`.
+    An ``affine_crop`` geometry uses :func:`~onnx_runtime.preprocess.unproject_affine`.
     """
     _check_geometry(geometry)
     if isinstance(geometry, AffineCropMeta):
@@ -271,7 +271,7 @@ def unproject_points(
 ) -> NDArray[np.float64]:
     """Map decoded ``(..., 2)`` points to source pixels (``post.unprojection``).
 
-    ``scale`` is ``box_scale`` or ``coordinate_scale``. ``input_hw`` is ``[height, width]`` of the
+    ``scale`` is ``box_space`` or ``coordinate_space``. ``input_hw`` is ``[height, width]`` of the
     model input (``input_size``). The default is the size that the geometry knows
     (:func:`model_input_hw`). A letterbox with a normalized scale needs ``input_hw``.
     """
@@ -336,9 +336,9 @@ def unproject_boxes(
 ) -> NDArray[Any]:
     """Map decoded ``(..., 4)`` xyxy boxes to source pixels, then clamp them (``post.unprojection``).
 
-    ``scale`` is ``decode.box_scale``. ``input_hw`` is as for :func:`unproject_points`. ``clamp`` is
+    ``scale`` is ``object.decode.box_space``. ``input_hw`` is as for :func:`unproject_points`. ``clamp`` is
     ``clamp_boxes``. The spec default is true. The clamp bounds are ``source_wh``. The default is the
-    source size of the geometry. An ``affine_person_crop`` geometry has no source size, so a clamp
+    source size of the geometry. An ``affine_crop`` geometry has no source size, so a clamp
     of its boxes needs ``source_wh``. A box with zero area stays. This function drops no box.
     """
     _check_geometry(geometry)
@@ -348,7 +348,7 @@ def unproject_boxes(
         return out
     if source_wh is None:
         if isinstance(geometry, AffineCropMeta):
-            raise ValueError("a clamp of affine_person_crop boxes needs source_wh")
+            raise ValueError("a clamp of affine_crop boxes needs source_wh")
         source_wh = (geometry.src_w, geometry.src_h)
     return clamp_boxes(out, source_wh[0], source_wh[1])
 

@@ -9,7 +9,7 @@ resizes the crop to the input size. The values follow the mmpose test pipeline
 - Color format ``rgb`` (``bgr_to_rgb=True``).
 - Normalization ``imagenet_rgb``: mean ``(123.675, 116.28, 103.53)``, standard deviation
   ``(58.395, 57.12, 57.375)``.
-- Resize method ``affine_person_crop``, interpolation ``linear``, box expand ratio 1.25 with the
+- Resize method ``affine_crop``, interpolation ``linear``, box expand ratio 1.25 with the
   aspect ratio kept.
 
 This package does not run the preprocessing. The consumer of the sidecar does.
@@ -29,7 +29,7 @@ EXPAND_RATIO = 1.25
 def resize_block() -> dict[str, Any]:
     """The sidecar ``input.resize`` block. It returns a new dictionary at each call."""
     return {
-        "method": "affine_person_crop",
+        "method": "affine_crop",
         "interpolation": "linear",
         "crop_policy": {"expand_ratio": EXPAND_RATIO, "maintain_aspect_ratio": True},
     }
