@@ -45,6 +45,9 @@ exporter departure. skellytracker accepted the proposal `proposal-model-id-suffi
 - The keypoint axis of the real export is symbolic (decision 0019). A static keypoint axis must be 133.
 - The bin axis is static: 2 x W bins for `simcc_x` and 2 x H bins for `simcc_y`.
 - `onnx.checker` with `full_check` accepts the model.
+- The default ONNX domain is at opset 17. The deploy configs `pose-detection_rtmw_onnxruntime_dynamic-*.py`
+  set `opset_version=17`. At opset 11, the ONNX Runtime CUDA EP puts the three fp16 `Clip` nodes on
+  the CPU EP ([ADR-69KK](../decisions/entries/69KK-rtmw-opset-17.md)).
 
 ## Sidecar
 
