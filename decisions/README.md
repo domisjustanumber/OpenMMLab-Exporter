@@ -62,6 +62,7 @@ These entries are `accepted` or `evidence`.
 | [V0K7](entries/V0K7-sidecar-vocabulary-in-writers-and-host.md) | yolox and rtmw writers and the host use the 88WQ, GKD1 and G3FA names; NMS class filter by index; ROI crop; old keys refused | accepted |
 | [P94S](entries/P94S-vocabulary-parity-runs.md) | yolox-person and rtmw-wholebody133 pass parity with the new sidecar names: copies of the decided scripts, all gates pass | evidence |
 | [69KK](entries/69KK-rtmw-opset-17.md) | rtmw-wholebody133 exports at opset 17 with its own deploy configs; at opset 11 the CUDA EP puts the 3 fp16 `Clip` nodes on the CPU EP | accepted |
+| [457V](entries/457V-package-version-0-2-0.md) | Package version `0.2.0`, so each sidecar writes `source.version: 0.2.0`; first for the opset 17 rtmw sidecar | accepted |
 
 ### Proposed
 
