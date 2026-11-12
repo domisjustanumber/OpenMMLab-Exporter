@@ -7,6 +7,11 @@ whole-body pose estimator (133 keypoints) from the mmpose RTMW project. The expo
 configs unchanged. The values agree with the download manifest ``mmdeploy-convert/download_files.py`` and
 with ``mmdeploy-convert/CONFIG_SOURCES.md``.
 
+The family has its own deploy configs (``pose-detection_rtmw_onnxruntime_dynamic-*.py``). They set
+``opset_version=17``. At opset 11, the ONNX Runtime CUDA EP has no fp16 kernel for ``Clip``, and it puts
+the three ``Clip`` nodes of each fp16 artifact on the CPU EP (decision 69KK). The pose families
+``rtmpose-halpe26`` and ``dwpose-wholebody133-ubody`` keep the shared configs at opset 11.
+
 The input sizes are true height and width (decision 0003). OpenMMLab names a size H x W: ``256x192``
 means height 256 and width 192. Its configs write the pair as (w, h).
 
@@ -101,7 +106,7 @@ IDENTITIES: tuple[RtmwIdentity, ...] = (
         input_width=192,
         weights="rtmw-dw-l-m_simcc-cocktail14_270e-256x192-20231122.pth",
         model_cfg="rtmw-m_8xb1024-270e_cocktail14-256x192.py",
-        deploy_cfg="pose-detection_onnxruntime_dynamic-256x192.py",
+        deploy_cfg="pose-detection_rtmw_onnxruntime_dynamic-256x192.py",
         size_rank=0,
     ),
     RtmwIdentity(
@@ -112,7 +117,7 @@ IDENTITIES: tuple[RtmwIdentity, ...] = (
         input_width=192,
         weights="rtmw-dw-x-l_simcc-cocktail14_270e-256x192-20231122.pth",
         model_cfg="rtmw-l_8xb1024-270e_cocktail14-256x192.py",
-        deploy_cfg="pose-detection_onnxruntime_dynamic-256x192.py",
+        deploy_cfg="pose-detection_rtmw_onnxruntime_dynamic-256x192.py",
         size_rank=1,
     ),
     RtmwIdentity(
@@ -123,7 +128,7 @@ IDENTITIES: tuple[RtmwIdentity, ...] = (
         input_width=192,
         weights="rtmw-x_simcc-cocktail14_pt-ucoco_270e-256x192-13a2546d_20231208.pth",
         model_cfg="rtmw-x_8xb704-270e_cocktail14-256x192.py",
-        deploy_cfg="pose-detection_onnxruntime_dynamic-256x192.py",
+        deploy_cfg="pose-detection_rtmw_onnxruntime_dynamic-256x192.py",
         size_rank=2,
     ),
     RtmwIdentity(
@@ -134,7 +139,7 @@ IDENTITIES: tuple[RtmwIdentity, ...] = (
         input_width=288,
         weights="rtmw-dw-x-l_simcc-cocktail14_270e-384x288-20231122.pth",
         model_cfg="rtmw-l_8xb320-270e_cocktail14-384x288.py",
-        deploy_cfg="pose-detection_onnxruntime_dynamic-384x288.py",
+        deploy_cfg="pose-detection_rtmw_onnxruntime_dynamic-384x288.py",
         size_rank=3,
     ),
     RtmwIdentity(
@@ -145,7 +150,7 @@ IDENTITIES: tuple[RtmwIdentity, ...] = (
         input_width=288,
         weights="rtmw-x_simcc-cocktail14_pt-ucoco_270e-384x288-f840f204_20231122.pth",
         model_cfg="rtmw-x_8xb320-270e_cocktail14-384x288.py",
-        deploy_cfg="pose-detection_onnxruntime_dynamic-384x288.py",
+        deploy_cfg="pose-detection_rtmw_onnxruntime_dynamic-384x288.py",
         size_rank=4,
     ),
 )

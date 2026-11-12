@@ -75,6 +75,14 @@ def test_input_size_matches_configs_width_height_order(identity) -> None:
     assert (identity.input_height, identity.input_width) in {(256, 192), (384, 288)}
 
 
+@pytest.mark.parametrize("identity", IDENTITIES, ids=lambda i: i.model_id)
+def test_deploy_config_sets_opset_17(identity) -> None:
+    """Decision 69KK: at opset 11 the CUDA EP puts the fp16 ``Clip`` nodes on the CPU EP."""
+    assert identity.deploy_cfg.startswith("pose-detection_rtmw_onnxruntime_dynamic-")
+    text = identity.deploy_cfg_path.read_text(encoding="utf-8")
+    assert re.findall(r"opset_version\s*=\s*(\d+)", text) == ["17"]
+
+
 def test_layout_and_stems(tmp_path: Path) -> None:
     assert ADAPTER.family_dir(tmp_path) == tmp_path / "detectors" / "keypoint_detectors" / "rtmw" / "wholebody133"
     assert ADAPTER.artifact_stem(M, 3, "fp32") == "rtmw-wholebody133-m_b3_fp32"

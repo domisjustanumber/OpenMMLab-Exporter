@@ -60,6 +60,8 @@ config through the `mmdet::` config registry (resolved from the pinned mmdet ins
 | `detection_onnxruntime_dynamic-640x640.py` | **local only.** As above, at 640x640. |
 | `pose-detection_onnxruntime_dynamic-256x192.py` | **local only.** 11 lines: `_base_` = mmdeploy `configs/mmpose/pose-detection_static.py` plus `input_shape`, `output_names=['simcc_x', 'simcc_y']` and a dynamic batch axis. |
 | `pose-detection_onnxruntime_dynamic-384x288.py` | **local only.** As above, at 384x288. |
+| `pose-detection_rtmw_onnxruntime_dynamic-256x192.py` | **local only.** 12 lines: the lines of `pose-detection_onnxruntime_dynamic-256x192.py` plus `opset_version=17` in `onnx_config`. Only `rtmw-wholebody133` uses it ([ADR-69KK](../decisions/entries/69KK-rtmw-opset-17.md)). |
+| `pose-detection_rtmw_onnxruntime_dynamic-384x288.py` | **local only.** As above, at 384x288. |
 | `pose-detection_rtmo_onnxruntime_dynamic-640x640.py` | **local only.** 4 lines: `_base_` = mmdeploy `configs/mmpose/pose-detection_rtmo_onnxruntime_dynamic.py` (keeps `dets` and `keypoints`, the dynamic batch axis and the in-graph NMS) plus `input_shape`. Derived from that file, which carries no shape suffix. |
 | `pose-detection_rtmo_onnxruntime_dynamic-416x416.py` | **local only.** 4 lines: `_base_` = mmdeploy `configs/mmpose/pose-detection_rtmo_onnxruntime_dynamic.py` (keeps `dets` and `keypoints`, the dynamic batch axis and the in-graph NMS) plus `input_shape`. Derived from that file, which carries no shape suffix. |
 
