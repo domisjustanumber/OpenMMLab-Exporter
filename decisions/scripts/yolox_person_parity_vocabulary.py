@@ -4,7 +4,7 @@ This file uses ASD-STE100 Simplified Technical English.
 
 This file is a copy of ``yolox_person_parity.py`` at commit ``b11331b85e5e26007b31ae16eac89afb6cc79602`` (decided in
 the intake of model-yolox-person v3). The copy reads the sidecar names of skellytracker ADR-88WQ, ADR-GKD1 and ADR-G3FA (OpenMMLab-Exporter
-ADR-V0K7). Only these lines change: the decode block (``object.decode``), ``object.classes`` for ``NmsDecoder``, ``min_score`` and the default output folder. The gates, the tolerances, the worker and the steps do
+ADR-V0K7). Only these lines change: the decode block (``object.decode``), ``object.classes`` for ``NmsDecoder``, ``min_score``, the default output folder, and the verification batches of G6 (1, 2 and 6 in place of the batches 1, 2 and 4 of the decided script, which came before OpenMMLab-Exporter ADR-Z6J3; the G6 rule text does not name the batches). The gates, the tolerances, the worker and the steps do
 not change. The decided ``GATES`` text is unchanged, so it keeps the old section and key names. The default
 output folder is new, so the results of the decided script stay. OpenMMLab-Exporter ADR-P94S records the run.
 
@@ -1218,7 +1218,8 @@ def batch_check(report_path: Path, sidecar: Mapping[str, Any], results: Mapping[
                                "v3": item.get("v3", {}).get("result"), "v5": item.get("v5", {}).get("result"),
                                "source_sha256_equal": item["source"]["sha256"] == expected.get(key)})
     covered = {(item["size"], item["precision"], item.get("target")) for item in report.get("tuples", [])}
-    missing = [f"{s}/{p}/b{t}" for (s, p) in expected for t in (1, 2, 4) if (s, p, t) not in covered]
+    # The verification batches 1, 2 and 6 besides S = 3 (skellytracker ADR-50BW; OpenMMLab-Exporter ADR-Z6J3).
+    missing = [f"{s}/{p}/b{t}" for (s, p) in expected for t in (1, 2, 6) if (s, p, t) not in covered]
     files_ok = all(all(prec["G6_file"][k] for k in ("sha256_equal", "input_name_equal", "input_shape_ok",
                                                      "output_shapes_ok"))
                    for size in sizes for prec in results["sizes"][size]["precisions"].values())
