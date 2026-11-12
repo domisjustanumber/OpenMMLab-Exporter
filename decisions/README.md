@@ -62,6 +62,7 @@ These entries are `accepted` or `evidence`.
 | [RVA4](entries/RVA4-exporter-guide-block-and-not-used-cases.md) | `AGENTS.md` holds the exporter guide block (skellytracker `42358a3`); `--handover` writes `not used` for a case of a mode that the family does not use | accepted |
 | [WRM2](entries/WRM2-affine-crop-rotated-evidence.md) | Rotated crop of skellytracker G3FA: mmpose v1.3.2 `M` (203840/203840) and crop (784/784) bit for bit; rotation 0 as landed; RTMW control passes | evidence |
 | [V0K7](entries/V0K7-sidecar-vocabulary-in-writers-and-host.md) | yolox and rtmw writers and the host use the 88WQ, GKD1 and G3FA names; NMS class filter by index; ROI crop; old keys refused | accepted |
+| [P94S](entries/P94S-vocabulary-parity-runs.md) | yolox-person and rtmw-wholebody133 pass parity with the new sidecar names: copies of the decided scripts, all gates pass | evidence |
 
 ### Proposed
 
