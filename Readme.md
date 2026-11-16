@@ -567,9 +567,9 @@ A family shares one input contract. The channel order is a property of the famil
   letterbox (`top_left`, `half_up`, pad 114, `linear`), `normalization: none` and BGR.
 - **`rtmw-wholebody133.yaml`** (`role: [keypoint_detector]`) declares `simcc_x` and `simcc_y`. The input
   declares `affine_crop` (expand ratio 1.25, aspect ratio kept, pad 0, `linear`),
-  `normalization: imagenet` and RGB. Under `keypoint` it declares `top_down_single_person`,
+  `normalization: imagenet` and RGB. Under `keypoint` it declares `top_down`,
   `geometry: 2d`, the SimCC decode, 133 `point_names`, a `wholebody` skeleton and an `overlay` with
-  three parts.
+  four parts (body, face and the two hands).
 - The two writers use the names of the skellytracker sidecar vocabulary (skellytracker ADR-88WQ,
   ADR-GKD1 and ADR-G3FA; [ADR-V0K7](decisions/entries/V0K7-sidecar-vocabulary-in-writers-and-host.md)).
 - The draft writers: `rtmdet-person.yaml` declares `boxes` and `scores` with `selection: nms` (see

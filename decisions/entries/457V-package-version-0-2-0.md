@@ -1,7 +1,6 @@
 # 457V — openmmlab-exporter 0.2.0 for the opset 17 rtmw-wholebody133 artifacts
 
-**Status:** accepted, 2026-11-12 (the request of the skellytracker hardware and EP session for a new
-sidecar version).
+**Status:** accepted, 2026-11-12 (the request of the skellytracker hardware and EP session for a new sidecar version); superseded by [D8V6](D8V6-package-version-0-3-0.md), 2026-11-16 (main).
 
 This entry uses ASD-STE100 Simplified Technical English.
 

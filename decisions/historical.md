@@ -58,3 +58,4 @@ the reason for a decision. The [index](README.md) has the Active and Proposed en
 | [H1EF](entries/H1EF-host-code-passes-all-section-vectors.md) | The `onnx_runtime` host code passes every numeric vector case of the sidecar sections of yolox and rtmw, also unused modes; rtmdet decode bit-identical | superseded by HJF1 |
 | [0059](entries/0059-yolox-person-onnx-sdk-parity.md) | The 36 `yolox-person` artifacts match the rtmlib and skellytracker `onnx_sdk` graphs: fp32 within 6e-6 score and 0.0022 px; fp16 within one anchor per image | evidence; used by Y7JK |
 | [TB5R](entries/TB5R-verification-batches-1-2-6-evidence.md) | `static-batch-v1` passes V3 and V5 at N = 1, 2 and 6 on all yolox and rtmw sizes (66/66, diff 0.0); evidence of the 1, 2, 3, 6 proposal | evidence; used by Z6J3 |
+| [457V](entries/457V-package-version-0-2-0.md) | Package version `0.2.0`, so each sidecar writes `source.version: 0.2.0`; first for the opset 17 rtmw sidecar | superseded by D8V6 |

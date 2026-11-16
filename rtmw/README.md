@@ -51,9 +51,9 @@ exporter departure. skellytracker accepted the proposal `proposal-model-id-suffi
 
 ## Sidecar
 
-The sidecar has no `object` block. The `keypoint` block declares `top_down_single_person` and the
-SimCC decode. `top_down_single_person` also says that the model needs a crop (skellytracker
-ADR-GKD1). The decode of the keypoints is the work of the consumer of the sidecar. This package does
+The sidecar has no `object` block. The `keypoint` block declares `top_down` and the
+SimCC decode. `top_down` also says that the model needs a crop (skellytracker ADR-GKD1 and
+ADR-KY2J, [ADR-DQ8A](../decisions/entries/DQ8A-rtmw-face-edges-and-top-down.md)). The decode of the keypoints is the work of the consumer of the sidecar. This package does
 not decode them. The writer uses the names of skellytracker ADR-88WQ, ADR-GKD1 and ADR-G3FA
 ([ADR-V0K7](../decisions/entries/V0K7-sidecar-vocabulary-in-writers-and-host.md)).
 
@@ -69,11 +69,17 @@ not decode them. The writer uses the names of skellytracker ADR-88WQ, ADR-GKD1 a
   to `imagenet` in the writer only. It stops when the host mean and standard deviation are not the
   spec values.
 - `outputs`: `simcc_x` and `simcc_y`, with `keypoint_axis: 1` and `keypoint_count: 133`.
-- `keypoint`: `estimator_type: top_down_single_person`, `geometry: 2d`,
+- `keypoint`: `estimator_type: top_down`, `geometry: 2d`,
   `landmark_schema: COCO_WholeBody`, the 133 inline `point_names`, one `wholebody` entry in
   `skeletons`, `decode: {method: simcc}` and `overlay`. There is no visibility field (decision 0041).
-- `keypoint.overlay`: the `wholebody` skeleton and the parts `body`, `left_hand` and `right_hand`,
-  each with `edges` and `edge_color`.
+- `keypoint.skeletons`: `wholebody` has 130 edges. The first 65 are the links of mmpose v1.3.2
+  `coco_wholebody.py` `skeleton_info`. No link has a face point. The last 65 are face edges that
+  the exporter chooses: the iBUG 300-W 68-point polylines of dlib v19.24
+  `render_face_detections.h` (jaw, brows, nose, eyes, lips)
+  ([ADR-DQ8A](../decisions/entries/DQ8A-rtmw-face-edges-and-top-down.md)).
+- `keypoint.overlay`: the `wholebody` skeleton and the parts `body` (25 edges), `face` (65),
+  `left_hand` (20) and `right_hand` (20), each with `edges` and `edge_color`. The `face` color is
+  `[255, 255, 255]`, the color of the face points in the mmpose metainfo.
 - `sizes`: `m`, `l-256`, `x-256`, `l-384` and `x-384`, in the size-rank order. A symbolic keypoint axis
   is -1 in `onnx.output_shapes`.
 
