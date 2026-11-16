@@ -27,10 +27,11 @@ v1.3.2 test pipeline (decisions 0004 and 0019):
   fix and pad value 0.
 - ``outputs``: ``simcc_x`` and ``simcc_y``, 133 keypoints on axis 1. They have no family ``shape``,
   because the bin counts change with the input size.
-- ``keypoint``: top-down single person, ``geometry: 2d``, the 133 COCO-WholeBody names inline in
-  ``point_names``, one skeleton ``wholebody`` and ``decode.method: simcc``. There is no visibility
-  field (decision 0041).
-- ``keypoint.overlay``: the skeleton ``wholebody`` and three parts with explicit edge lists.
+- ``keypoint``: ``estimator_type: top_down`` (skellytracker ADR-KY2J), ``geometry: 2d``, the 133
+  COCO-WholeBody names inline in ``point_names``, one skeleton ``wholebody`` and
+  ``decode.method: simcc``. There is no visibility field (decision 0041).
+- ``keypoint.overlay``: the skeleton ``wholebody`` and four parts with explicit edge lists: ``body``,
+  ``face``, ``left_hand`` and ``right_hand`` (ADR-DQ8A).
 
 The host normalizer of this package has the name ``imagenet_rgb``. Only this module maps it to the
 spec value ``imagenet``.
@@ -65,6 +66,7 @@ _SPEC_IMAGENET_MEAN = (123.675, 116.28, 103.53)
 _SPEC_IMAGENET_STD = (58.395, 57.12, 57.375)
 
 BODY_COLOR = [0, 200, 83]
+FACE_COLOR = [255, 255, 255]  # the color of the face points in mmpose v1.3.2 coco_wholebody.py keypoint_info
 LEFT_HAND_COLOR = [0, 130, 200]
 RIGHT_HAND_COLOR = [255, 82, 82]
 KEYPOINT_COLOR = [0, 183, 235]
@@ -170,13 +172,14 @@ def _output_blocks(contracts: Mapping[str, Mapping[str, Any]]) -> list[dict[str,
 
 
 def overlay_block() -> dict[str, Any]:
-    """The ``keypoint.overlay`` block: the skeleton and three parts with explicit edge lists."""
+    """The ``keypoint.overlay`` block: the skeleton and four parts with explicit edge lists."""
     parts = overlay_groups()
     return {
         "skeleton": SKELETON_NAME,  # V-post.keypoint.overlay-1: a keypoint.skeletons name
         "keypoint_color": list(KEYPOINT_COLOR),
         "parts": {
             "body": {"edges": parts["body"], "edge_color": list(BODY_COLOR)},
+            "face": {"edges": parts["face"], "edge_color": list(FACE_COLOR)},
             "left_hand": {"edges": parts["left_hand"], "edge_color": list(LEFT_HAND_COLOR)},
             "right_hand": {"edges": parts["right_hand"], "edge_color": list(RIGHT_HAND_COLOR)},
         },
@@ -184,9 +187,9 @@ def overlay_block() -> dict[str, Any]:
 
 
 def keypoint_block() -> dict[str, Any]:
-    """The sidecar ``keypoint`` block: top-down single person, 2d, 133 points, SimCC decode, overlay."""
+    """The sidecar ``keypoint`` block: top-down, 2d, 133 points, SimCC decode, overlay."""
     return {
-        "estimator_type": "top_down_single_person",  # ADR-GKD1: a top-down model uses a crop
+        "estimator_type": "top_down",  # V-post.keypoint.schema-3 (skellytracker ADR-KY2J): a top-down model uses a crop
         "geometry": "2d",  # V-post.keypoint.schema-1 and -9
         "landmark_schema": "COCO_WholeBody",
         "point_names": list(WHOLEBODY133_TRACKED_POINTS),

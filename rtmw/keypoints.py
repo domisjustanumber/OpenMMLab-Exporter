@@ -5,6 +5,9 @@ This module uses ASD-STE100 Simplified Technical English.
 The names come from rtmlib ``coco133``. The first 17 points
 are the COCO body keypoints in COCO order. Points 17 to 22 are the feet, 23 to 90 the face, 91 to 111
 the left hand and 112 to 132 the right hand.
+
+The skeleton has the 65 mmpose links and then 65 face edges. The face edges are an exporter choice
+(ADR-DQ8A).
 """
 
 from __future__ import annotations
@@ -211,7 +214,33 @@ WHOLEBODY133_EDGES = [
     [129, 130],
     [130, 131],
     [131, 132],
+]  # the 65 links of mmpose v1.3.2 coco_wholebody.py skeleton_info; no link has a face point
+
+FACE_OFFSET = 23
+"""The index of ``face-0``."""
+
+# The iBUG 300-W 68-point polylines of dlib v19.24 render_face_detections.h:38-76 (an exporter choice).
+# A closed polyline also joins its last point to its first point.
+_FACE_POLYLINES = (
+    (range(0, 17), False),  # jaw
+    (range(17, 22), False),  # brow
+    (range(22, 27), False),  # brow
+    (range(27, 31), False),  # nose bridge
+    (range(30, 36), True),  # lower nose, from the nose tip
+    (range(36, 42), True),  # eye
+    (range(42, 48), True),  # eye
+    (range(48, 60), True),  # outer lips
+    (range(60, 68), True),  # inner lips
+)
+
+FACE_EDGES = [
+    [FACE_OFFSET + a, FACE_OFFSET + b]
+    for points, closed in _FACE_POLYLINES
+    for a, b in zip(points, [*points[1:], *([points[0]] if closed else [])])
 ]
+"""The 65 face edges. The face points are ``face-0`` to ``face-67`` (indexes 23 to 90)."""
+
+WHOLEBODY133_EDGES += FACE_EDGES  # the skeleton: the 65 mmpose links, then the 65 face edges
 
 KEYPOINT_COUNT = len(WHOLEBODY133_TRACKED_POINTS)
 """The number of keypoints: 133."""
@@ -230,10 +259,11 @@ def edge_names(edges) -> list[list[str]]:
 
 
 def overlay_groups() -> dict[str, list[list[str]]]:
-    """Return the overlay edge groups by name: ``body``, ``left_hand`` and ``right_hand``."""
+    """Return the overlay edge groups by name: ``body``, ``face``, ``left_hand`` and ``right_hand``."""
     low, high = LEFT_HAND_RANGE
     return {
         "body": edge_names([e for e in WHOLEBODY133_EDGES if max(e) <= BODY_MAX_INDEX]),
+        "face": edge_names(FACE_EDGES),
         "left_hand": edge_names([e for e in WHOLEBODY133_EDGES if low <= min(e) and max(e) <= high]),
         "right_hand": edge_names([e for e in WHOLEBODY133_EDGES if min(e) >= RIGHT_HAND_MIN_INDEX]),
     }

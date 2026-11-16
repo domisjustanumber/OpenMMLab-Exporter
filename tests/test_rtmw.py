@@ -131,8 +131,19 @@ def test_keypoints_are_the_coco133_wholebody_set() -> None:
     assert keypoints.WHOLEBODY133_TRACKED_POINTS[0] == "nose"
     assert all(0 <= a < 133 and 0 <= b < 133 for a, b in keypoints.WHOLEBODY133_EDGES)
     groups = keypoints.overlay_groups()
-    assert sorted(groups) == ["body", "left_hand", "right_hand"]
-    assert sum(len(edges) for edges in groups.values()) == len(keypoints.WHOLEBODY133_EDGES)
+    assert sorted(groups) == ["body", "face", "left_hand", "right_hand"]
+    assert sum(len(edges) for edges in groups.values()) == len(keypoints.WHOLEBODY133_EDGES) == 130
+
+
+def test_face_edges_are_the_ibug_68_polylines() -> None:
+    face = [[a - keypoints.FACE_OFFSET, b - keypoints.FACE_OFFSET] for a, b in keypoints.FACE_EDGES]
+    assert len(face) == len({tuple(sorted(edge)) for edge in face}) == 65
+    assert keypoints.WHOLEBODY133_EDGES[65:] == keypoints.FACE_EDGES  # the 65 mmpose links stay first
+    assert {i for edge in face for i in edge} == set(range(68))
+    assert [0, 1] in face and [15, 16] in face and [16, 17] not in face  # the jaw is open
+    for closing in ([35, 30], [41, 36], [47, 42], [59, 48], [67, 60]):  # dlib's closing lines
+        assert closing in face
+    assert keypoints.WHOLEBODY133_TRACKED_POINTS[keypoints.FACE_OFFSET] == "face-0"
 
 
 # --------------------------------------------------------------------------- export
@@ -386,7 +397,7 @@ def test_sidecar_key_allow_list(adapter, tmp_path: Path) -> None:
     assert list(block["decode"]) == ["method"]
     overlay = block["overlay"]
     assert list(overlay) == ["skeleton", "keypoint_color", "parts"]
-    assert list(overlay["parts"]) == ["body", "left_hand", "right_hand"]
+    assert list(overlay["parts"]) == ["body", "face", "left_hand", "right_hand"]
     for part in overlay["parts"].values():
         assert list(part) == ["edges", "edge_color"]
     for size in document["sizes"].values():
@@ -451,7 +462,7 @@ def test_sidecar_values(adapter, tmp_path: Path) -> None:
          "keypoint_axis": 1, "keypoint_count": 133},
     ]
     block = document["keypoint"]
-    assert block["estimator_type"] == "top_down_single_person"  # ADR-GKD1: a top-down model uses a crop
+    assert block["estimator_type"] == "top_down"  # V-post.keypoint.schema-3 (skellytracker ADR-KY2J)
     assert block["geometry"] == "2d"
     assert block["landmark_schema"] == "COCO_WholeBody"
     assert block["point_names"] == list(keypoints.WHOLEBODY133_TRACKED_POINTS)
@@ -463,6 +474,7 @@ def test_sidecar_values(adapter, tmp_path: Path) -> None:
         "keypoint_color": [0, 183, 235],
         "parts": {
             "body": {"edges": parts["body"], "edge_color": [0, 200, 83]},
+            "face": {"edges": parts["face"], "edge_color": [255, 255, 255]},
             "left_hand": {"edges": parts["left_hand"], "edge_color": [0, 130, 200]},
             "right_hand": {"edges": parts["right_hand"], "edge_color": [255, 82, 82]},
         },
@@ -508,7 +520,7 @@ def test_sidecar_keypoint_and_overlay_rules(adapter, tmp_path: Path) -> None:
         assert len(part["edge_color"]) == 3 and "prefix" not in part  # V-post.keypoint.overlay-2 and -5
         assert {tuple(edge) for edge in part["edges"]} <= skeleton  # V-post.keypoint.overlay-4
         selected += [tuple(edge) for edge in part["edges"]]
-    assert [len(part["edges"]) for part in overlay["parts"].values()] == [25, 20, 20]
+    assert [len(part["edges"]) for part in overlay["parts"].values()] == [25, 65, 20, 20]
     assert sorted(selected) == sorted(skeleton)  # every edge in exactly one part
 
 

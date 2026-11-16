@@ -187,11 +187,11 @@ def test_checkpoint_record(adapter) -> None:
 
 
 def test_keypoints_are_the_rtmw_coco_wholebody_set() -> None:
-    """The list is a copy of the RTMW list: both read mmpose ``coco_wholebody.py``."""
+    """The list is a copy of the RTMW list: both read mmpose ``coco_wholebody.py``. RTMW adds face edges (ADR-DQ8A)."""
     assert keypoints.WHOLEBODY133_TRACKED_POINTS == rtmw_keypoints.WHOLEBODY133_TRACKED_POINTS
-    assert keypoints.WHOLEBODY133_EDGES == rtmw_keypoints.WHOLEBODY133_EDGES
+    assert keypoints.WHOLEBODY133_EDGES == rtmw_keypoints.WHOLEBODY133_EDGES[:65]
     assert len(keypoints.WHOLEBODY133_TRACKED_POINTS) == keypoints.KEYPOINT_COUNT == 133
-    assert keypoints.overlay_groups() == rtmw_keypoints.overlay_groups()
+    assert keypoints.overlay_groups() == {k: v for k, v in rtmw_keypoints.overlay_groups().items() if k != "face"}
 
 
 # --------------------------------------------------------------------------- export
@@ -370,7 +370,7 @@ def test_sidecar_schema(adapter, tmp_path: Path) -> None:
     assert pose["landmark_schema"] == "COCO_WholeBody"
     assert pose["tracked_points"] == list(rtmw_keypoints.WHOLEBODY133_TRACKED_POINTS)
     assert [connection["name"] for connection in pose["connections"]] == ["wholebody"]
-    assert len(pose["connections"][0]["edges"]) == len(rtmw_keypoints.WHOLEBODY133_EDGES) == 65
+    assert len(pose["connections"][0]["edges"]) == len(keypoints.WHOLEBODY133_EDGES) == 65
     assert pose["decode"] == {"method": "simcc"}
     overlay = payload["overlay"]
     assert overlay["skeleton"] == "wholebody"
