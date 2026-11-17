@@ -1,6 +1,6 @@
 """RTMDet/RTMW ONNX exporter with COCO val2017 validation reports and skellytracker sidecars."""
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 
 def project_version() -> str:
