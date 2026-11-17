@@ -279,6 +279,20 @@ def test_handover_without_a_root_uses_the_default(families, handover_calls) -> N
     assert adapters == [families[2]] and kwargs["handover_root"] is None and kwargs["coco_root"] is None
 
 
+def test_handover_vectors_give_the_vector_files(families, handover_calls, tmp_path) -> None:
+    path = tmp_path / "v.yaml"
+    assert export_all.main(["--handover", "--models", "fam-c-*", "--handover-vectors", f"post.x={path}"],
+                           adapters=families) == 0
+    ((_adapters, kwargs),) = handover_calls
+    assert kwargs["vector_files"] == {"post.x": path.resolve()}
+
+
+@pytest.mark.parametrize("argv", [["--handover-vectors", "post.x=v.yaml"], ["--handover", "--handover-vectors", "post.x"]])
+def test_handover_vectors_refuses_a_bad_use(argv, families, handover_calls) -> None:
+    assert export_all.main(argv, adapters=families) == 2
+    assert not handover_calls
+
+
 @pytest.mark.parametrize("extra", [["--dry-run"], ["--render-reports"], ["--rebuild-docker"],
                                    ["--benchmark-providers", "cpu"],
                                    ["--benchmark-only", "--benchmark-providers", "cpu"]])

@@ -6,6 +6,7 @@ skellytracker checkout and a fake subprocess. No test runs uv, git, Docker or th
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import subprocess
@@ -889,6 +890,30 @@ def test_a_section_without_a_vector_file_has_no_vectors(tmp_path: Path) -> None:
     assert result.runs == [{"section": "post.keypoint.decode.simcc", "function": "none", "vectors_sha256": None,
                             "cases": None, "result": "no vectors"}]
     assert result.not_run == [] and result.failures == []
+
+
+def test_score_map_cases_run_from_a_vector_file_outside_the_spec_root(tmp_path: Path) -> None:
+    """A proposal vector file (not landed) runs through map_scores; its SHA-256 is in the run."""
+    cases = [
+        _case("size-pair", {"score_map": {"method": "logistic", "a": 8, "b": -4}}, {"raw": [[0.5, 0]]},
+              {"scores": [[0.5, 0]]}),
+        _case("group-pair", {"score_map": {"method": "logistic", "a": 8, "b": -4, "groups": {"face": {"a": 2, "b": -1}}},
+                             "point_groups": ["body", "face"]}, {"raw": [[0.5, 0.5]]}, {"scores": [[0.5, 0.5]]}),
+        _case("wrong-expect", {"score_map": {"method": "logistic", "a": 8, "b": -4}}, {"raw": [[0.5]]},
+              {"scores": [[0.6]]}),
+    ]
+    landed = tmp_path / "spec"
+    proposal = _vector_file(tmp_path / "bundle", "post.keypoint.score_map", cases, 0.000001)
+    result = ho.run_vectors(["post.keypoint.score_map"], spec_root=landed, resize_method=None,
+                            vector_files={"post.keypoint.score_map": proposal})
+    (run,) = result.runs
+    assert run["function"] == "onnx_runtime/score_map.py::map_scores"
+    assert run["cases"] == {"size-pair": "pass", "group-pair": "pass", "wrong-expect": "fail"}
+    assert run["vectors_sha256"] == hashlib.sha256(proposal.read_bytes()).hexdigest()
+    assert any(proposal.as_posix() in line for line in result.not_run)
+    # Without the override, the section has no vector file in the spec root.
+    assert ho.run_vectors(["post.keypoint.score_map"], spec_root=landed, resize_method=None).runs[0]["result"] == \
+        "no vectors"
 
 
 POSE_BLOCK = {

@@ -67,6 +67,7 @@ from onnx_runtime.preprocess import (
     to_model_pixels,
     unproject_affine,
 )
+from onnx_runtime.score_map import map_scores
 from onnx_runtime.simcc import decode_simcc
 from onnx_runtime.unprojection import (
     boxes_to_model_pixels,
@@ -780,6 +781,19 @@ def simcc_case(host: HostFunctions, function: str, params: Mapping[str, Any], gi
     return {"bins": decoded.bins, "keypoints": decoded.keypoints, "scores": decoded.scores.astype(np.float64)}
 
 
+def score_map_case(host: HostFunctions, function: str, params: Mapping[str, Any], given: Mapping[str, Any]) -> dict:
+    """Run a ``post.keypoint.score_map`` case (the proposed section) with ``map_scores``.
+
+    The params give ``score_map`` and, for a map with ``groups``, ``point_groups``. The input gives the raw
+    decode scores ``raw``, ``(N, K)``. The result has ``scores``, ``(N, K)``.
+    """
+    if function != "run":
+        raise CannotExpress(f"the host has no function {function!r} for a score map")
+    _known(params, {"score_map", "point_groups"})
+    scores = map_scores(given["raw"], params["score_map"], params.get("point_groups"))
+    return {"scores": scores.astype(np.float64)}
+
+
 LETTERBOX_FUNCTION = "onnx_runtime/preprocess.py::letterbox"
 AFFINE_GEOMETRY_FUNCTION = "onnx_runtime/preprocess.py::affine_crop_geometry"
 AFFINE_ROI_GEOMETRY_FUNCTION = "onnx_runtime/preprocess.py::affine_crop_roi_geometry"
@@ -791,6 +805,7 @@ UNPROJECT_POINTS_FUNCTION = "onnx_runtime/unprojection.py::unproject_points"
 UNPROJECT_BOXES_FUNCTION = "onnx_runtime/unprojection.py::unproject_boxes"
 NMS_DECODER_FUNCTION = "onnx_runtime/decode_nms.py::NmsDecoder"
 SIMCC_FUNCTION = "onnx_runtime/simcc.py::decode_simcc"
+SCORE_MAP_FUNCTION = "onnx_runtime/score_map.py::map_scores"
 """The host functions of the vector runs: the ``function`` of ``vector-runs.yaml``."""
 
 Route = Callable[[str, Mapping[str, Any], Mapping[str, Any]], "str | None"]
@@ -856,6 +871,7 @@ SECTION_RUNNERS: dict[str, SectionRunner] = {
     "post.object.selection.nms": SectionRunner({None: NMS_DECODER_FUNCTION}, nms_case),
     "post.unprojection": SectionRunner({None: UNPROJECT_POINTS_FUNCTION}, unprojection_case, unprojection_route),
     "post.keypoint.decode.simcc": SectionRunner({None: SIMCC_FUNCTION}, simcc_case),
+    "post.keypoint.score_map": SectionRunner({None: SCORE_MAP_FUNCTION}, score_map_case),
 }
 """The sections that have host code. The key is the section ID (the name of the vector file)."""
 
@@ -1044,6 +1060,7 @@ def run_vectors(
     runners: Mapping[str, SectionRunner] | None = None,
     host: HostFunctions | None = None,
     modes: Mapping[str, frozenset] | None = None,
+    vector_files: Mapping[str, Path] | None = None,
 ) -> VectorRuns:
     """Run each numeric case of each mode that the model uses through the host functions.
 
@@ -1058,13 +1075,19 @@ def run_vectors(
     value is ``not used``, and :attr:`VectorRuns.not_used` tells why. Without *modes*, each case runs.
     A run is ``pass`` when each other case passes, else ``fail`` (``hand-over.md``, Payload).
     ``vectors_sha256`` is the SHA-256 of the vector file of *spec_root* that ran. It is the same in
-    each run of a section.
+    each run of a section. *vector_files* maps a section to a vector file outside *spec_root*, for
+    example the vector file of a proposal bundle that is not landed yet. :attr:`VectorRuns.not_run`
+    names each such file.
     """
     runners = SECTION_RUNNERS if runners is None else runners
     host = host or HostFunctions()
     result = VectorRuns()
     for section in sections:
         path = Path(spec_root) / VECTORS_RELATIVE / f"{section}.yaml"
+        if vector_files and section in vector_files:
+            path = Path(vector_files[section])
+            result.not_run.append(f"{section}: the vector file is {path.as_posix()}, not the file of the spec "
+                                  "checkout")
         if not path.is_file():
             result.runs.append({"section": section, "function": NO_FUNCTION, "vectors_sha256": None,
                                 "cases": None, "result": "no vectors"})
@@ -1148,6 +1171,7 @@ def handover_family(
     repo_root: Path = REPO_ROOT,
     spec_root: Path = SPEC_ROOT_DEFAULT,
     run: Runner = subprocess.run,
+    vector_files: Mapping[str, Path] | None = None,
 ) -> FamilyHandover:
     """Do the five steps for one family with a sidecar spec 2.0.0 writer. Never run ``pack``."""
     model_id = model_id_of(adapter)
@@ -1239,7 +1263,8 @@ def handover_family(
     if modes is None:
         fail(f"vector runs: the tool cannot read the modes of the family block ({modes_error}), so each case "
              "runs and no case is 'not used'")
-    vectors = run_vectors(sections, spec_root=spec_root, resize_method=method, modes=modes)
+    vectors = run_vectors(sections, spec_root=spec_root, resize_method=method, modes=modes,
+                          vector_files=vector_files)
     runs_path = atomic_write_text(payload / "vector-runs.yaml", vector_runs_text(vectors.runs, source_commit))
     note(f"vector runs: {_repo_path(runs_path, repo_root)}: " + ", ".join(
         f"{run_['section']} {run_['result']}" if run_["function"] == NO_FUNCTION
@@ -1278,6 +1303,7 @@ def run_handover(
     spec_root: Path = SPEC_ROOT_DEFAULT,
     run: Runner = subprocess.run,
     out: Callable[[str], None] = print,
+    vector_files: Mapping[str, Path] | None = None,
 ) -> int:
     """Write the hand-over folder of each adapter with ``capabilities["sidecar_writer"]`` True.
 
@@ -1306,7 +1332,7 @@ def run_handover(
         try:
             family = handover_family(adapter, exports_root=Path(exports_root), images=images,
                                      images_error=images_error, handover_root=handover_root, repo_root=repo_root,
-                                     spec_root=spec_root, run=run)
+                                     spec_root=spec_root, run=run, vector_files=vector_files)
         except (HandoverError, OSError, ValueError) as exc:
             out(f"{adapter.family}: error: {exc}")
             status = 1

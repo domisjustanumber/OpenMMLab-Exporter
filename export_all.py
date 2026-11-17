@@ -225,6 +225,9 @@ def build_parser() -> argparse.ArgumentParser:
                         help="write the local hand-over folder of each selected family with a sidecar spec 2.0.0 "
                              "writer (fields.json, input B, the batch check, the vector runs, the draft sidecar); "
                              "no export; ROOT replaces plans/handover; never runs pack")
+    parser.add_argument("--handover-vectors", action="append", default=[], metavar="SECTION=PATH",
+                        help="with --handover: run the vector cases of SECTION from PATH, for example the vector "
+                             "file of a proposal bundle that is not landed yet (repeatable)")
     return parser
 
 
@@ -275,6 +278,14 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
             if flag:
                 parser.error(f"--handover does not take {name}: it exports and benchmarks nothing")
     args.handover_root = Path(args.handover).expanduser().resolve() if args.handover else None
+    if args.handover_vectors and args.handover is None:
+        parser.error("--handover-vectors needs --handover")
+    args.handover_vector_files = {}
+    for item in args.handover_vectors:
+        section, separator, path = item.partition("=")
+        if not separator or not section or not path:
+            parser.error(f"--handover-vectors takes SECTION=PATH, not {item!r}")
+        args.handover_vector_files[section] = Path(path).expanduser().resolve()
     args.roles = [role for role, flag in (("detectors", args.detectors), ("pose", args.pose)) if flag] or list(FAMILY_PACKAGES)
     args.exports_root = Path(args.exports_root).expanduser().resolve()
     args.build_root = Path(args.build_root).expanduser().resolve()
@@ -418,7 +429,7 @@ def main(
 
         families = list({id(adapter): adapter for adapter, _identity in pairs}.values())
         return run_handover(families, exports_root=args.exports_root, coco_root=args.coco_root,
-                            handover_root=args.handover_root)
+                            handover_root=args.handover_root, vector_files=args.handover_vector_files or None)
     specs = build_matrix(pairs, args.batch_sizes, args.precisions)
     if not specs:
         print("error: no artifacts selected", file=sys.stderr)

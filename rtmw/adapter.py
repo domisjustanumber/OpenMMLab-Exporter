@@ -50,6 +50,7 @@ SIDECAR_SECTIONS: tuple[str, ...] = (
     "pre.normalize",
     "post.keypoint.schema",
     "post.keypoint.decode.simcc",
+    "post.keypoint.score_map",  # proposed section (ADR-557Y), after the SimCC decode in the section map
     "post.keypoint.overlay",
     "post.unprojection",
 )
