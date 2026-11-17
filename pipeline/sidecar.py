@@ -24,8 +24,9 @@ the hand-over batch check.
 Before it writes the file, the pipeline checks the ``license`` block of the document
 (:func:`check_sidecar_license`, rules ``V-common.license-1`` to ``-7`` of skellytracker ADR-SE3Y,
 ADR-EC75). Then it checks the artifacts of the document against the files that it found
-(:func:`check_sidecar_artifacts`). It writes the text as UTF-8, with LF line endings and no byte
-order mark.
+(:func:`check_sidecar_artifacts`) and the ``score_map`` of each size (:func:`check_sidecar_score_map`,
+the proposed section ``post.keypoint.score_map``). It writes the text as UTF-8, with LF line endings
+and no byte order mark.
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ from __future__ import annotations
 import importlib.metadata
 import json
 import logging
+import math
 import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -70,7 +72,9 @@ _BATCH_PROBE = 987654321
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 _PLACEHOLDER_SHA256 = "0" * 64
 _PRECISIONS = ("fp32", "fp16")
-_SIZE_KEYS = {"input", "onnx"}
+_SIZE_KEYS = {"input", "onnx", "score_map"}  # score_map: proposed post.keypoint.score_map
+_SCORE_MAP_KEYS = {"method", "a", "b", "groups", "fit"}
+_SCORE_MAP_FIT_KEYS = {"dataset", "split", "recipe"}
 _SIZE_INPUT_KEYS = {"shape", "resize"}
 _SIZE_RESIZE_KEYS = {"target_size"}
 _ONNX_KEYS = {"precision_artifacts", "output_shapes"}
@@ -353,6 +357,58 @@ def check_sidecar_artifacts(document: Mapping[str, Any], artifacts: Sequence[Map
                                    f"not {output_shapes} (V-common.sizes_and_artifacts-8)")
 
 
+# --- the score map (proposed section post.keypoint.score_map) -------------------------------------
+
+
+def _check_pair(where: str, value: Any) -> None:
+    if not isinstance(value, Mapping):
+        raise SidecarError(f"{where} is not a mapping (V-post.keypoint.score_map-3)")
+    for name in ("a", "b"):
+        number = value.get(name)
+        if isinstance(number, bool) or not isinstance(number, (int, float)) or not math.isfinite(number):
+            raise SidecarError(f"{where}.{name} must be a finite number (V-post.keypoint.score_map-3)")
+    if value["a"] <= 0:
+        raise SidecarError(f"{where}.a must be > 0 (V-post.keypoint.score_map-3)")
+
+
+def check_sidecar_score_map(document: Mapping[str, Any]) -> None:
+    """Raise :class:`SidecarError` when ``sizes.<size>.score_map`` breaks a rule of the proposed section.
+
+    The rules are ``V-post.keypoint.score_map-1``, ``-2``, ``-3``, ``-5`` and ``-6``. Rule ``-4`` (each
+    group is a group of the landmark schema) needs the schema, so the adapter checks it.
+    """
+    keypoint = document.get("keypoint")
+    simcc = isinstance(keypoint, Mapping) and (keypoint.get("decode") or {}).get("method") == "simcc"
+    for size_key, size in (document.get("sizes") or {}).items():
+        where = f"sizes.{size_key}.score_map"
+        block = size.get("score_map")
+        if block is None:
+            if simcc:
+                raise SidecarError(f"{where} is missing: a simcc decode needs a map in each size "
+                                   "(V-post.keypoint.score_map-1)")
+            continue
+        if not simcc:
+            raise SidecarError(f"{where}: only keypoint.decode.method simcc has a score map (V-post.keypoint.score_map-6)")
+        if not isinstance(block, Mapping) or set(block) - _SCORE_MAP_KEYS or block.get("method") != "logistic" \
+                or not {"a", "b"} <= set(block):
+            raise SidecarError(f"{where} must have method logistic, a and b, and only groups and fit as other keys "
+                               "(V-post.keypoint.score_map-2)")
+        _check_pair(where, block)
+        groups = block.get("groups", {})
+        if not isinstance(groups, Mapping) or ("groups" in block and not groups):
+            raise SidecarError(f"{where}.groups must be a non-empty mapping (V-post.keypoint.score_map-4)")
+        for name, pair in groups.items():
+            if not isinstance(pair, Mapping) or set(pair) != {"a", "b"}:
+                raise SidecarError(f"{where}.groups.{name} must have exactly a and b (V-post.keypoint.score_map-4)")
+            _check_pair(f"{where}.groups.{name}", pair)
+        if "fit" in block:
+            fit = block["fit"]
+            if not isinstance(fit, Mapping) or set(fit) != _SCORE_MAP_FIT_KEYS \
+                    or not all(_non_empty_string(fit[key]) for key in _SCORE_MAP_FIT_KEYS):
+                raise SidecarError(f"{where}.fit must have exactly dataset, split and recipe as non-empty "
+                                   "strings (V-post.keypoint.score_map-5)")
+
+
 # --- the license block (skellytracker ADR-SE3Y, section common.license) ---------------------------
 
 
@@ -507,6 +563,7 @@ def build_family_sidecar(
         raise SidecarError(f"model_id {document.get('model_id')!r} does not match the file name "
                            f"{adapter.sidecar_filename()} (V-common.identity-1)")
     check_sidecar_artifacts(document, artifacts, PUBLISHED_BATCH)
+    check_sidecar_score_map(document)
     return document, None
 
 

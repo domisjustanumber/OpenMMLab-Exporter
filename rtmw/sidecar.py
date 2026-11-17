@@ -32,6 +32,8 @@ v1.3.2 test pipeline (decisions 0004 and 0019):
   ``decode.method: simcc``. There is no visibility field (decision 0041).
 - ``keypoint.overlay``: the skeleton ``wholebody`` and four parts with explicit edge lists: ``body``,
   ``face``, ``left_hand`` and ``right_hand`` (ADR-DQ8A).
+- ``sizes.<size>.score_map``: the fitted logistic score map of each size (``score_map.py``; the
+  proposed section ``post.keypoint.score_map``, ADR-557Y).
 
 The host normalizer of this package has the name ``imagenet_rgb``. Only this module maps it to the
 spec value ``imagenet``.
@@ -50,6 +52,7 @@ from .contract import OUTPUT_NAMES
 from .identity import FAMILY, FAMILY_DISPLAY_NAME, KEYPOINT_COUNT, SIDECAR_FILENAME
 from .keypoints import WHOLEBODY133_EDGES, WHOLEBODY133_TRACKED_POINTS, edge_names, overlay_groups
 from .license import license_block
+from .score_map import score_map_block
 
 PRECISION_ORDER = ("fp32", "fp16")
 """The order of the precision keys in ``input.dtype``, ``outputs[].dtype`` and ``precision_artifacts``."""
@@ -222,6 +225,7 @@ def _sizes_block(per_size: Mapping[str, Mapping[str, Mapping[str, Any]]]) -> dic
                 },
                 "output_shapes": shapes,
             },
+            "score_map": score_map_block(size_key),  # proposed post.keypoint.score_map (ADR-557Y)
         }
     return sizes
 

@@ -21,6 +21,7 @@ from pipeline import sidecar as pipeline_sidecar
 from pipeline.sidecar import PUBLISHED_BATCH
 from rtmw import ADAPTER, RtmwAdapter, contract, export, keypoints, model_report, preprocess
 from rtmw import license as rtmw_license
+from rtmw import score_map as rtmw_score_map
 from rtmw import sidecar as rtmw_sidecar
 from rtmw.identity import BY_SIZE, IDENTITIES
 from rtmw.sidecar import SidecarError
@@ -401,13 +402,18 @@ def test_sidecar_key_allow_list(adapter, tmp_path: Path) -> None:
     for part in overlay["parts"].values():
         assert list(part) == ["edges", "edge_color"]
     for size in document["sizes"].values():
-        assert list(size) == ["input", "onnx"]
+        assert list(size) == ["input", "onnx", "score_map"]  # score_map: proposed post.keypoint.score_map
         assert list(size["input"]) == ["shape", "resize"]
         assert list(size["input"]["resize"]) == ["target_size"]
         assert list(size["onnx"]) == ["precision_artifacts", "output_shapes"]
         assert list(size["onnx"]["precision_artifacts"]) == ["fp32", "fp16"]
         for artifact in size["onnx"]["precision_artifacts"].values():
             assert list(artifact) == ["filename", "sha256"]
+        assert list(size["score_map"]) == ["method", "a", "b", "groups", "fit"]
+        assert list(size["score_map"]["fit"]) == ["dataset", "split", "recipe"]
+    # score_map.groups is a new field; the removed name `groups` is the old keypoint field
+    document = {**document, "sizes": {key: {k: v for k, v in size.items() if k != "score_map"}
+                                      for key, size in document["sizes"].items()}}
     removed = {"schema_version", "source", "batching", "layout", "rank", "batch_axis", "batch_artifacts",
                "is_3d", "visibility", "flip_test", "decode_visibility",
                # skellytracker ADR-88WQ and ADR-GKD1: the old names, with no alias
@@ -487,6 +493,24 @@ def test_sidecar_values(adapter, tmp_path: Path) -> None:
         for precision, artifact in size["onnx"]["precision_artifacts"].items():
             filename = f"rtmw-wholebody133-{size_key}_b3_{precision}.onnx"
             assert artifact == {"filename": filename, "sha256": sha256_file(ADAPTER.family_dir(tmp_path) / filename)}
+
+
+def test_sidecar_score_map_of_each_size(adapter, tmp_path: Path) -> None:
+    """Each size has its fitted map (ADR-Q7GS, ADR-557Y), with group names of COCO_WholeBody."""
+    document = adapter.sidecar(_family(tmp_path))
+    assert set(document["sizes"]) == set(rtmw_score_map.SCORE_MAPS)
+    for size_key, size in document["sizes"].items():
+        block = size["score_map"]
+        assert block["method"] == "logistic"
+        assert (block["a"], block["b"]) == (rtmw_score_map.SCORE_MAPS[size_key]["a"],
+                                            rtmw_score_map.SCORE_MAPS[size_key]["b"])
+        assert set(block["groups"]) <= set(rtmw_score_map.LANDMARK_GROUPS)  # V-post.keypoint.score_map-4
+        assert block["fit"] == {"dataset": "COCO-WholeBody v1.0", "split": "val", "recipe": "score-map-fit-v1"}
+    hands = document["sizes"]["x-384"]["score_map"]["groups"]
+    assert hands["left_hand"] == hands["right_hand"]  # the pooled hand pair
+    pipeline_sidecar.check_sidecar_score_map(document)
+    block["a"] = 999.0
+    assert rtmw_score_map.score_map_block(size_key)["a"] != 999.0  # a new copy at each call
 
 
 def test_sidecar_maps_the_host_normalizer_in_the_writer_only(monkeypatch: pytest.MonkeyPatch) -> None:
