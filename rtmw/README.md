@@ -35,6 +35,7 @@ exporter departure. skellytracker accepted the proposal `proposal-model-id-suffi
 | `keypoints.py` | The 133 COCO-WholeBody names, the skeleton edges and the overlay groups |
 | `sidecar.py` | The spec 2.0.0 sidecar document without `schema_version`, `source` and `batching` (the pipeline adds them) |
 | `license.py` | The `license` block of the sidecar (skellytracker ADR-SE3Y, [License and training data](#license-and-training-data)) |
+| `score_map.py` | The fitted `sizes.<size>.score_map` of each size ([ADR-Q7GS](../decisions/entries/Q7GS-simcc-score-map-fit.md), [ADR-557Y](../decisions/entries/557Y-rtmw-score-map-writer.md)) |
 | `model_report.py` | Plain data for subject and model blocks |
 
 ## Artifact contract
@@ -81,7 +82,10 @@ not decode them. The writer uses the names of skellytracker ADR-88WQ, ADR-GKD1 a
   `left_hand` (20) and `right_hand` (20), each with `edges` and `edge_color`. The `face` color is
   `[255, 255, 255]`, the color of the face points in the mmpose metainfo.
 - `sizes`: `m`, `l-256`, `x-256`, `l-384` and `x-384`, in the size-rank order. A symbolic keypoint axis
-  is -1 in `onnx.output_shapes`.
+  is -1 in `onnx.output_shapes`. Each size has `score_map`: the logistic map of the raw SimCC score
+  to `[0, 1]`, with the fp32 pairs of [ADR-Q7GS](../decisions/entries/Q7GS-simcc-score-map-fit.md)
+  (`score_map.py`, [ADR-557Y](../decisions/entries/557Y-rtmw-score-map-writer.md)). At l-384 the
+  `body` group keeps an ECE of 0.048 with its own pair.
 
 The crop values come from mmpose 1.3.2: `GetBBoxCenterScale(padding=1.25)` and `TopdownAffine` with
 `cv2.INTER_LINEAR` and a constant 0 border. `SIDECAR_SECTIONS` of `adapter.py` names the spec sections

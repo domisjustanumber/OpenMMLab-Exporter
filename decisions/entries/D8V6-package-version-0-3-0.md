@@ -1,6 +1,6 @@
 # D8V6 — openmmlab-exporter 0.3.0 for the rtmw-wholebody133 sidecar with face edges
 
-**Status:** accepted, 2026-11-16 (the new rtmw sidecar of [ADR-DQ8A](DQ8A-rtmw-face-edges-and-top-down.md)).
+**Status:** accepted, 2026-11-16 (the new rtmw sidecar of [ADR-DQ8A](DQ8A-rtmw-face-edges-and-top-down.md)); superseded by [C102](C102-package-version-0-4-0.md), 2026-11-16 (main).
 
 This entry uses ASD-STE100 Simplified Technical English.
 

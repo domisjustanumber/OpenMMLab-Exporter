@@ -184,8 +184,12 @@ found ([ADR-9JQK](../decisions/entries/9JQK-sidecar-spec-2-0-0-writers.md)).
 
 For each `sizes.<size>`:
 
-- The entry has only `input` and `onnx`. `input` has only `shape` and `resize`, and `resize` has only
-  `target_size` (`V-common.sizes_and_artifacts-3`).
+- The entry has only `input`, `onnx` and `score_map`. `input` has only `shape` and `resize`, and
+  `resize` has only `target_size` (`V-common.sizes_and_artifacts-3`; `score_map` is the proposed
+  section `post.keypoint.score_map`, [ADR-557Y](../decisions/entries/557Y-rtmw-score-map-writer.md)).
+- `pipeline.sidecar.check_sidecar_score_map` checks `score_map`: each size of a `simcc` decode has
+  one, and no other decode has one. It has `method: logistic`, a finite `a > 0` and a finite `b`, and
+  only `groups` and `fit` as other keys (`V-post.keypoint.score_map-1`, `-2`, `-3`, `-5`, `-6`).
 - `input.shape` has `-1` as its batch axis (`-2`). `input.shape[2:4]` is equal to
   `input.resize.target_size` (`-4`).
 - `onnx` has only `precision_artifacts` and `output_shapes`. The removed key `batch_artifacts` fails.

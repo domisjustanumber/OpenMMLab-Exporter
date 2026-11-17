@@ -64,7 +64,8 @@ These entries are `accepted` or `evidence`.
 | [69KK](entries/69KK-rtmw-opset-17.md) | rtmw-wholebody133 exports at opset 17 with its own deploy configs; at opset 11 the CUDA EP puts the 3 fp16 `Clip` nodes on the CPU EP | accepted |
 | [DG2G](entries/DG2G-rtmw-opset-17-placement-and-parity.md) | Opset 17 rtmw: 40/40 artifacts with 0 CPU nodes on the CUDA and TensorRT RTX plugins; parity passes, summary equal to P94S | evidence |
 | [DQ8A](entries/DQ8A-rtmw-face-edges-and-top-down.md) | rtmw skeleton: 65 mmpose links + 65 dlib iBUG-68 face edges; overlay part `face`; `estimator_type: top_down` (skellytracker KY2J) | accepted |
-| [D8V6](entries/D8V6-package-version-0-3-0.md) | Package version `0.3.0`; a sidecar with new bytes needs a new version, minor for new content; supersedes 457V | accepted |
+| [557Y](entries/557Y-rtmw-score-map-writer.md) | rtmw writes `sizes.<size>.score_map` (logistic in raw, Q7GS pairs, group pairs by the 0.02 ECE rule); host `map_scores`; pipeline score-map check | accepted |
+| [C102](entries/C102-package-version-0-4-0.md) | Package version `0.4.0`; a sidecar with new bytes needs a new version, minor for new content; supersedes D8V6 | accepted |
 
 ### Proposed
 
