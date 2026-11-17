@@ -269,6 +269,7 @@ uv run --group benchmark python export_all.py --models "rtmdet-person-*" --bench
 | `--render-reports` | off | Render every HTML page again from the JSON reports, then exit. Writes no JSON. |
 | `--dry-run` | off | Print the plan. Change nothing. |
 | `--handover [ROOT]` | off | Write the local hand-over folder of each selected family with a spec 2.0.0 sidecar writer. Export nothing. `ROOT` replaces `plans/handover/`. See [Hand-over](#hand-over). |
+| `--handover-vectors SECTION=PATH` | none | With `--handover`: run the vector cases of `SECTION` from `PATH` (repeatable). See [Hand-over](#hand-over). |
 
 Rules:
 
@@ -611,6 +612,9 @@ spec 2.0.0 writer. It exports nothing. It writes
   A case of a mode that the family does not use, for example `pad_position: center` for a
   `top_left` letterbox, does not run. Its value is `not used`, and `summary.txt` gives the reason
   ([ADR-RVA4](decisions/entries/RVA4-exporter-guide-block-and-not-used-cases.md)).
+  `--handover-vectors SECTION=PATH` runs the cases of `SECTION` from `PATH` in place of the vector
+  file of the spec checkout, for example the vector file of a proposal bundle that is not landed yet
+  ([ADR-557Y](decisions/entries/557Y-rtmw-score-map-writer.md)). `summary.txt` names the file.
 - `sidecar/<family folder>/<model_id>.yaml`: the draft sidecar, only for the verdict `converts`.
 - `summary.txt`: the lines that the tool prints.
 
