@@ -1,6 +1,6 @@
 # A6P2 — Trial of the Docker export route: strict load and export error
 
-**Status:** evidence, 2026-12-02 (measured).
+**Status:** evidence; used by [Z73T](Z73T-export-environment.md), 2026-12-02 (measured).
 
 ## Decision
 

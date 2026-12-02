@@ -23,6 +23,9 @@ These entries are `accepted`.
 | [DBC7](entries/DBC7-rebuild-scope-and-export-environment.md) | Rebuild on `v2`; first pass `yolox-person` `m` and `rtmw-wholebody133` `l-256` in fp32 and fp16; old OpenMMLab stack in Docker; old Docker files readable | accepted |
 | [SY9S](entries/SY9S-bootstrap-kit-commit-and-answers.md) | Kit commit 2caee87 and the answers to the kit questions; skipped units; `target_branch` `v2` during the rebuild | accepted |
 | [2JE8](entries/2JE8-skellytracker-path-source-and-folders.md) | skellytracker from the checkout as a path source; exact pins; package `openmmlab-exporter` 1.0.0; folders `openmmlab_exporter/` and `tests/` | accepted |
+| [Z73T](entries/Z73T-export-environment.md) | Export environment: `docker/Dockerfile` (old OpenMMLab stack), local tag `df-<sha12>`, weights mounted from ignored `weights/`; EP packs `cuda` and `trt-rtx` | accepted |
+| [JS1A](entries/JS1A-source-of-rtmw-wholebody133.md) | Source of `rtmw-wholebody133` `l-256`: mmpose 1.3.2, config, checkpoint SHA-256, `inference_topdown` as reference | accepted |
+| [T1VK](entries/T1VK-source-of-yolox-person.md) | Source of `yolox-person` `m`: mmdet 3.3.0 with the mmpose HumanArt config and checkpoint, `inference_detector` as reference | accepted |
 
 ### Proposed
 

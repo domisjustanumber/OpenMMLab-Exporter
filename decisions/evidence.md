@@ -10,4 +10,3 @@ accepted entry uses, or that a later measurement replaces, is in [historical.md]
 
 | # | Decision | Status |
 |---|----------|--------|
-| [A6P2](entries/A6P2-docker-trial-export-error.md) | Docker route trial: strict load passes; RTMW `l-256` and YOLOX `m` export error far within the gates at batch 1 and 3 | evidence |

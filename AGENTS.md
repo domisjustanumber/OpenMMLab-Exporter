@@ -29,6 +29,8 @@ ONNX host.
 | `research/` | The research notes and their sources. A module: its `AGENTS.md` holds the rules of a note. Its log is in `research/decisions/`. |
 | `openmmlab_exporter/` | The Python package of the exporter: the family adapters, the export chain, the sidecar writer and the parity code |
 | `tests/` | The tests of the exporter |
+| `docker/` | The Dockerfile of the export environment ([ADR-Z73T](decisions/entries/Z73T-export-environment.md)) |
+| `weights/` | The upstream checkpoints, mounted into the export container. Git ignores them. |
 
 ## 2. Skills
 
