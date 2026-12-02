@@ -1,0 +1,27 @@
+# Exporter guide, phase 1, step 7: scaffold/pyproject.phase1.toml with the tool block of the kit.
+# Rules: ../freemocap/skellyspecs/exporter-guide/sidecars/README.md, heading "Run the skellytracker tools".
+# - Python 3.13.18 only. Each dependency has an exact pin (==).
+# - skellytracker comes from the local checkout until its 2.0.0 pre-release is published.
+# - A package that skellytracker also uses takes its version in ../freemocap/skellytracker/uv.lock.
+# - No onnxruntime, onnxruntime-windowsml, onnxruntime-gpu or onnxruntime-directml: skellytracker
+#   brings ONNX Runtime. tests/test_pyproject.py checks these rules.
+
+[project]
+name = "openmmlab-exporter"
+version = "1.0.0"
+requires-python = "==3.13.18"
+dependencies = [
+    "skellytracker",
+    "numpy==2.5.5",
+    "onnx==1.22.0",
+    "pyyaml==6.0.3",
+]
+
+[dependency-groups]
+dev = ["pytest==9.2.0", "pre-commit==4.6.2"]
+
+[tool.pytest.ini_options]
+testpaths = ["tools/tests", "tests"]
+
+[tool.uv.sources]
+skellytracker = { path = "../freemocap/skellytracker", editable = false }
