@@ -26,6 +26,8 @@ These entries are `accepted`.
 | [Z73T](entries/Z73T-export-environment.md) | Export environment: `docker/Dockerfile` (old OpenMMLab stack), local tag `df-<sha12>`, weights mounted from ignored `weights/`; EP packs `cuda` and `trt-rtx` | accepted |
 | [JS1A](entries/JS1A-source-of-rtmw-wholebody133.md) | Source of `rtmw-wholebody133` `l-256`: mmpose 1.3.2, config, checkpoint SHA-256, `inference_topdown` as reference | accepted |
 | [T1VK](entries/T1VK-source-of-yolox-person.md) | Source of `yolox-person` `m`: mmdet 3.3.0 with the mmpose HumanArt config and checkpoint, `inference_detector` as reference | accepted |
+| [NE8G](entries/NE8G-yolox-constant-priors.md) | `yolox-person`: the prior grid is a constant buffer of the static input size; the fp16 file loads with no Cast repair | accepted |
+| [CD9M](entries/CD9M-yolox-argmax-person-score.md) | `yolox-person`: `scores` `[B, A]` is the person score where `person` is the argmax class, else 0 | accepted |
 
 ### Proposed
 
