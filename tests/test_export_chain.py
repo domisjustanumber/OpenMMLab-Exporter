@@ -44,3 +44,30 @@ def test_fp16_keeps_float32_io_and_is_deterministic(tmp_path) -> None:
     assert model.graph.output[0].type.tensor_type.elem_type == TensorProto.FLOAT
     assert model.graph.initializer[0].data_type == TensorProto.FLOAT16
     assert chain.sha256(tmp_path / "a_fp16.onnx") == chain.sha256(tmp_path / "b_fp16.onnx")
+
+
+def test_each_adapter_names_its_sidecar_folder_and_graph_changes() -> None:
+    for family in FAMILIES:
+        adapter = importlib.import_module(package_name(family))
+        assert adapter.FOLDER.startswith("detectors/")
+        assert all(len(entry) == 4 for entry in adapter.GRAPH_CHANGES)
+
+
+def test_lineage_record_reads_the_file_and_marks_fp16(tmp_path) -> None:
+    adapter = importlib.import_module(package_name("yolox-person"))
+    src = tmp_path / "a_fp32.onnx"
+    _tiny_model(src)
+    chain.to_fp16(src, tmp_path / "a_fp16.onnx")
+    fp32 = chain.lineage_record(adapter, "m", 3, "fp32", src)
+    fp16 = chain.lineage_record(adapter, "m", 3, "fp16", tmp_path / "a_fp16.onnx")
+    assert (fp32["opset"], fp32["batch"], fp32["fp16_conversion"]) == (18, 3, None)
+    assert fp32["sha256"] == chain.sha256(src) and fp32["size_bytes"] == src.stat().st_size
+    assert [c["entry"] for c in fp32["graph_changes"]] == ["NE8G", "CD9M"]
+    assert fp32["config_library"]["name"] == "mmpose" and fp32["published"] is None
+    assert fp16["fp16_conversion"]["settings"] == {"keep_io_types": True}
+
+
+def test_differing_names_only_the_changed_files(tmp_path) -> None:
+    a, b, c = (tmp_path / n for n in ("a", "b", "c"))
+    a.write_bytes(b"1"), b.write_bytes(b"1"), c.write_bytes(b"2")
+    assert chain.differing([a, a], [b, c]) == ["a"]

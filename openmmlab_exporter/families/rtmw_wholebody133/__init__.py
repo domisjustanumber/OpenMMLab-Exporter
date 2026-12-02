@@ -1,6 +1,10 @@
 """Plain values of the family ``rtmw-wholebody133`` (source: ADR-JS1A)."""
 
 MODEL_ID = "rtmw-wholebody133"
+# The sidecar folder under the export root (storage layout of the spec).
+FOLDER = "detectors/keypoint_detectors/rtmw/wholebody133"
+# The graph review had no findings.
+GRAPH_CHANGES = {}
 OUTPUTS = ["simcc_x", "simcc_y"]
 LIBRARY = {"name": "mmpose", "version": "1.3.2", "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497", "tag": "v1.3.2"}
 SIZES = {

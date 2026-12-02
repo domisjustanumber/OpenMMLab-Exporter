@@ -1,0 +1,376 @@
+{
+  "files": [
+    {
+      "family": "yolox-person",
+      "size": "m",
+      "precision": "fp32",
+      "batch": 1,
+      "file": "yolox-person-m_b1_fp32.onnx",
+      "library": {
+        "name": "mmdet",
+        "version": "3.3.0",
+        "commit": "44ebd17b145c2372c4b700bfb9cb20dbd28ab64a",
+        "tag": "v3.3.0"
+      },
+      "config_library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config": "projects/rtmpose/yolox/humanart/yolox_m_8xb8-300e_humanart.py",
+      "checkpoint_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/yolox_m_8xb8-300e_humanart-c2c7a14a.pth",
+      "checkpoint_sha256": "c2c7a14a6ab8bf4d843996c446e0aedba775f89c55be6d641ff9d209d2027bd4",
+      "export_tool": {
+        "name": "pytorch",
+        "version": "2.0.0"
+      },
+      "export_image": "openmmlab-exporter-v2:df-626f75c0e9cd",
+      "opset": 18,
+      "ir_version": 8,
+      "graph_changes": [
+        {
+          "entry": "NE8G",
+          "change": "the prior grid is a constant of the static input size"
+        },
+        {
+          "entry": "CD9M",
+          "change": "scores is the person score where person is the argmax class, else 0"
+        }
+      ],
+      "fp16_conversion": null,
+      "sha256": "0d202969d428f828fd85d389208a60479024ef7a2a4edc5c7c085224404a215b",
+      "size_bytes": 101493348,
+      "published": null
+    },
+    {
+      "family": "yolox-person",
+      "size": "m",
+      "precision": "fp16",
+      "batch": 1,
+      "file": "yolox-person-m_b1_fp16.onnx",
+      "library": {
+        "name": "mmdet",
+        "version": "3.3.0",
+        "commit": "44ebd17b145c2372c4b700bfb9cb20dbd28ab64a",
+        "tag": "v3.3.0"
+      },
+      "config_library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config": "projects/rtmpose/yolox/humanart/yolox_m_8xb8-300e_humanart.py",
+      "checkpoint_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/yolox_m_8xb8-300e_humanart-c2c7a14a.pth",
+      "checkpoint_sha256": "c2c7a14a6ab8bf4d843996c446e0aedba775f89c55be6d641ff9d209d2027bd4",
+      "export_tool": {
+        "name": "pytorch",
+        "version": "2.0.0"
+      },
+      "export_image": "openmmlab-exporter-v2:df-626f75c0e9cd",
+      "opset": 18,
+      "ir_version": 8,
+      "graph_changes": [
+        {
+          "entry": "NE8G",
+          "change": "the prior grid is a constant of the static input size"
+        },
+        {
+          "entry": "CD9M",
+          "change": "scores is the person score where person is the argmax class, else 0"
+        }
+      ],
+      "fp16_conversion": {
+        "tool": "onnxconverter-common",
+        "version": "1.16.0",
+        "call": "float16.convert_float_to_float16",
+        "settings": {
+          "keep_io_types": true
+        }
+      },
+      "sha256": "2825541e6319bd3fa91799e007f89495da12e6b766809d2ea5242b4927480458",
+      "size_bytes": 50836501,
+      "published": null
+    },
+    {
+      "family": "yolox-person",
+      "size": "m",
+      "precision": "fp32",
+      "batch": 2,
+      "file": "yolox-person-m_b2_fp32.onnx",
+      "library": {
+        "name": "mmdet",
+        "version": "3.3.0",
+        "commit": "44ebd17b145c2372c4b700bfb9cb20dbd28ab64a",
+        "tag": "v3.3.0"
+      },
+      "config_library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config": "projects/rtmpose/yolox/humanart/yolox_m_8xb8-300e_humanart.py",
+      "checkpoint_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/yolox_m_8xb8-300e_humanart-c2c7a14a.pth",
+      "checkpoint_sha256": "c2c7a14a6ab8bf4d843996c446e0aedba775f89c55be6d641ff9d209d2027bd4",
+      "export_tool": {
+        "name": "pytorch",
+        "version": "2.0.0"
+      },
+      "export_image": "openmmlab-exporter-v2:df-626f75c0e9cd",
+      "opset": 18,
+      "ir_version": 8,
+      "graph_changes": [
+        {
+          "entry": "NE8G",
+          "change": "the prior grid is a constant of the static input size"
+        },
+        {
+          "entry": "CD9M",
+          "change": "scores is the person score where person is the argmax class, else 0"
+        }
+      ],
+      "fp16_conversion": null,
+      "sha256": "017329c2160d2fd54d5f0844c012bf725f6f13b7be9b6eea1aa5d25153e63f1a",
+      "size_bytes": 101526948,
+      "published": null
+    },
+    {
+      "family": "yolox-person",
+      "size": "m",
+      "precision": "fp16",
+      "batch": 2,
+      "file": "yolox-person-m_b2_fp16.onnx",
+      "library": {
+        "name": "mmdet",
+        "version": "3.3.0",
+        "commit": "44ebd17b145c2372c4b700bfb9cb20dbd28ab64a",
+        "tag": "v3.3.0"
+      },
+      "config_library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config": "projects/rtmpose/yolox/humanart/yolox_m_8xb8-300e_humanart.py",
+      "checkpoint_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/yolox_m_8xb8-300e_humanart-c2c7a14a.pth",
+      "checkpoint_sha256": "c2c7a14a6ab8bf4d843996c446e0aedba775f89c55be6d641ff9d209d2027bd4",
+      "export_tool": {
+        "name": "pytorch",
+        "version": "2.0.0"
+      },
+      "export_image": "openmmlab-exporter-v2:df-626f75c0e9cd",
+      "opset": 18,
+      "ir_version": 8,
+      "graph_changes": [
+        {
+          "entry": "NE8G",
+          "change": "the prior grid is a constant of the static input size"
+        },
+        {
+          "entry": "CD9M",
+          "change": "scores is the person score where person is the argmax class, else 0"
+        }
+      ],
+      "fp16_conversion": {
+        "tool": "onnxconverter-common",
+        "version": "1.16.0",
+        "call": "float16.convert_float_to_float16",
+        "settings": {
+          "keep_io_types": true
+        }
+      },
+      "sha256": "95f38d68bb0e018929cb8033a44dd08d360b4fc184bbbba5dccee744235b4ad3",
+      "size_bytes": 50853301,
+      "published": null
+    },
+    {
+      "family": "yolox-person",
+      "size": "m",
+      "precision": "fp32",
+      "batch": 3,
+      "file": "yolox-person-m_b3_fp32.onnx",
+      "library": {
+        "name": "mmdet",
+        "version": "3.3.0",
+        "commit": "44ebd17b145c2372c4b700bfb9cb20dbd28ab64a",
+        "tag": "v3.3.0"
+      },
+      "config_library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config": "projects/rtmpose/yolox/humanart/yolox_m_8xb8-300e_humanart.py",
+      "checkpoint_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/yolox_m_8xb8-300e_humanart-c2c7a14a.pth",
+      "checkpoint_sha256": "c2c7a14a6ab8bf4d843996c446e0aedba775f89c55be6d641ff9d209d2027bd4",
+      "export_tool": {
+        "name": "pytorch",
+        "version": "2.0.0"
+      },
+      "export_image": "openmmlab-exporter-v2:df-626f75c0e9cd",
+      "opset": 18,
+      "ir_version": 8,
+      "graph_changes": [
+        {
+          "entry": "NE8G",
+          "change": "the prior grid is a constant of the static input size"
+        },
+        {
+          "entry": "CD9M",
+          "change": "scores is the person score where person is the argmax class, else 0"
+        }
+      ],
+      "fp16_conversion": null,
+      "sha256": "1a603255a1074e672cefa5e25c6a8fa3cfc94890d8d79acbcfe48dc9f39791c6",
+      "size_bytes": 101560548,
+      "published": null
+    },
+    {
+      "family": "yolox-person",
+      "size": "m",
+      "precision": "fp16",
+      "batch": 3,
+      "file": "yolox-person-m_b3_fp16.onnx",
+      "library": {
+        "name": "mmdet",
+        "version": "3.3.0",
+        "commit": "44ebd17b145c2372c4b700bfb9cb20dbd28ab64a",
+        "tag": "v3.3.0"
+      },
+      "config_library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config": "projects/rtmpose/yolox/humanart/yolox_m_8xb8-300e_humanart.py",
+      "checkpoint_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/yolox_m_8xb8-300e_humanart-c2c7a14a.pth",
+      "checkpoint_sha256": "c2c7a14a6ab8bf4d843996c446e0aedba775f89c55be6d641ff9d209d2027bd4",
+      "export_tool": {
+        "name": "pytorch",
+        "version": "2.0.0"
+      },
+      "export_image": "openmmlab-exporter-v2:df-626f75c0e9cd",
+      "opset": 18,
+      "ir_version": 8,
+      "graph_changes": [
+        {
+          "entry": "NE8G",
+          "change": "the prior grid is a constant of the static input size"
+        },
+        {
+          "entry": "CD9M",
+          "change": "scores is the person score where person is the argmax class, else 0"
+        }
+      ],
+      "fp16_conversion": {
+        "tool": "onnxconverter-common",
+        "version": "1.16.0",
+        "call": "float16.convert_float_to_float16",
+        "settings": {
+          "keep_io_types": true
+        }
+      },
+      "sha256": "4ce3a5531fedb600c86e98098e09ce4979c030b1f85ca6f8d1c0ab83852a34e1",
+      "size_bytes": 50870101,
+      "published": null
+    },
+    {
+      "family": "yolox-person",
+      "size": "m",
+      "precision": "fp32",
+      "batch": 6,
+      "file": "yolox-person-m_b6_fp32.onnx",
+      "library": {
+        "name": "mmdet",
+        "version": "3.3.0",
+        "commit": "44ebd17b145c2372c4b700bfb9cb20dbd28ab64a",
+        "tag": "v3.3.0"
+      },
+      "config_library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config": "projects/rtmpose/yolox/humanart/yolox_m_8xb8-300e_humanart.py",
+      "checkpoint_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/yolox_m_8xb8-300e_humanart-c2c7a14a.pth",
+      "checkpoint_sha256": "c2c7a14a6ab8bf4d843996c446e0aedba775f89c55be6d641ff9d209d2027bd4",
+      "export_tool": {
+        "name": "pytorch",
+        "version": "2.0.0"
+      },
+      "export_image": "openmmlab-exporter-v2:df-626f75c0e9cd",
+      "opset": 18,
+      "ir_version": 8,
+      "graph_changes": [
+        {
+          "entry": "NE8G",
+          "change": "the prior grid is a constant of the static input size"
+        },
+        {
+          "entry": "CD9M",
+          "change": "scores is the person score where person is the argmax class, else 0"
+        }
+      ],
+      "fp16_conversion": null,
+      "sha256": "dbe64bb80cf2a71a0b1c4a5a90d28b1907efee333ae62c86d2a9ee4402b864fb",
+      "size_bytes": 101661348,
+      "published": null
+    },
+    {
+      "family": "yolox-person",
+      "size": "m",
+      "precision": "fp16",
+      "batch": 6,
+      "file": "yolox-person-m_b6_fp16.onnx",
+      "library": {
+        "name": "mmdet",
+        "version": "3.3.0",
+        "commit": "44ebd17b145c2372c4b700bfb9cb20dbd28ab64a",
+        "tag": "v3.3.0"
+      },
+      "config_library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config": "projects/rtmpose/yolox/humanart/yolox_m_8xb8-300e_humanart.py",
+      "checkpoint_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmposev1/yolox_m_8xb8-300e_humanart-c2c7a14a.pth",
+      "checkpoint_sha256": "c2c7a14a6ab8bf4d843996c446e0aedba775f89c55be6d641ff9d209d2027bd4",
+      "export_tool": {
+        "name": "pytorch",
+        "version": "2.0.0"
+      },
+      "export_image": "openmmlab-exporter-v2:df-626f75c0e9cd",
+      "opset": 18,
+      "ir_version": 8,
+      "graph_changes": [
+        {
+          "entry": "NE8G",
+          "change": "the prior grid is a constant of the static input size"
+        },
+        {
+          "entry": "CD9M",
+          "change": "scores is the person score where person is the argmax class, else 0"
+        }
+      ],
+      "fp16_conversion": {
+        "tool": "onnxconverter-common",
+        "version": "1.16.0",
+        "call": "float16.convert_float_to_float16",
+        "settings": {
+          "keep_io_types": true
+        }
+      },
+      "sha256": "6b540ceb4189dc857fa854dd30eeca81031da272e06eff44ee285f5274113cf9",
+      "size_bytes": 50920501,
+      "published": null
+    }
+  ]
+}
