@@ -52,8 +52,11 @@ def raw_export(family: str, size: str, batch: int, path: Path) -> None:
 
 
 def to_fp16(src: Path, dst: Path) -> None:
-    """fp16 copy of an fp32 file. The inputs and the outputs stay float32."""
-    onnx.save(float16.convert_float_to_float16(onnx.load(str(src)), **FP16_SETTINGS), str(dst))
+    """fp16 copy of an fp32 file. The inputs and the outputs stay float32. No value_info (ADR-1MZ7)."""
+    model = float16.convert_float_to_float16(onnx.load(str(src)), **FP16_SETTINGS)
+    # static-batch-v1 fails its strict shape check on the converter's value_info (shape vectors of length B).
+    model.graph.ClearField("value_info")
+    onnx.save(model, str(dst))
 
 
 def export_all(out: Path) -> list[Path]:
@@ -95,7 +98,8 @@ def lineage_record(adapter, size: str, batch: int, precision: str, path: Path) -
         "graph_changes": [{"entry": k, "change": v} for k, v in adapter.GRAPH_CHANGES.items()],
         "fp16_conversion": (
             {"tool": "onnxconverter-common", "version": version("onnxconverter-common"),
-             "call": "float16.convert_float_to_float16", "settings": FP16_SETTINGS}
+             "call": "float16.convert_float_to_float16", "settings": FP16_SETTINGS,
+             "after": ["remove graph.value_info"]}
             if precision == "fp16" else None
         ),
         "sha256": sha256(path),

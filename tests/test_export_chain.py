@@ -71,3 +71,17 @@ def test_differing_names_only_the_changed_files(tmp_path) -> None:
     a, b, c = (tmp_path / n for n in ("a", "b", "c"))
     a.write_bytes(b"1"), b.write_bytes(b"1"), c.write_bytes(b"2")
     assert chain.differing([a, a], [b, c]) == ["a"]
+
+
+def test_fp16_has_no_value_info(tmp_path) -> None:
+    """static-batch-v1 rejects the converter's value_info (ADR-1MZ7), so to_fp16 removes it."""
+    graph = helper.make_graph(
+        [helper.make_node("Add", ["input", "w"], ["mid"]), helper.make_node("Relu", ["mid"], ["out"])], "two",
+        [helper.make_tensor_value_info("input", TensorProto.FLOAT, [3, 2])],
+        [helper.make_tensor_value_info("out", TensorProto.FLOAT, [3, 2])],
+        [numpy_helper.from_array(np.ones((3, 2), np.float32), "w")],
+    )
+    src = tmp_path / "two_fp32.onnx"
+    onnx.save(helper.make_model(graph, opset_imports=[helper.make_opsetid("", 18)]), str(src))
+    chain.to_fp16(src, tmp_path / "two_fp16.onnx")
+    assert len(onnx.load(str(tmp_path / "two_fp16.onnx")).graph.value_info) == 0

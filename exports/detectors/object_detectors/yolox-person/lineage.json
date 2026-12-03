@@ -87,10 +87,13 @@
         "call": "float16.convert_float_to_float16",
         "settings": {
           "keep_io_types": true
-        }
+        },
+        "after": [
+          "remove graph.value_info"
+        ]
       },
-      "sha256": "2825541e6319bd3fa91799e007f89495da12e6b766809d2ea5242b4927480458",
-      "size_bytes": 50836501,
+      "sha256": "8dbe63a13fd999b89531645b208c551ad5fd613792b6917350fa0e9adeca8f0c",
+      "size_bytes": 50800834,
       "published": null
     },
     {
@@ -180,10 +183,13 @@
         "call": "float16.convert_float_to_float16",
         "settings": {
           "keep_io_types": true
-        }
+        },
+        "after": [
+          "remove graph.value_info"
+        ]
       },
-      "sha256": "95f38d68bb0e018929cb8033a44dd08d360b4fc184bbbba5dccee744235b4ad3",
-      "size_bytes": 50853301,
+      "sha256": "ba906fcaa83c77633e56ee6b0425ac18d5387859d154cb2ff67b6a2a0ae0cc64",
+      "size_bytes": 50817634,
       "published": null
     },
     {
@@ -273,10 +279,13 @@
         "call": "float16.convert_float_to_float16",
         "settings": {
           "keep_io_types": true
-        }
+        },
+        "after": [
+          "remove graph.value_info"
+        ]
       },
-      "sha256": "4ce3a5531fedb600c86e98098e09ce4979c030b1f85ca6f8d1c0ab83852a34e1",
-      "size_bytes": 50870101,
+      "sha256": "e1f04c20f3eed52755b337873db6b7fa4d7900cbcb6fbe157bd2b9d2e7c0ae3d",
+      "size_bytes": 50834434,
       "published": null
     },
     {
@@ -366,10 +375,13 @@
         "call": "float16.convert_float_to_float16",
         "settings": {
           "keep_io_types": true
-        }
+        },
+        "after": [
+          "remove graph.value_info"
+        ]
       },
-      "sha256": "6b540ceb4189dc857fa854dd30eeca81031da272e06eff44ee285f5274113cf9",
-      "size_bytes": 50920501,
+      "sha256": "323a5fd9f9a765fa4f693f8e55511eae962f4f8ebc32bad0fae932d8040783c0",
+      "size_bytes": 50884834,
       "published": null
     }
   ]

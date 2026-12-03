@@ -9,8 +9,8 @@
    of the static input size (input size divided by each stride), in float32 on the CPU.
 2. The wrapper keeps the result as a buffer (`priors`). The export writes it as a constant, and
    `_bbox_decode` reads it.
-3. The fp16 file is the plain output of `convert_float_to_float16(keep_io_types=True)`. The
-   exporter adds no Cast repair after the conversion.
+3. The exporter adds no Cast repair after the fp16 conversion
+   ([ADR-1MZ7](1MZ7-final-files-fp16-and-lineage.md) gives the conversion).
 
 ## Reason
 
