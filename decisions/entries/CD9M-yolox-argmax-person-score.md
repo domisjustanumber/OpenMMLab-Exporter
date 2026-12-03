@@ -9,7 +9,11 @@
    `argmax` of the 80 sigmoid class scores. Else it is 0.
 3. The wrapper computes it with `argmax`, so the export writes an `ArgMax` node with
    `select_last_index=0`. A tie of class 0 with another class keeps the person score.
-4. `boxes` does not change.
+4. The 0 of rule 2 is a scalar (`person.new_zeros(())`), so the export writes a `Where` whose third
+   input has the shape `[]`. A zero tensor of the batch shape is not allowed: the export folds it
+   into a float constant `[B, A]`, and the skellytracker `static-batch-v1` conversion cannot change
+   its batch (user, 2026-12-03, after the comparison with the shipped files).
+5. `boxes` does not change.
 
 ## Reason
 
@@ -40,6 +44,12 @@
 | `scores` shape, batch 3 | `[3, 8400]` |
 | `scores`, new fp32 against the reference, CPU EP, max abs diff | 0.0 |
 | Priors with a nonzero score | 21973 of 25200 |
+
+Rule 4: the final files of [ADR-1MZ7](1MZ7-final-files-fp16-and-lineage.md) convert with
+`static-batch-v1` to b1, b2 and b6 (max abs diff against b3 0.0, `final_files_check.py`). With a
+zero tensor of the batch shape, the conversion failed at `/Where` for each target batch. The scalar
+zero does not change an output: b3 fp32 and fp16 before and after, max abs diff 0.0 on the CPU EP
+and on `cuda` (one random input, scratch check).
 
 ## Alternatives rejected
 

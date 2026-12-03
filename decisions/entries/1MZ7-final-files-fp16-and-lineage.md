@@ -53,10 +53,10 @@
   | SHA-256 and size of each file against its lineage record | 16 of 16 equal |
   | fp16 nodes on the CPU EP, `cuda` and `trt-rtx`, `yolox-person` `m` b1, b2, b3, b6 | 0 and 0 for each file |
   | fp16 nodes on the CPU EP, `cuda` and `trt-rtx`, `rtmw-wholebody133` `l-256` b1, b2, b3, b6 | 0 and 0 for each file |
-  | `static-batch-v1`, b3 to b1, b2 and b6, `rtmw-wholebody133` fp32 and fp16 | converts; max abs diff against b3 0.0 |
-  | `static-batch-v1`, b3 to b1, b2 and b6, `yolox-person` fp32 and fp16 | fails the strict shape check at `/Where` (the zero of [ADR-CD9M](CD9M-yolox-argmax-person-score.md), open) |
+  | `static-batch-v1`, b3 to b1, b2 and b6, each family, fp32 and fp16 | converts; max abs diff against b3 0.0 |
 - Each file: producer `pytorch` 2.0.0, opset 18, IR version 8 (the lineage records).
-- Before the `value_info` removal, `static-batch-v1` also failed on both fp16 files, and the
-  `rtmw-wholebody133` fp16 file failed only for that reason. The removal does not change an output:
+- Before the `value_info` removal, `static-batch-v1` failed on both fp16 files, and the
+  `rtmw-wholebody133` fp16 file failed only for that reason. Before rule 4 of
+  [ADR-CD9M](CD9M-yolox-argmax-person-score.md), it also failed on both `yolox-person` files. The removal does not change an output:
   b3 fp16 before and after, max abs diff 0.0 on the CPU EP and on `cuda` (one random input, scratch
   check).

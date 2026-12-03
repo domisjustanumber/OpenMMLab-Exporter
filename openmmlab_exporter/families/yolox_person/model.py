@@ -29,7 +29,8 @@ class _Net(torch.nn.Module):
         # ADR-CD9M: the upstream score of the best class, kept only where `person` is the best class.
         person = cls[..., PERSON] * obj.sigmoid()
         best = cls.argmax(-1) == PERSON
-        return head._bbox_decode(self.priors, reg), torch.where(best, person, torch.zeros_like(person))
+        # A scalar zero: a batch-shaped zero tensor becomes a constant that static-batch-v1 cannot resize.
+        return head._bbox_decode(self.priors, reg), torch.where(best, person, person.new_zeros(()))
 
 
 def build(size):
