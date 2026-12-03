@@ -29,6 +29,7 @@ These entries are `accepted`.
 | [NE8G](entries/NE8G-yolox-constant-priors.md) | `yolox-person`: the prior grid is a constant buffer of the static input size; the fp16 file loads with no Cast repair | accepted |
 | [CD9M](entries/CD9M-yolox-argmax-person-score.md) | `yolox-person`: `scores` `[B, A]` is the person score where `person` is the argmax class, else 0 | accepted |
 | [1MZ7](entries/1MZ7-final-files-fp16-and-lineage.md) | Final files in `exports/` (sidecar layout); fp16: onnxconverter-common 1.16.0 `keep_io_types`, no `value_info`; `lineage.json`; two-export determinism check | accepted |
+| [7KRR](entries/7KRR-sidecar-writer-and-hand-over-payload.md) | Sidecar writer and family values; b3 published (`converts`); input B; payload `handover/`; kept ruling on yolox D8; license blocks of 2026-11-06 | accepted |
 
 ### Proposed
 

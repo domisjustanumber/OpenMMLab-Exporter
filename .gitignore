@@ -37,3 +37,7 @@ plans/
 __pycache__/
 *.py[co]
 .venv/
+
+# Hand-over payloads: input B (dataset pixels) and the parity arrays stay out of git (ADR-7KRR).
+/handover/*/batch/inputs/
+/handover/*/parity/*.npz

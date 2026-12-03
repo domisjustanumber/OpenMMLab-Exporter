@@ -10,3 +10,5 @@ accepted entry uses, or that a later measurement replaces, is in [historical.md]
 
 | # | Decision | Status |
 |---|----------|--------|
+| [SW09](entries/SW09-rtmw-score-map-fit.md) | `rtmw-wholebody133` `l-256` score map, score-map-fit-v1: size pair, `body` and `feet` pairs, ECE 0.0071, fp16 check passes | evidence |
+| [0XHV](entries/0XHV-parity-yolox-and-rtmw.md) | Parity of `yolox-person` `m` and `rtmw-wholebody133` `l-256` through the package on the CPU EP; gates; reference files `parity/` | evidence |

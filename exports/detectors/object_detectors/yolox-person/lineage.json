@@ -41,7 +41,7 @@
       "fp16_conversion": null,
       "sha256": "87ef12526a971004a1f178dd30121af18e661451648ccb57e146d0123e0f0636",
       "size_bytes": 101459852,
-      "published": null
+      "published": false
     },
     {
       "family": "yolox-person",
@@ -94,7 +94,7 @@
       },
       "sha256": "9ed6754387c8d9b44be6381a9ad20e8e8d6638c6d55a8ca4fd991e9f5aeea4a7",
       "size_bytes": 50784136,
-      "published": null
+      "published": false
     },
     {
       "family": "yolox-person",
@@ -137,7 +137,7 @@
       "fp16_conversion": null,
       "sha256": "4fa8386acff2a5e4ade76b4a2e3d7745e147ce59a28a020ed51cf321dc8f3396",
       "size_bytes": 101459852,
-      "published": null
+      "published": false
     },
     {
       "family": "yolox-person",
@@ -190,7 +190,7 @@
       },
       "sha256": "2c3a34b1fa3f708ba04923d2a6a97a8ab7f2b54e09e8690a63fbf98ed6367348",
       "size_bytes": 50784136,
-      "published": null
+      "published": false
     },
     {
       "family": "yolox-person",
@@ -233,7 +233,7 @@
       "fp16_conversion": null,
       "sha256": "4a29c2f0a323d25d6ce5605dc43a1d2cc4a995454872a8a52df143395d059fea",
       "size_bytes": 101459852,
-      "published": null
+      "published": true
     },
     {
       "family": "yolox-person",
@@ -286,7 +286,7 @@
       },
       "sha256": "1a28b355810ae1e3de973efc5c69addb09349843920452e8b3fdedb4463f13db",
       "size_bytes": 50784136,
-      "published": null
+      "published": true
     },
     {
       "family": "yolox-person",
@@ -329,7 +329,7 @@
       "fp16_conversion": null,
       "sha256": "c36f9773f40ddfe23cb8ae048f57256c974132701d746185253217bda87ea573",
       "size_bytes": 101459852,
-      "published": null
+      "published": false
     },
     {
       "family": "yolox-person",
@@ -382,7 +382,7 @@
       },
       "sha256": "545b8493b87d7c2da1229a7bc23937527bcb9cc344164f1d80245410396d68f8",
       "size_bytes": 50784136,
-      "published": null
+      "published": false
     }
   ]
 }
