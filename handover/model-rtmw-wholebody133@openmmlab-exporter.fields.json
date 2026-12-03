@@ -1,0 +1,102 @@
+{
+  "bundle_format": 1,
+  "kind": "model",
+  "name": "rtmw-wholebody133",
+  "contributor": "openmmlab-exporter",
+  "source_commit": "1b7069f9108ac14f24c1b585b1c1ca470fc8140d",
+  "spec_commit": "0901233bcf57c23a8c957056264ebf3a6115245b",
+  "sections": [
+    "format.file_layout",
+    "format.composition",
+    "format.versioning",
+    "common.identity",
+    "common.sizes_and_artifacts",
+    "common.batching",
+    "common.batch_conversion",
+    "common.input",
+    "common.outputs",
+    "common.license",
+    "pre.resize.affine_crop",
+    "pre.resize.interpolation",
+    "pre.normalize",
+    "post.keypoint.schema",
+    "post.keypoint.landmark_schema",
+    "post.keypoint.canonical_mapping",
+    "post.keypoint.decode.simcc",
+    "post.keypoint.score_map",
+    "post.unprojection"
+  ],
+  "related": [],
+  "verdict": "describes",
+  "batch_conversion": "converts",
+  "batch_conversion_reason": null,
+  "batch_forced": null,
+  "batch_forced_reason": null,
+  "no_static_reason": null,
+  "external": [
+    {
+      "path": "../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133-l-256_b1_fp32.onnx",
+      "role": "artifact",
+      "size": "l-256",
+      "batch": 1,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133-l-256_b1_fp16.onnx",
+      "role": "artifact",
+      "size": "l-256",
+      "batch": 1,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133-l-256_b2_fp32.onnx",
+      "role": "artifact",
+      "size": "l-256",
+      "batch": 2,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133-l-256_b2_fp16.onnx",
+      "role": "artifact",
+      "size": "l-256",
+      "batch": 2,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133-l-256_b3_fp32.onnx",
+      "role": "artifact",
+      "size": "l-256",
+      "batch": 3,
+      "precision": "fp32",
+      "published": true
+    },
+    {
+      "path": "../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133-l-256_b3_fp16.onnx",
+      "role": "artifact",
+      "size": "l-256",
+      "batch": 3,
+      "precision": "fp16",
+      "published": true
+    },
+    {
+      "path": "../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133-l-256_b6_fp32.onnx",
+      "role": "artifact",
+      "size": "l-256",
+      "batch": 6,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133-l-256_b6_fp16.onnx",
+      "role": "artifact",
+      "size": "l-256",
+      "batch": 6,
+      "precision": "fp16",
+      "published": false
+    }
+  ]
+}
