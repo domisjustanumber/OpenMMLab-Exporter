@@ -1,0 +1,14 @@
+examples:
+  detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133.yaml:
+    exporter: OpenMMLab-Exporter
+    exporter_path: exports/detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133.yaml
+    kind: export
+    exporter_layout_path: null
+    tracked: true
+    commit: 1e2a3c4d4ec3c2c784acd3821639811ddd340317
+    notes: >-
+      A byte copy of the sidecar that the writer code of the exporter wrote
+      (openmmlab_exporter.sidecar.writer, `uv run python -m openmmlab_exporter.sidecar.writer exports 3`
+      at the commit above, branch v2). No edit: no header comment, the real SHA-256 of each b3 ONNX file.
+      The exporter tracks the file at exporter_path. The sidecar has no $ref, so it has no fragment.
+fragments: {}

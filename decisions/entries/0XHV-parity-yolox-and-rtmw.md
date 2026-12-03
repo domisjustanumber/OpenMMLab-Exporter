@@ -44,3 +44,40 @@ export error causes in the same quantity.
   edge (border pixels) and tall and wide boxes.
 - Branches that no real image reaches: a SimCC score `<= 0` (a missing keypoint), a tie and a NaN.
   The package tests of skellytracker cover them.
+
+## Evidence
+
+- Command: `PYTHONPATH=. uv run python decisions/scripts/parity_reference.py exports
+  ../_datasets/coco_data/coco_val2017/coco temp/parity-work handover`, one run on 2026-12-03 at
+  commit `1e2a3c4d4ec3c2c784acd3821639811ddd340317` (both scripts equal to that commit).
+- Tools: skellytracker `62c8b3fed9a87fdd3b6dbf6491a3aaf1a4ee7704`, ONNX Runtime 1.30.0, EP `cpu`,
+  OpenCV 5.1.0 on the host; the image `df-626f75c0e9cd` (mmdet 3.3.0, mmpose 1.3.2, OpenCV 4.5.4)
+  for the upstream side. Seed 0. The ONNX files are the b3 files of the lineage.
+
+| Quantity | `yolox-person` m fp32 | `yolox-person` m fp16 |
+|---|---|---|
+| Images, rows (upstream = package) | 16, 51 | 16, 51 |
+| Preprocessed input, max abs difference | 0.0 | 0.0 |
+| Raw export error: box (model px), score | 0.000671, 9.30e-6 | 0.623, 0.0150 |
+| Final export error (`final_limit`): box (model px), score | 0.000519, 4.77e-7 | 2.757, 0.000257 |
+| Largest box difference / tolerance; unpaired rows | 1.0; 0 | 0.99999953; 0 |
+| Gate | pass | pass |
+| `<size>.<precision>.npz` bytes | 121522 | 94793 |
+
+| Quantity | `rtmw-wholebody133` l-256 fp32 | `rtmw-wholebody133` l-256 fp16 |
+|---|---|---|
+| Persons (12 with a wide box) | 53 | 53 |
+| Crop of the package matrix against the upstream crop, one OpenCV (levels) | 0 | 0 |
+| OpenCV 4.5.4 against 5.1.0, same matrix: max levels; max normalized | 6; 0.105 | 6; 0.105 |
+| SimCC export error | 1.57e-5 | 0.0137 |
+| Outlier fraction: min, median, max | 0, 0.105, 0.895 | 0, 0.098, 0.895 |
+| Gate (median at most 0.15) | pass | pass |
+| `<size>.<precision>.npz` bytes | 259851 | 259887 |
+
+- `yolox-person` fp32 passes with no margin: the largest box difference equals the export error of
+  the same quantity. A CPU with other float rounding can fail this gate. The session must check
+  the gate form.
+- In fp32, 8 of the 10 largest outlier fractions of `rtmw-wholebody133` are persons of image
+  `coco_000000077460`; the other 2 are of `coco_000000028993`. Their crops differ by 4 or 5 levels
+  between the two OpenCV builds, and the crop geometry is the same (matrix effect 0). The run did
+  not examine the box size of these persons.

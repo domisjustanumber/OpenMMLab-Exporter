@@ -1,0 +1,556 @@
+{
+  "tool": "tools/intake_gate.py batch",
+  "skellytracker_commit": "62c8b3fed9a87fdd3b6dbf6491a3aaf1a4ee7704",
+  "versions": {
+    "python": "3.13.18",
+    "numpy": "2.5.5",
+    "onnx": "1.22.0",
+    "onnxruntime": "1.30.0"
+  },
+  "profile_id": "static-batch-v1",
+  "S": 3,
+  "v0": {
+    "result": "pass",
+    "missing": []
+  },
+  "v0b": {},
+  "tuples": [
+    {
+      "size": "l-256",
+      "precision": "fp16",
+      "target": 1,
+      "source": {
+        "file": "../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133-l-256_b3_fp16.onnx",
+        "sha256": "36d7136330222bbf0ca3704c070325d2b2dfccd766c25ea4968587bf7a914fbc"
+      },
+      "native": {
+        "file": "../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133-l-256_b1_fp16.onnx",
+        "sha256": "70b376599a09c7a1e760ed2f8109442af143915819e95390c850b5166f209fb3"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass",
+        "summary": {
+          "source_batch": 3,
+          "target_batch": 1,
+          "profile_id": "static-batch-v1",
+          "value_info_dims_updated": [
+            "input",
+            "simcc_x",
+            "simcc_y"
+          ],
+          "initializer_tensors_updated": [],
+          "constant_tensors_updated": [],
+          "metadata_props_updated": []
+        }
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                133,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                133,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                133,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                133,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l-256",
+      "precision": "fp16",
+      "target": 2,
+      "source": {
+        "file": "../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133-l-256_b3_fp16.onnx",
+        "sha256": "36d7136330222bbf0ca3704c070325d2b2dfccd766c25ea4968587bf7a914fbc"
+      },
+      "native": {
+        "file": "../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133-l-256_b2_fp16.onnx",
+        "sha256": "6155f6fda33727c54234af487439d07ea4a90df1c1ee0ad3c64b0573e6949ff0"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass",
+        "summary": {
+          "source_batch": 3,
+          "target_batch": 2,
+          "profile_id": "static-batch-v1",
+          "value_info_dims_updated": [
+            "input",
+            "simcc_x",
+            "simcc_y"
+          ],
+          "initializer_tensors_updated": [],
+          "constant_tensors_updated": [],
+          "metadata_props_updated": []
+        }
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                133,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                133,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                133,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                133,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l-256",
+      "precision": "fp16",
+      "target": 6,
+      "source": {
+        "file": "../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133-l-256_b3_fp16.onnx",
+        "sha256": "36d7136330222bbf0ca3704c070325d2b2dfccd766c25ea4968587bf7a914fbc"
+      },
+      "native": {
+        "file": "../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133-l-256_b6_fp16.onnx",
+        "sha256": "3d190bdcbb2f101668bd4b2c31ed6a28be78bfd54d20b9bf89e259ea19abd76e"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass",
+        "summary": {
+          "source_batch": 3,
+          "target_batch": 6,
+          "profile_id": "static-batch-v1",
+          "value_info_dims_updated": [
+            "input",
+            "simcc_x",
+            "simcc_y"
+          ],
+          "initializer_tensors_updated": [],
+          "constant_tensors_updated": [],
+          "metadata_props_updated": []
+        }
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                133,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                133,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                133,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                133,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l-256",
+      "precision": "fp32",
+      "target": 1,
+      "source": {
+        "file": "../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133-l-256_b3_fp32.onnx",
+        "sha256": "0b3a9d293297ac1fb59ed80e7945de5db859567dafb52de7a2f18f90b360b65c"
+      },
+      "native": {
+        "file": "../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133-l-256_b1_fp32.onnx",
+        "sha256": "9ec90839d99e5640d4e9c38430bca71b1b962feb3d5992187d193201d997bbdd"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass",
+        "summary": {
+          "source_batch": 3,
+          "target_batch": 1,
+          "profile_id": "static-batch-v1",
+          "value_info_dims_updated": [
+            "input",
+            "simcc_x",
+            "simcc_y"
+          ],
+          "initializer_tensors_updated": [],
+          "constant_tensors_updated": [],
+          "metadata_props_updated": []
+        }
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                133,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                133,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                133,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                133,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l-256",
+      "precision": "fp32",
+      "target": 2,
+      "source": {
+        "file": "../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133-l-256_b3_fp32.onnx",
+        "sha256": "0b3a9d293297ac1fb59ed80e7945de5db859567dafb52de7a2f18f90b360b65c"
+      },
+      "native": {
+        "file": "../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133-l-256_b2_fp32.onnx",
+        "sha256": "749bb60d5be6449f33e24cfd82630314088e0e707e7548ef50d731dbf7c1197b"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass",
+        "summary": {
+          "source_batch": 3,
+          "target_batch": 2,
+          "profile_id": "static-batch-v1",
+          "value_info_dims_updated": [
+            "input",
+            "simcc_x",
+            "simcc_y"
+          ],
+          "initializer_tensors_updated": [],
+          "constant_tensors_updated": [],
+          "metadata_props_updated": []
+        }
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                133,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                133,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                133,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                133,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l-256",
+      "precision": "fp32",
+      "target": 6,
+      "source": {
+        "file": "../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133-l-256_b3_fp32.onnx",
+        "sha256": "0b3a9d293297ac1fb59ed80e7945de5db859567dafb52de7a2f18f90b360b65c"
+      },
+      "native": {
+        "file": "../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133-l-256_b6_fp32.onnx",
+        "sha256": "0d7631e80da8cded4827c4308ed8fa826094f22dc217f6353a78c828f129359f"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass",
+        "summary": {
+          "source_batch": 3,
+          "target_batch": 6,
+          "profile_id": "static-batch-v1",
+          "value_info_dims_updated": [
+            "input",
+            "simcc_x",
+            "simcc_y"
+          ],
+          "initializer_tensors_updated": [],
+          "constant_tensors_updated": [],
+          "metadata_props_updated": []
+        }
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                133,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                133,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                133,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                133,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    }
+  ],
+  "dynamic_check": [],
+  "batch_conversion": "converts",
+  "batch_conversion_reason": null
+}
