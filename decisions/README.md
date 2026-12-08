@@ -27,8 +27,8 @@ These entries are `accepted`.
 | [NE8G](entries/NE8G-yolox-constant-priors.md) | `yolox-person`: the prior grid is a constant buffer of the static input size; the fp16 file loads with no Cast repair | accepted |
 | [CD9M](entries/CD9M-yolox-argmax-person-score.md) | `yolox-person`: `scores` `[B, A]` is the person score where `person` is the argmax class, else 0 | accepted |
 | [1MZ7](entries/1MZ7-final-files-fp16-and-lineage.md) | Final files in `exports/` (sidecar layout); fp16: onnxconverter-common 1.16.0 `keep_io_types`, no `value_info`; `lineage.json`; two-export determinism check | accepted |
-| [M007](entries/M007-second-pass-scope-and-rtmw-m-source.md) | Rebuild on `v2`: `yolox-person` `m`, `rtmw-wholebody133` `m` (replaces `l-256`), fp32 and fp16; Docker export stack; source of rtmw `m` | accepted |
-| [XG3E](entries/XG3E-sidecar-writer-face-edges-and-confirmed-rulings.md) | Sidecar writer; b3 published; input B; payload `handover/`; rtmw dlib face edges and overlay; confirmed D8 and license rulings | accepted |
+| [W1Z7](entries/W1Z7-rtmw-l-sizes-of-the-old-freemocap-defaults.md) | `yolox-person` `m`; `rtmw-wholebody133` `m`, `l-256`, `l-384` (old freemocap choices), fp32 and fp16; Docker export stack; source of each rtmw size | accepted |
+| [6RNS](entries/6RNS-sidecar-writer-source-version-1-1-0.md) | Sidecar writer, `source.version` 1.1.0; b3 published; input B; payload `handover/`; rtmw face edges and overlay; confirmed D8 and license rulings | accepted |
 
 ### Proposed
 

@@ -2,7 +2,7 @@
 
 Each adapter package holds plain values in its ``__init__.py`` (``MODEL_ID``, ``FOLDER``,
 ``GRAPH_CHANGES``, ``OUTPUTS`` and ``SIZES``) and the upstream model code in ``model.py``. Only the
-export container imports ``model.py``. The code that the container runs must stay valid Python 3.8 (ADR-M007).
+export container imports ``model.py``. The code that the container runs must stay valid Python 3.8 (ADR-W1Z7).
 """
 
 FAMILIES = ("rtmw-wholebody133", "yolox-person")

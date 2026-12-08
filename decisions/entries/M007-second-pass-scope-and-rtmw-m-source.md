@@ -1,6 +1,6 @@
 # M007 — Scope of the rebuild with `rtmw-wholebody133` `m`, the export environment, and the source of `rtmw-wholebody133`
 
-**Status:** accepted, 2026-12-08 (user).
+**Status:** superseded by [W1Z7](W1Z7-rtmw-l-sizes-of-the-old-freemocap-defaults.md), 2026-12-08 (branch main). Was: accepted, 2026-12-08 (user).
 
 This entry supersedes [ADR-DBC7](DBC7-rebuild-scope-and-export-environment.md) and
 [ADR-JS1A](JS1A-source-of-rtmw-wholebody133.md) in full. Item 2 and item 8 change. The other items

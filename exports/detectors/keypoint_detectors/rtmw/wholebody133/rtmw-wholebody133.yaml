@@ -2,7 +2,7 @@
 schema_version: "2.0.0"
 source:
   name: openmmlab-exporter
-  version: 1.0.0
+  version: 1.1.0
 model_id: rtmw-wholebody133
 display_name: RTMW WholeBody
 role:
@@ -891,6 +891,91 @@ sizes:
         feet:
           a: 8.7898
           b: -3.9829
+      fit:
+        dataset: COCO-WholeBody v1.0
+        split: val
+        recipe: score-map-fit-v1
+  l-256:
+    input:
+      shape:
+      - -1
+      - 3
+      - 256
+      - 192
+      resize:
+        target_size:
+        - 256
+        - 192
+    onnx:
+      precision_artifacts:
+        fp32:
+          filename: rtmw-wholebody133-l-256_b3_fp32.onnx
+          sha256: "0b3a9d293297ac1fb59ed80e7945de5db859567dafb52de7a2f18f90b360b65c"
+        fp16:
+          filename: rtmw-wholebody133-l-256_b3_fp16.onnx
+          sha256: "36d7136330222bbf0ca3704c070325d2b2dfccd766c25ea4968587bf7a914fbc"
+      output_shapes:
+      - - 3
+        - 133
+        - 384
+      - - 3
+        - 133
+        - 512
+    score_map:
+      method: logistic
+      a: 8.2951
+      b: -4.3771
+      groups:
+        body:
+          a: 8.6936
+          b: -4.56
+        feet:
+          a: 9.1717
+          b: -4.3069
+      fit:
+        dataset: COCO-WholeBody v1.0
+        split: val
+        recipe: score-map-fit-v1
+  l-384:
+    input:
+      shape:
+      - -1
+      - 3
+      - 384
+      - 288
+      resize:
+        target_size:
+        - 384
+        - 288
+    onnx:
+      precision_artifacts:
+        fp32:
+          filename: rtmw-wholebody133-l-384_b3_fp32.onnx
+          sha256: "272373f417e159eb0982a42b989fd8c931cbe69aea5f8a66c8997e955391d6f5"
+        fp16:
+          filename: rtmw-wholebody133-l-384_b3_fp16.onnx
+          sha256: "26e0b54cc8e85da790f3839a3318b1c3f05f55f3aa04039df629301b5ed575cc"
+      output_shapes:
+      - - 3
+        - 133
+        - 576
+      - - 3
+        - 133
+        - 768
+    score_map:
+      method: logistic
+      a: 1.1106
+      b: -3.1592
+      groups:
+        body:
+          a: 1.4181
+          b: -4.0782
+        feet:
+          a: 1.3327
+          b: -3.8126
+        left_hand:
+          a: 1.0719
+          b: -2.7589
       fit:
         dataset: COCO-WholeBody v1.0
         split: val

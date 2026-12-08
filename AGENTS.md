@@ -83,7 +83,7 @@ Fix the failures of one root cause in one PR.
 - Exceptions by a user ruling: the export environment is the old OpenMMLab stack in an isolated
   Docker container, not Python 3.13.18. You can read the old Docker files on `main-pre-v2` (the
   old `main`), read-only.
-  ([ADR-M007](decisions/entries/M007-second-pass-scope-and-rtmw-m-source.md))
+  ([ADR-W1Z7](decisions/entries/W1Z7-rtmw-l-sizes-of-the-old-freemocap-defaults.md))
 Do not change code that your task does not need.
 
 <!-- kit:kit-text -->

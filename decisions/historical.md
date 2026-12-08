@@ -17,3 +17,5 @@ the reason for a decision. The [index](README.md) has the Active and Proposed en
 | [7KRR](entries/7KRR-sidecar-writer-and-hand-over-payload.md) | Sidecar writer and family values; b3 published (`converts`); input B; payload `handover/`; kept ruling on yolox D8; license blocks of 2026-11-06 | superseded by XG3E |
 | [SY9S](entries/SY9S-bootstrap-kit-commit-and-answers.md) | Kit commit 2caee87 and the answers to the kit questions; skipped units; `target_branch` `v2` during the rebuild | superseded by G4GM |
 | [G4GM](entries/G4GM-kit-answers-after-v2-landed.md) | Kit commit 2caee87 and the answers to the kit questions; skipped units; secret scan on each PR (kit change); `target_branch` `main` | superseded by VV49 |
+| [M007](entries/M007-second-pass-scope-and-rtmw-m-source.md) | Rebuild on `v2`: `yolox-person` `m`, `rtmw-wholebody133` `m` (replaces `l-256`), fp32 and fp16; Docker export stack; source of rtmw `m` | superseded by W1Z7 |
+| [XG3E](entries/XG3E-sidecar-writer-face-edges-and-confirmed-rulings.md) | Sidecar writer; b3 published; input B; payload `handover/`; rtmw dlib face edges and overlay; confirmed D8 and license rulings | superseded by 6RNS |

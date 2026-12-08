@@ -1,6 +1,6 @@
 # XG3E — Sidecar writer, published form and hand-over payload, with the face edges and the overlay
 
-**Status:** accepted, 2026-12-08 (user).
+**Status:** superseded by [6RNS](6RNS-sidecar-writer-source-version-1-1-0.md), 2026-12-08 (branch main). Was: accepted, 2026-12-08 (user).
 
 This entry supersedes [ADR-7KRR](7KRR-sidecar-writer-and-hand-over-payload.md) in full. Item 5
 changes. The other items are the kept rules of 7KRR.

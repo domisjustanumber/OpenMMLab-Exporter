@@ -1,4 +1,4 @@
-"""Check the sidecar writer and the fields file (ADR-XG3E) on a tiny family with two batches."""
+"""Check the sidecar writer and the fields file (ADR-6RNS) on a tiny family with two batches."""
 
 import json
 from types import SimpleNamespace
@@ -77,7 +77,7 @@ def test_rtmw_score_map_has_the_fit_record_keys() -> None:
 
 
 def test_rtmw_keypoint_block_has_the_face_edges_and_the_overlay() -> None:
-    """ADR-XG3E item 5: 65 upstream links + 65 face edges; each overlay part edge is a skeleton edge."""
+    """ADR-6RNS item 5: 65 upstream links + 65 face edges; each overlay part edge is a skeleton edge."""
     block = rtmw.keypoint_block()
     edges = [tuple(e) for e in block["skeletons"][0]["edges"]]
     assert len(edges) == 130 and len(set(edges)) == 130 and edges[:65] == list(rtmw.LINKS)

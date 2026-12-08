@@ -1,4 +1,4 @@
-"""Write the fields file of the ``model`` bundle of each family (ADR-XG3E; hand-over.md, "Pack a version").
+"""Write the fields file of the ``model`` bundle of each family (ADR-6RNS; hand-over.md, "Pack a version").
 
     uv run python -m openmmlab_exporter.sidecar.fields <export root> <handover folder> <verdict> <batch_conversion>
 
