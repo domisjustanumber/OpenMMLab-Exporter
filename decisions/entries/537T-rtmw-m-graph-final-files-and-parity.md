@@ -49,3 +49,25 @@ The images and branches are those of 0XHV.
   difference 0.
 - The export chain gave two equal exports, and the 8 `yolox-person` files equal the files of
   version 5 byte for byte.
+- Parity: `PYTHONPATH=. uv run python decisions/scripts/parity_reference_m.py exports
+  ../_datasets/coco_data/coco_val2017/coco temp/parity-work-m handover`, one run on 2026-12-08 at
+  commit `c5508669ec400991556a856e875b4e1b2d57c9b7`, ONNX Runtime 1.30.0, EP `cpu`, OpenCV 5.1.0
+  on the host, seed 0. The ONNX files are the b3 files of the lineage.
+
+| Quantity | `rtmw-wholebody133` m fp32 | `rtmw-wholebody133` m fp16 |
+|---|---|---|
+| Persons (12 with a wide box) | 53 | 53 |
+| Crop of the package matrix against the upstream crop, one OpenCV (levels) | 0 | 0 |
+| OpenCV 4.5.4 against 5.1.0, same matrix: max levels; max normalized | 6; 0.105 | 6; 0.105 |
+| SimCC export error | 1.40e-5 | 0.00699 |
+| Outlier fraction: min, median, max | 0, 0.120, 0.850 | 0, 0.135, 0.865 |
+| Largest raw keypoint-score difference | 0.066 | 0.066 |
+| Gate (median at most 0.15) | pass | pass |
+| `m.<precision>.npz` bytes | 260611 | 260611 |
+
+- `yolox-person` m: each number equals the run of 0XHV (fp32 and fp16 pass, ratio 1.0 and
+  0.99999953, 16 images, 51 rows), and both `m.<precision>.npz` files are byte-equal to the files of
+  0XHV.
+- The rtmw median has less margin than `l-256` (0.105 and 0.098 in 0XHV). In fp32, 8 of the 10
+  largest outlier fractions are persons of image `coco_000000077460`, and 2 are of
+  `coco_000000028993`, as in 0XHV. The crop geometry is the same on both sides (matrix effect 0).

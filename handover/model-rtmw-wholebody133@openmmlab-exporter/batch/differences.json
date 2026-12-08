@@ -1,5 +1,5 @@
 {
-  "l-256/fp16/b3-to-b1": {
+  "m/fp16/b3-to-b1": {
     "inputs": {
       "input": [
         [
@@ -43,7 +43,7 @@
       ]
     }
   },
-  "l-256/fp16/b3-to-b2": {
+  "m/fp16/b3-to-b2": {
     "inputs": {
       "input": [
         [
@@ -87,7 +87,7 @@
       ]
     }
   },
-  "l-256/fp16/b3-to-b6": {
+  "m/fp16/b3-to-b6": {
     "inputs": {
       "input": [
         [
@@ -131,7 +131,7 @@
       ]
     }
   },
-  "l-256/fp32/b3-to-b1": {
+  "m/fp32/b3-to-b1": {
     "inputs": {
       "input": [
         [
@@ -175,7 +175,7 @@
       ]
     }
   },
-  "l-256/fp32/b3-to-b2": {
+  "m/fp32/b3-to-b2": {
     "inputs": {
       "input": [
         [
@@ -219,7 +219,7 @@
       ]
     }
   },
-  "l-256/fp32/b3-to-b6": {
+  "m/fp32/b3-to-b6": {
     "inputs": {
       "input": [
         [

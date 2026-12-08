@@ -1,7 +1,7 @@
 parity_format: 1
 exporter: OpenMMLab-Exporter
-commit: 1e2a3c4d4ec3c2c784acd3821639811ddd340317
-script: decisions/scripts/parity_reference.py
+commit: c5508669ec400991556a856e875b4e1b2d57c9b7
+script: decisions/scripts/parity_reference_m.py
 upstream:
   library: mmpose
   version: 1.3.2
@@ -64,8 +64,8 @@ images:
   sha256: 9551e30c4b72c2c8034424d1da07d5ca23a6f8f27462c2402561e2d83a039069
   stop_gap: true
 files:
-- path: l-256.fp32.npz
-  sha256: 8b2e0c7f83486df8b447ff7eef34471c9d250ed9ef580245b07235492341250a
+- path: m.fp32.npz
+  sha256: 454083f941f4e2dc90f75940f7ce66c19b5c45dea2d9cc6467df405bf8747281
   raw_limit:
     simcc_x: 0.01
     simcc_y: 0.01
@@ -126,8 +126,8 @@ files:
     coco_000000375469_451413: 7f6741c0056684db15e78e1ad61cbe631c12cbdf2764cab8e5dbb5e1044d3c98
     coco_000000413552_2203726: 7f904f548f91ee4d1a5c64bbaa71e4e95ecfb071c096ab533db66b6ebcb74195
     coco_000000413552_2203727: f320d2047e211fff6e80c328373cb7e13b589b222650dfaf280bc52154a94d91
-- path: l-256.fp16.npz
-  sha256: 6b0fc8fda4d8f30233e536f7d510f980c81979d2976058a9b6e3c6a72da9976c
+- path: m.fp16.npz
+  sha256: 5f88e87cc46aaa76503b5cdecba4c8c81f71232e2889e6253485e9ada8a5a6fb
   raw_limit:
     simcc_x: 0.01
     simcc_y: 0.01

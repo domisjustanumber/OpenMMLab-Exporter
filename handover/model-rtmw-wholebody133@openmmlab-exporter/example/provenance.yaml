@@ -5,7 +5,7 @@ examples:
     kind: export
     exporter_layout_path: null
     tracked: true
-    commit: 1e2a3c4d4ec3c2c784acd3821639811ddd340317
+    commit: 3e3d98a7a7b0cb7ea1da5206509c4da233eaaca0
     notes: >-
       A byte copy of the sidecar that the writer code of the exporter wrote
       (openmmlab_exporter.sidecar.writer, `uv run python -m openmmlab_exporter.sidecar.writer exports 3`
