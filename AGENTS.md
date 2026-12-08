@@ -79,9 +79,10 @@ Fix the failures of one root cause in one PR.
 - The sidecar writer code writes each sidecar. Never write a sidecar by hand.
 - The user decides each graph change of the graph review.
 - Never put an image or an ONNX file in git or in a bundle.
-- Do not read the code of another branch of this repo or of another exporter. Work on `v2`.
+- Do not read the code of another branch of this repo or of another exporter. Work on `main`.
 - Exceptions by a user ruling: the export environment is the old OpenMMLab stack in an isolated
-  Docker container, not Python 3.13.18. You can read the old Docker files on `main`, read-only.
+  Docker container, not Python 3.13.18. You can read the old Docker files on `main-pre-v2` (the
+  old `main`), read-only.
   ([ADR-M007](decisions/entries/M007-second-pass-scope-and-rtmw-m-source.md))
 Do not change code that your task does not need.
 
