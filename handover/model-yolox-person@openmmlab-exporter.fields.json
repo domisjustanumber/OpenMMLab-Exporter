@@ -3,7 +3,7 @@
   "kind": "model",
   "name": "yolox-person",
   "contributor": "openmmlab-exporter",
-  "source_commit": "1b7069f9108ac14f24c1b585b1c1ca470fc8140d",
+  "source_commit": "8a6f87ab619b9a30be7e3d9519a098f23c92c746",
   "spec_commit": "0901233bcf57c23a8c957056264ebf3a6115245b",
   "sections": [
     "format.file_layout",
