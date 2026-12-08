@@ -18,10 +18,10 @@ INPUT = {
 OUTPUT_SEMANTICS = {"simcc_x": "simcc_x", "simcc_y": "simcc_y"}
 LANDMARK_SCHEMA = "COCO_WholeBody"
 SCORE_FIT = {"dataset": "COCO-WholeBody v1.0", "split": "val", "recipe": "score-map-fit-v1"}
-# The output of decisions/scripts/rtmw_score_map_fit.py (ADR-SW09).
+# The output of decisions/scripts/rtmw_score_map_fit_m.py (the method of ADR-SW09; the evidence entry of rtmw m).
 SCORE_MAPS = {
-    "l-256": {"method": "logistic", "a": 8.2951, "b": -4.3771,
-              "groups": {"body": {"a": 8.6936, "b": -4.56}, "feet": {"a": 9.1717, "b": -4.3069}}},
+    "m": {"method": "logistic", "a": 8.1172, "b": -4.1211,
+          "groups": {"body": {"a": 8.6143, "b": -4.357}, "feet": {"a": 8.7898, "b": -3.9829}}},
 }
 
 POINT_NAMES = ['nose', 'left_eye', 'right_eye', 'left_ear', 'right_ear', 'left_shoulder', 'right_shoulder',

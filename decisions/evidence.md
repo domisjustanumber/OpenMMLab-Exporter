@@ -12,3 +12,5 @@ accepted entry uses, or that a later measurement replaces, is in [historical.md]
 |---|----------|--------|
 | [SW09](entries/SW09-rtmw-score-map-fit.md) | `rtmw-wholebody133` `l-256` score map, score-map-fit-v1: size pair, `body` and `feet` pairs, ECE 0.0071, fp16 check passes | evidence |
 | [0XHV](entries/0XHV-parity-yolox-and-rtmw.md) | Parity of `yolox-person` `m` and `rtmw-wholebody133` `l-256` through the package on the CPU EP; gates; reference files `parity/` | evidence |
+| [CVN8](entries/CVN8-rtmw-m-score-map-fit.md) | `rtmw-wholebody133` `m` score map, score-map-fit-v1: size pair, `body` and `feet` pairs, ECE 0.0062, fp16 check passes | evidence |
+| [537T](entries/537T-rtmw-m-graph-final-files-and-parity.md) | `rtmw-wholebody133` `m`: graph facts equal `l-256`; final files pass; parity of `m` and `yolox-person` `m` again | evidence |
