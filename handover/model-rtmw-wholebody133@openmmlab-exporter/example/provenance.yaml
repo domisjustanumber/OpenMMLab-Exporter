@@ -5,10 +5,10 @@ examples:
     kind: export
     exporter_layout_path: null
     tracked: true
-    commit: 3e3d98a7a7b0cb7ea1da5206509c4da233eaaca0
+    commit: 7a58b54b7fd9ba529831f19b100ec2105eac3441
     notes: >-
       A byte copy of the sidecar that the writer code of the exporter wrote
       (openmmlab_exporter.sidecar.writer, `uv run python -m openmmlab_exporter.sidecar.writer exports 3`
-      at the commit above, branch v2). No edit: no header comment, the real SHA-256 of each b3 ONNX file.
+      at the commit above, branch main). No edit: no header comment, the real SHA-256 of each b3 ONNX file.
       The exporter tracks the file at exporter_path. The sidecar has no $ref, so it has no fragment.
 fragments: {}
