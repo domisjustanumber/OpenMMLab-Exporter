@@ -1,6 +1,6 @@
 # G4GM — Kit commit and the answers to the kit questions, after `v2` landed on `main`
 
-**Status:** accepted, 2026-12-08 (user).
+**Status:** superseded by [VV49](VV49-kit-commit-certify-skips-and-frozen-doc-checks.md), 2026-12-08 (branch main). Was: accepted, 2026-12-08 (user).
 
 This entry supersedes [ADR-SY9S](SY9S-bootstrap-kit-commit-and-answers.md) in full. Item 3 changes:
 the secret scan runs on each pull request, with no branch filter. Item 5 changes: `v2` landed on

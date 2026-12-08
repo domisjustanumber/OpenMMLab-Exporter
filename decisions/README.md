@@ -20,7 +20,7 @@ These entries are `accepted`.
 | # | Decision | Status |
 |---|----------|--------|
 | [0001](entries/0001-decision-log-agents-md-and-private-data.md) | Decision log and its rules; `AGENTS.md` files hold the instructions; `plans/` is local; no private data | accepted |
-| [G4GM](entries/G4GM-kit-answers-after-v2-landed.md) | Kit commit 2caee87 and the answers to the kit questions; skipped units; secret scan on each PR (kit change); `target_branch` `main` | accepted |
+| [VV49](entries/VV49-kit-commit-certify-skips-and-frozen-doc-checks.md) | Kit commit of `kit.toml` and the answers to the kit questions; skipped units with certify; secret scan on each PR; frozen sync in the doc checks | accepted |
 | [2JE8](entries/2JE8-skellytracker-path-source-and-folders.md) | skellytracker from the checkout as a path source; exact pins; package `openmmlab-exporter` 1.0.0; folders `openmmlab_exporter/` and `tests/` | accepted |
 | [Z73T](entries/Z73T-export-environment.md) | Export environment: `docker/Dockerfile` (old OpenMMLab stack), local tag `df-<sha12>`, weights mounted from ignored `weights/`; EP packs `cuda` and `trt-rtx` | accepted |
 | [T1VK](entries/T1VK-source-of-yolox-person.md) | Source of `yolox-person` `m`: mmdet 3.3.0 with the mmpose HumanArt config and checkpoint, `inference_detector` as reference | accepted |
