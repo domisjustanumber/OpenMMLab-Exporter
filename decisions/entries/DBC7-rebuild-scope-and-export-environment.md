@@ -1,6 +1,6 @@
 # DBC7 — Scope of the rebuild and the export environment
 
-**Status:** accepted, 2026-12-02 (user).
+**Status:** superseded by [M007](M007-second-pass-scope-and-rtmw-m-source.md), 2026-12-08 (branch v2). Was: accepted, 2026-12-02 (user).
 
 ## Decision
 

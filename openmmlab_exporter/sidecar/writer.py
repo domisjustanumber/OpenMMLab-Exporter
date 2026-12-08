@@ -1,4 +1,4 @@
-"""Write the sidecar of each family in its folder of the export root (ADR-7KRR).
+"""Write the sidecar of each family in its folder of the export root (ADR-XG3E).
 
     uv run python -m openmmlab_exporter.sidecar.writer <export root> <published batch>
 

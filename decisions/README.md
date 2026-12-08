@@ -20,16 +20,15 @@ These entries are `accepted`.
 | # | Decision | Status |
 |---|----------|--------|
 | [0001](entries/0001-decision-log-agents-md-and-private-data.md) | Decision log and its rules; `AGENTS.md` files hold the instructions; `plans/` is local; no private data | accepted |
-| [DBC7](entries/DBC7-rebuild-scope-and-export-environment.md) | Rebuild on `v2`; first pass `yolox-person` `m` and `rtmw-wholebody133` `l-256` in fp32 and fp16; old OpenMMLab stack in Docker; old Docker files readable | accepted |
 | [SY9S](entries/SY9S-bootstrap-kit-commit-and-answers.md) | Kit commit 2caee87 and the answers to the kit questions; skipped units; `target_branch` `v2` during the rebuild | accepted |
 | [2JE8](entries/2JE8-skellytracker-path-source-and-folders.md) | skellytracker from the checkout as a path source; exact pins; package `openmmlab-exporter` 1.0.0; folders `openmmlab_exporter/` and `tests/` | accepted |
 | [Z73T](entries/Z73T-export-environment.md) | Export environment: `docker/Dockerfile` (old OpenMMLab stack), local tag `df-<sha12>`, weights mounted from ignored `weights/`; EP packs `cuda` and `trt-rtx` | accepted |
-| [JS1A](entries/JS1A-source-of-rtmw-wholebody133.md) | Source of `rtmw-wholebody133` `l-256`: mmpose 1.3.2, config, checkpoint SHA-256, `inference_topdown` as reference | accepted |
 | [T1VK](entries/T1VK-source-of-yolox-person.md) | Source of `yolox-person` `m`: mmdet 3.3.0 with the mmpose HumanArt config and checkpoint, `inference_detector` as reference | accepted |
 | [NE8G](entries/NE8G-yolox-constant-priors.md) | `yolox-person`: the prior grid is a constant buffer of the static input size; the fp16 file loads with no Cast repair | accepted |
 | [CD9M](entries/CD9M-yolox-argmax-person-score.md) | `yolox-person`: `scores` `[B, A]` is the person score where `person` is the argmax class, else 0 | accepted |
 | [1MZ7](entries/1MZ7-final-files-fp16-and-lineage.md) | Final files in `exports/` (sidecar layout); fp16: onnxconverter-common 1.16.0 `keep_io_types`, no `value_info`; `lineage.json`; two-export determinism check | accepted |
-| [7KRR](entries/7KRR-sidecar-writer-and-hand-over-payload.md) | Sidecar writer and family values; b3 published (`converts`); input B; payload `handover/`; kept ruling on yolox D8; license blocks of 2026-11-06 | accepted |
+| [M007](entries/M007-second-pass-scope-and-rtmw-m-source.md) | Rebuild on `v2`: `yolox-person` `m`, `rtmw-wholebody133` `m` (replaces `l-256`), fp32 and fp16; Docker export stack; source of rtmw `m` | accepted |
+| [XG3E](entries/XG3E-sidecar-writer-face-edges-and-confirmed-rulings.md) | Sidecar writer; b3 published; input B; payload `handover/`; rtmw dlib face edges and overlay; confirmed D8 and license rulings | accepted |
 
 ### Proposed
 

@@ -1,4 +1,4 @@
-"""Check the sidecar writer and the fields file (ADR-7KRR) on a tiny family with two batches."""
+"""Check the sidecar writer and the fields file (ADR-XG3E) on a tiny family with two batches."""
 
 import json
 from types import SimpleNamespace
@@ -74,3 +74,14 @@ def test_rtmw_score_map_has_the_fit_record_keys() -> None:
         assert values["method"] == "logistic" and values["a"] > 0
         assert set(values.get("groups", {})) <= {"body", "feet", "face", "left_hand", "right_hand"}
     assert set(rtmw.SCORE_FIT) == {"dataset", "split", "recipe"}
+
+
+def test_rtmw_keypoint_block_has_the_face_edges_and_the_overlay() -> None:
+    """ADR-XG3E item 5: 65 upstream links + 65 face edges; each overlay part edge is a skeleton edge."""
+    block = rtmw.keypoint_block()
+    edges = [tuple(e) for e in block["skeletons"][0]["edges"]]
+    assert len(edges) == 130 and len(set(edges)) == 130 and edges[:65] == list(rtmw.LINKS)
+    assert {p for e in edges for p in e} <= set(block["point_names"])
+    parts = block["overlay"]["parts"]
+    assert {k: len(v["edges"]) for k, v in parts.items()} == {"body": 25, "face": 65, "left_hand": 20, "right_hand": 20}
+    assert sorted(tuple(e) for v in parts.values() for e in v["edges"]) == sorted(edges)

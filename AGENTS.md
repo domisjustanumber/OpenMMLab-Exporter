@@ -82,7 +82,7 @@ Fix the failures of one root cause in one PR.
 - Do not read the code of another branch of this repo or of another exporter. Work on `v2`.
 - Exceptions by a user ruling: the export environment is the old OpenMMLab stack in an isolated
   Docker container, not Python 3.13.18. You can read the old Docker files on `main`, read-only.
-  ([ADR-DBC7](decisions/entries/DBC7-rebuild-scope-and-export-environment.md))
+  ([ADR-M007](decisions/entries/M007-second-pass-scope-and-rtmw-m-source.md))
 Do not change code that your task does not need.
 
 <!-- kit:kit-text -->

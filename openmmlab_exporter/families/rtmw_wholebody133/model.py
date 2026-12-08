@@ -1,4 +1,4 @@
-"""Build the RTMW model in the export container (Python 3.8, ADR-JS1A)."""
+"""Build the RTMW model in the export container (Python 3.8, ADR-M007)."""
 
 import torch
 from mmengine.runner import load_checkpoint

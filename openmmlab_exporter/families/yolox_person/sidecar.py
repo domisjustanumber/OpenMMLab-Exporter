@@ -1,4 +1,4 @@
-"""The family fields of the ``yolox-person`` sidecar (ADR-7KRR). The intake gives the upstream evidence of each value.
+"""The family fields of the ``yolox-person`` sidecar (ADR-XG3E). The intake gives the upstream evidence of each value.
 
 The writer code (``openmmlab_exporter.sidecar.writer``) adds the fields that come from the ONNX
 files and from the lineage: the input name and dtypes, the output dtypes, the batching and the sizes.

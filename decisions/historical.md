@@ -12,3 +12,6 @@ the reason for a decision. The [index](README.md) has the Active and Proposed en
 | # | Decision | Status |
 |---|----------|--------|
 | [A6P2](entries/A6P2-docker-trial-export-error.md) | Docker route trial: strict load passes; RTMW `l-256` and YOLOX `m` export error far within the gates at batch 1 and 3 | evidence; used by Z73T |
+| [DBC7](entries/DBC7-rebuild-scope-and-export-environment.md) | Rebuild on `v2`; first pass `yolox-person` `m` and `rtmw-wholebody133` `l-256` in fp32 and fp16; old OpenMMLab stack in Docker; old Docker files readable | superseded by M007 |
+| [JS1A](entries/JS1A-source-of-rtmw-wholebody133.md) | Source of `rtmw-wholebody133` `l-256`: mmpose 1.3.2, config, checkpoint SHA-256, `inference_topdown` as reference | superseded by M007 |
+| [7KRR](entries/7KRR-sidecar-writer-and-hand-over-payload.md) | Sidecar writer and family values; b3 published (`converts`); input B; payload `handover/`; kept ruling on yolox D8; license blocks of 2026-11-06 | superseded by XG3E |

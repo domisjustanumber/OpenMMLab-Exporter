@@ -1,6 +1,6 @@
 # 7KRR — Sidecar writer, published form and hand-over payload
 
-**Status:** accepted, 2026-12-03 (exporter guide, phase 2b; the user asked to pack new versions on
+**Status:** superseded by [XG3E](XG3E-sidecar-writer-face-edges-and-confirmed-rulings.md), 2026-12-08 (branch v2). Was: accepted, 2026-12-03 (exporter guide, phase 2b; the user asked to pack new versions on
 2026-12-03; unattended session).
 
 ## Decision
