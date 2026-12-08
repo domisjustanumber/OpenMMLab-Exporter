@@ -23,7 +23,7 @@ RULES_ENTRY_LINK = "[ADR-0001](decisions/entries/0001-decision-log-agents-md-and
 [check_decision_log]
 module_logs = ["research/decisions"]  # The folder of each module log.
 # old_log_dirs = []  # A folder where a log was before a move.
-target_branch = "v2"  # The branch that PRs target. --new ranks the entry IDs with it. v2 during the rebuild (user ruling 2026-12-02); main again when v2 lands.
+target_branch = "main"  # The branch that PRs target. --new ranks the entry IDs with it. v2 landed on main on 2026-12-08 (ADR-SY9S item 5).
 # index_limit = 14_000  # A PR that raises a limit must add an entry.
 # entry_limit = 6_000
 # read_path_limit = 220_000
