@@ -23,7 +23,7 @@ RULES_ENTRY_LINK = "[ADR-0001](decisions/entries/0001-decision-log-agents-md-and
 [check_decision_log]
 module_logs = ["research/decisions"]  # The folder of each module log.
 # old_log_dirs = []  # A folder where a log was before a move.
-target_branch = "main"  # The branch that PRs target. --new ranks the entry IDs with it. v2 landed on main on 2026-12-08 (ADR-SY9S item 5).
+target_branch = "main"  # The branch that PRs target. --new ranks the entry IDs with it. v2 landed on main on 2026-12-08 (ADR-G4GM item 5).
 # index_limit = 14_000  # A PR that raises a limit must add an entry.
 # entry_limit = 6_000
 # read_path_limit = 220_000
@@ -103,3 +103,6 @@ values = "713be0ce820a2f1b8bdef5c3bbfc1d1e7268a1b7fdb600417854e6a0eb15a882"
 "tools/tests/test_links.py" = "3261f5ea4f46120a0fc0e111836f9e72cd2fcc7d5e9b8d0f207569015a1a3bce"
 "tools/tests/test_private_data.py" = "554941bd3fdab2507cb03d1bb2089e2e43769950f0a783d753527067f28ffd82"
 "tools/tests/test_references_repo.py" = "c23c8899be0fff1d764ee962280543d6ffaf790854615219b8ffc802fdeb3f0b"
+
+[kit.pending]
+".github/workflows/secrets.yml" = "d900f1bf090f805d44da00f88a545099115960d0ddd4f281a18a575248fb8d11"

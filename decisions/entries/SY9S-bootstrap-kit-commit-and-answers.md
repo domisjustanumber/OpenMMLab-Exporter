@@ -1,6 +1,6 @@
 # SY9S — Bootstrap kit commit and the answers to the kit questions
 
-**Status:** accepted, 2026-12-02 (user).
+**Status:** superseded by [G4GM](G4GM-kit-answers-after-v2-landed.md), 2026-12-08 (branch main). Was: accepted, 2026-12-02 (user).
 
 ## Decision
 
