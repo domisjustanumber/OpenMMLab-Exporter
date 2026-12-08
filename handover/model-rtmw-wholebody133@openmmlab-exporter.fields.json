@@ -3,8 +3,8 @@
   "kind": "model",
   "name": "rtmw-wholebody133",
   "contributor": "openmmlab-exporter",
-  "source_commit": "380bb8e46f04dc00d2f7d3607bdc3bfeedaf202f",
-  "spec_commit": "c0d858ec5e2503ec6a54488ee78d53131a47e496",
+  "source_commit": "59b3615da639b68b80a93faee118eca1f3e4bcc0",
+  "spec_commit": "804c61a5662c68c519322dabdbd0600d7ef255ab",
   "sections": [
     "format.file_layout",
     "format.composition",
