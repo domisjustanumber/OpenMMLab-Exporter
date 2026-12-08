@@ -5,7 +5,7 @@
 
 [sync]
 # adopt = ["AGENTS.md#writing-rules"]  # Only these unit IDs of the kit manifest. Default: all units.
-skip = ["AGENTS.md#other-systems", ".pre-commit-config.yaml#other-systems-hook", "tools/check_other_systems.py", "tools/tests/test_other_systems.py", ".claude/skills/verify-on-other-systems/SKILL.md", "AGENTS.md#push-and-attribution"]  # The unit IDs that this repository does not take.
+skip = ["AGENTS.md#other-systems", ".pre-commit-config.yaml#other-systems-hook", "tools/check_other_systems.py", "tools/tests/test_other_systems.py", ".claude/skills/verify-on-other-systems/SKILL.md", "AGENTS.md#push-and-attribution", "certify-tree-rule.toml#certify-tree-rule", "certify-tree-rule-cases.toml"]  # The unit IDs that this repository does not take.
 kit = "../freemocap/project"  # The path of the freemocap/project checkout.
 
 [values]
@@ -13,7 +13,6 @@ DEFAULT_BRANCH_TEXT = "`main`"  # The branch that PRs target, as Markdown text, 
 AREAS = "the export code, the sidecar writer, the parity code, the Docker files, the CI"  # What an agent must not change before it reads the decision log.
 NORMATIVE_DOCS = "none"  # The binding documents, for example "the specs in `specs/`".
 SIBLING_PATH = "../freemocap/skellytracker/"  # A path relative to the repository, as an example in AGENTS.md.
-SECRET_SCAN_BRANCHES = "[main, v2]"  # The branches of a PR that the secret scan checks.
 PYTHON_VERSION = "3.13.18"  # The Python of the doc checks in CI. At least 3.13.
 SELF_TEST = "the self-test of the project"  # The self-test, as AGENTS.md and the skills name it, for example "package.certify".
 CERTIFY_SPEC = "specs/certify.md"  # The spec that holds the certify check names.
@@ -56,8 +55,8 @@ target_branch = "main"  # The branch that PRs target. --new ranks the entry IDs 
 
 # The table [kit] is written by tools/kit_sync.py pull and propose. Do not edit it.
 [kit]
-commit = "2caee87fc595d122eaaf0c9d91a1cd2f9bbd36fc"
-values = "713be0ce820a2f1b8bdef5c3bbfc1d1e7268a1b7fdb600417854e6a0eb15a882"
+commit = "1d1a0c47bb2a4e4a626421da05afd3a7f85ae1ec"
+values = "a792428e7f766160c23c30e5e089c0289744014d6d4651c37dbf9826495cb814"
 
 [kit.hashes]
 ".claude/skills/change-decision-log/SKILL.md#log-change-rules" = "111c3d391347516054fc281bd50d765b20f684aacc0737bf187843abf4027c66"
@@ -65,7 +64,7 @@ values = "713be0ce820a2f1b8bdef5c3bbfc1d1e7268a1b7fdb600417854e6a0eb15a882"
 ".claude/skills/commit-files/SKILL.md" = "e30cd83155ed46be265dff34cd26c76ce5b2a53dcb8597c6f0d75bb09c52a920"
 ".gitattributes#line-ends" = "5ff3ed9bd1a535220169721be60a4fd39e4625386cfc880d8416a465ed5e931e"
 ".github/workflows/doc-checks.yml" = "05c458bf507662a912921e917425fe84f757b8e783aedaf5f5108b8acb932dd2"
-".github/workflows/secrets.yml" = "7d1cc36a4b18003d741835fd420001ed2033bdb084a9bebb2eea997ae6acc501"
+".github/workflows/secrets.yml" = "d900f1bf090f805d44da00f88a545099115960d0ddd4f281a18a575248fb8d11"
 ".gitignore#ignores" = "811e062ad60ff16c09ca32a9d316fb8f96e6a8adca8c7253fe6e2dd2346df033"
 ".gitleaks.toml#gitleaks-config" = "b68c7b85f94590da2631cc3bf62b667163aa0d943460e0c19010b58b08b6637e"
 ".pre-commit-config.yaml#gitleaks-hook" = "66032979eaa023970680af93b12e7e1fafb08aa41e0eda660b56fac9213e789f"
@@ -103,6 +102,3 @@ values = "713be0ce820a2f1b8bdef5c3bbfc1d1e7268a1b7fdb600417854e6a0eb15a882"
 "tools/tests/test_links.py" = "3261f5ea4f46120a0fc0e111836f9e72cd2fcc7d5e9b8d0f207569015a1a3bce"
 "tools/tests/test_private_data.py" = "554941bd3fdab2507cb03d1bb2089e2e43769950f0a783d753527067f28ffd82"
 "tools/tests/test_references_repo.py" = "c23c8899be0fff1d764ee962280543d6ffaf790854615219b8ffc802fdeb3f0b"
-
-[kit.pending]
-".github/workflows/secrets.yml" = "d900f1bf090f805d44da00f88a545099115960d0ddd4f281a18a575248fb8d11"
