@@ -139,7 +139,9 @@ Do not change this section here. Copy it again when the source changes.
   graph. Mark each secondary source `(secondary)`.
 - Do not publish a sidecar to a shared or remote root before a final skellytracker release loads
   its `schema_version` ("Publishing" in
-  `model-sidecars/model-addition-workflow/validation-and-publishing.md`).
+  `model-sidecars/model-addition-workflow/validation-and-publishing.md`). The user made one
+  exception, for the `2.0.0-alpha.1` sidecars on `domscott/freemocap`
+  ([ADR-4MA7](decisions/entries/4MA7-upload-of-the-pre-release-sidecars.md)).
 
 ## 5. Decision Log
 

@@ -22,3 +22,4 @@ the reason for a decision. The [index](README.md) has the Active and Proposed en
 | [2JE8](entries/2JE8-skellytracker-path-source-and-folders.md) | skellytracker from the checkout as a path source; exact pins; package `openmmlab-exporter` 1.0.0; folders `openmmlab_exporter/` and `tests/` | superseded by GE97 |
 | [6RNS](entries/6RNS-sidecar-writer-source-version-1-1-0.md) | Sidecar writer, `source.version` 1.1.0; b3 published; input B; payload `handover/`; rtmw face edges and overlay; confirmed D8 and license rulings | superseded by 6HJD |
 | [7Z65](entries/7Z65-licence-of-this-repository.md) | The licence of this repository is AGPL-3.0-or-later | absorbed into [AGENTS.md](../AGENTS.md#4-project-rules) |
+| [4MA7](entries/4MA7-upload-of-the-pre-release-sidecars.md) | The 2.0.0-alpha.1 sidecars are on Hugging Face, as an exception to the publish ban | absorbed into [AGENTS.md](../AGENTS.md#4-project-rules) |
