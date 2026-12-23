@@ -1,4 +1,4 @@
-"""The family fields of the ``rtmw-wholebody133`` sidecar (ADR-6RNS). The intake gives the upstream evidence of each value.
+"""The family fields of the ``rtmw-wholebody133`` sidecar (ADR-6HJD). The intake gives the upstream evidence of each value.
 
 ``POINT_NAMES`` and ``LINKS`` are ``keypoint_info`` and ``skeleton_info`` of mmpose
 ``configs/_base_/datasets/coco_wholebody.py`` at 5408bc76, in index order. The writer code
@@ -218,13 +218,13 @@ LICENSE = {'model': {'id': 'Apache-2.0', 'url': 'https://github.com/open-mmlab/m
 
 
 # The iBUG 300-W 68-point outlines of dlib v19.24 render_face_detections.h:38-76 (secondary), on
-# face-0 to face-67: (first, last, closed). Exporter choice of ADR-6RNS item 5; mmpose has no face link.
+# face-0 to face-67: (first, last, closed). Exporter choice of ADR-6HJD item 5; mmpose has no face link.
 FACE_OUTLINES = [(0, 16, False), (17, 21, False), (22, 26, False), (27, 30, False), (30, 35, True),
                  (36, 41, True), (42, 47, True), (48, 59, True), (60, 67, True)]
 FACE_EDGES = [edge for first, last, closed in FACE_OUTLINES
               for edge in [(f"face-{i}", f"face-{i + 1}") for i in range(first, last)]
               + ([(f"face-{last}", f"face-{first}")] if closed else [])]
-# The overlay parts (ADR-6RNS item 5): name, the slice of LINKS, the edge color.
+# The overlay parts (ADR-6HJD item 5): name, the slice of LINKS, the edge color.
 OVERLAY_PARTS = [("body", slice(0, 25), [0, 200, 83]), ("left_hand", slice(25, 45), [0, 130, 200]),
                  ("right_hand", slice(45, 65), [255, 82, 82])]
 FACE_COLOR = [255, 255, 255]  # the color of the face points in the mmpose metainfo

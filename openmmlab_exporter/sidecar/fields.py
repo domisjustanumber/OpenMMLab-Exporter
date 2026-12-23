@@ -1,4 +1,4 @@
-"""Write the fields file of the ``model`` bundle of each family (ADR-6RNS; hand-over.md, "Pack a version").
+"""Write the fields file of the ``model`` bundle of each family (ADR-6HJD; hand-over.md, "Pack a version").
 
     uv run python -m openmmlab_exporter.sidecar.fields <export root> <handover folder> <verdict> <batch_conversion>
 
@@ -17,7 +17,7 @@ from pathlib import Path
 
 from openmmlab_exporter.families import FAMILIES, package_name
 
-SPECS = Path("../freemocap/skellyspecs")
+SPECS = Path("../freemocap-project/repos/skellyspecs")
 COMMON = ["format.file_layout", "format.composition", "format.versioning", "common.identity",
           "common.sizes_and_artifacts", "common.batching", "common.batch_conversion", "common.input",
           "common.outputs", "common.license"]

@@ -1,4 +1,4 @@
-"""Write the sidecar of each family in its folder of the export root (ADR-6RNS).
+"""Write the sidecar of each family in its folder of the export root (ADR-6HJD).
 
     uv run python -m openmmlab_exporter.sidecar.writer <export root> <published batch>
 
@@ -23,9 +23,9 @@ import yaml
 
 from openmmlab_exporter.families import FAMILIES, package_name
 
-SCHEMA_VERSION = "2.0.0"
-SOURCE = {"name": "openmmlab-exporter", "version": "1.1.0"}
-REFS_TOOL = Path("../freemocap/skellyspecs/tools/sidecar_refs.py")
+SCHEMA_VERSION = "2.0.0-alpha.1"  # the current version of model-sidecars in formats.toml of skellyspecs
+SOURCE = {"name": "openmmlab-exporter", "version": "1.1.1-alpha.1"}
+REFS_TOOL = Path("../freemocap-project/repos/skellyspecs/tools/sidecar_refs.py")
 DTYPES = {onnx.TensorProto.FLOAT: "float32", onnx.TensorProto.FLOAT16: "float16", onnx.TensorProto.UINT8: "uint8"}
 
 

@@ -1,10 +1,11 @@
 """Check the dependency rules of pyproject.toml (exporter guide, phase 1, gate 1).
 
 - requires-python is exactly ==3.13.18.
-- Each dependency has an exact pin (==), except skellytracker, which is a path source.
+- Each dependency has an exact pin (==), except skellytracker, which is a git source at a full commit SHA.
 - No onnxruntime* dependency: skellytracker brings ONNX Runtime.
 """
 
+import re
 import tomllib
 from pathlib import Path
 
@@ -28,6 +29,10 @@ def test_each_dependency_has_an_exact_pin() -> None:
         name = dep.split("==")[0]
         assert "==" in dep or name in sources, dep
         assert not any(op in dep for op in (">", "<", "~", "!")), dep
+
+
+def test_skellytracker_is_pinned_to_a_full_commit() -> None:
+    assert re.fullmatch(r"[0-9a-f]{40}", PYPROJECT["tool"]["uv"]["sources"]["skellytracker"]["rev"])
 
 
 def test_no_onnxruntime_dependency() -> None:

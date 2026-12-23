@@ -1,4 +1,4 @@
-"""Write input B of the batch-conversion check: ``<payload>/batch/inputs/<size>.npy`` (ADR-6RNS).
+"""Write input B of the batch-conversion check: ``<payload>/batch/inputs/<size>.npy`` (ADR-6HJD).
 
     uv run python -m openmmlab_exporter.sidecar.inputs <export root> <coco folder> <handover folder>
 
@@ -27,7 +27,7 @@ COUNT = 6
 
 
 def bundle_folder(handover: Path, model_id: str) -> Path:
-    """The payload folder of the ``model`` bundle of a family (ADR-6RNS)."""
+    """The payload folder of the ``model`` bundle of a family (ADR-6HJD)."""
     return handover / f"model-{model_id}@openmmlab-exporter"
 
 

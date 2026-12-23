@@ -1,14 +1,13 @@
-# Exporter guide, phase 1, step 7: scaffold/pyproject.phase1.toml with the tool block of the kit.
-# Rules: ../freemocap/skellyspecs/exporter-guide/sidecars/README.md, heading "Run the skellytracker tools".
+# Rules: exporter-guide/sidecars/README.md of skellyspecs, heading "Run the skellytracker tools".
 # - Python 3.13.18 only. Each dependency has an exact pin (==).
-# - skellytracker comes from the local checkout until its 2.0.0 pre-release is published.
-# - A package that skellytracker also uses takes its version in ../freemocap/skellytracker/uv.lock.
+# - skellytracker comes from GitHub, at one full commit SHA, until its 2.0.0 pre-release is published.
+# - A package that skellytracker also uses takes its version in the uv.lock of that commit.
 # - No onnxruntime, onnxruntime-windowsml, onnxruntime-gpu or onnxruntime-directml: skellytracker
 #   brings ONNX Runtime. tests/test_pyproject.py checks these rules.
 
 [project]
 name = "openmmlab-exporter"
-version = "1.1.0"
+version = "1.1.1-alpha.1"
 requires-python = "==3.13.18"
 dependencies = [
     "skellytracker",
@@ -26,4 +25,20 @@ testpaths = ["tools/tests", "tests"]
 pythonpath = ["."]
 
 [tool.uv.sources]
-skellytracker = { path = "../freemocap/skellytracker", editable = false }
+skellytracker = { git = "https://github.com/domisjustanumber/skellytracker", rev = "ff2addbed2b29e0052122fed4f615e83db6669ee" }
+
+# The declared format version (implementer-guide.md of skellyspecs). tests/test_skellyspecs.py checks it.
+# No suite: skellytracker is the host, and it runs the conformance suites.
+[tool.skellyspecs]
+repository = "https://github.com/domisjustanumber/skellyspecs"
+commit = "ee305d73d8ddfa39a4bfdaf9e1bedae0fe0b721a"
+suite = []
+
+[[tool.skellyspecs.format]]
+id = "model-sidecars"
+writes = "2.0.0-alpha.1"
+written_in = [
+    "openmmlab_exporter/sidecar/writer.py",
+    "exports/detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133.yaml",
+    "exports/detectors/object_detectors/yolox-person/yolox-person.yaml",
+]

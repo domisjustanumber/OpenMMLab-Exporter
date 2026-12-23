@@ -65,21 +65,24 @@ Fix the failures of one root cause in one PR.
 ## 4. Project Rules
 
 - This repo exports ONNX files and writes their sidecars for skellytracker. Follow the exporter
-  guide in `../freemocap/skellyspecs/exporter-guide/README.md`. Do its phases in
+  guide `exporter-guide/README.md` of https://github.com/domisjustanumber/skellyspecs. Do its phases in
   order. Do not start a phase before the gate of the earlier phase passes.
 - Record your progress in `plans/progress.md`. Read it at the start of each session.
-- Each environment runs Python 3.13.18, also a container. Pin each dependency with `==`.
+- The exporter environment runs Python 3.13.18. An export environment with an older Python is
+  only a container that the decision log records. Pin each dependency with `==`.
 - Do not add `onnxruntime`, `onnxruntime-windowsml`, `onnxruntime-gpu` or `onnxruntime-directml`.
   skellytracker brings ONNX Runtime.
-- skellytracker is the ONNX host. Until its 2.0.0 pre-release, take it from the local checkout
-  as a path source. Then pin the pre-release. Do not write host code for a spec section.
-- Never change a file of `../freemocap/skellytracker`, except the new version folders of your own
-  bundles in `intakes/`. A change of the package code is a patch in a proposal bundle.
+- skellytracker is the ONNX host. Until its 2.0.0 pre-release, take it from GitHub at a
+  full commit SHA. Then pin the pre-release. Do not write host code for a spec section.
+- Read `skellyspecs` and skellytracker on GitHub. Change them only with a PR, as
+  `model-sidecars/model-addition-workflow/submit-your-work.md` of `skellyspecs` says.
 - Import only the public calls of skellytracker. Run its tools as commands.
 - The sidecar writer code writes each sidecar. Never write a sidecar by hand.
 - The user decides each graph change of the graph review.
-- Never put an image or an ONNX file in git or in a bundle.
+- Never put an image or an ONNX file in git or in a PR.
 - Do not read the code of another branch of this repo or of another exporter. Work on `main`.
+- Exception by a user ruling: a push to `origin` of this repo needs no approval
+  ([ADR-VV49](decisions/entries/VV49-kit-commit-certify-skips-and-frozen-doc-checks.md) item 2).
 - Exceptions by a user ruling: the export environment is the old OpenMMLab stack in an isolated
   Docker container, not Python 3.13.18. You can read the old Docker files on `main-pre-v2` (the
   old `main`), read-only.
@@ -109,32 +112,30 @@ To repair the index, run `git add --renormalize .` and commit the result by itse
 
 ## Sidecars
 
-Source: `../freemocap/skellyspecs/exporter-guide/sidecars/README.md`, skellyspecs commit `0901233bcf57c23a8c957056264ebf3a6115245b`.
+Source: `exporter-guide/sidecars/README.md` of
+https://github.com/domisjustanumber/skellyspecs/tree/ee305d73d8ddfa39a4bfdaf9e1bedae0fe0b721a
 Do not change this section here. Copy it again when the source changes.
 
-- The sidecar spec is in the checkout `../freemocap/skellyspecs`. Read it there, read-only. Do not
-  change a file there or in `../freemocap/skellytracker`. The only exception: the new version
-  folders of your own bundles in `intakes/` of skellytracker. Read
-  `../freemocap/skellyspecs/model-sidecars/model-addition-workflow/hand-over.md`.
-- Run the batch check in the checkout environment:
-  `uv run --project ../freemocap/skellytracker --no-sync python -B ../freemocap/skellytracker/tools/intake_gate.py batch ...`.
-  Until the 2.0.0 pre-release, take skellytracker from the checkout. Then pin the pre-release.
-- To add a pipeline file or to change a node type, follow
-  `../freemocap/skellyspecs/tracker-pipelines/contributions.md`.
-- Before each sidecar task, read the section "Sidecars" of
-  `../freemocap/skellyspecs/exporter-guide/sidecars/README.md`. Follow the workflow in
-  `../freemocap/skellyspecs/model-sidecars/model-addition-workflow/README.md`.
-- For workflow phase 1, use the skill
-  `../freemocap/skellyspecs/.claude/skills/author-sidecar/SKILL.md`. For workflow phase 2, use
-  the skill `../freemocap/skellyspecs/.claude/skills/propose-sidecar-change/SKILL.md`.
+- Each path below starts at the root of that repository. Read the files on GitHub at one commit, as
+  `exporter-guide/sidecars/where-to-read.md` says.
+- Until the skellytracker 2.0.0 pre-release, install skellytracker from GitHub at a full commit SHA.
+  Then pin the pre-release.
+- Only the local checks and the PRs need a clone of it and of skellytracker. Follow
+  `model-sidecars/model-addition-workflow/submit-your-work.md`. Each issue, push, PR and upload needs
+  the word of the user.
+- To add a pipeline file or to change a node type, follow `tracker-pipelines/contributions.md`.
+- Before each sidecar task, read the section "Sidecars" of `exporter-guide/sidecars/README.md`.
+  Follow the workflow in `model-sidecars/model-addition-workflow/README.md`.
+- For workflow phase 1, use the skill `.agents/skills/author-sidecar/SKILL.md`. For workflow
+  phase 2, use the skill `.agents/skills/propose-sidecar-change/SKILL.md`.
 - The spec is normative. Do not change its meaning in docs or code.
-- If a model property does not map exactly to the spec, do not use an approximate mapping. Write a
-  change proposal and stop.
+- If a model property does not map exactly to the spec, do not use an approximate mapping. Open
+  an issue and write a change proposal.
 - Cite primary evidence: an upstream file and line, an upstream config key, or a read of the ONNX
   graph. Mark each secondary source `(secondary)`.
 - Do not publish a sidecar to a shared or remote root before a final skellytracker release loads
   its `schema_version` ("Publishing" in
-  `../freemocap/skellyspecs/model-sidecars/model-addition-workflow/validation-and-publishing.md`).
+  `model-sidecars/model-addition-workflow/validation-and-publishing.md`).
 
 ## 5. Decision Log
 
@@ -262,7 +263,7 @@ skill before each commit.
   the media. Keep large media outside the repository.
 - To show a camera frame to the user, give its local path. Do not commit the frame.
 
-- Use paths relative to the repository, for example `../freemocap/skellytracker/`.
+- Use paths relative to the repository, for example `../freemocap-project/repos/skellytracker/`.
 - Give a measurement as a summary with its tool and its version.
 - A report field or a test fake can contain a hostname.
 - Text from `plans/` must obey these rules before it goes into a tracked file.

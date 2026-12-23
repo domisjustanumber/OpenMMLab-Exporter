@@ -21,14 +21,14 @@ These entries are `accepted`.
 |---|----------|--------|
 | [0001](entries/0001-decision-log-agents-md-and-private-data.md) | Decision log and its rules; `AGENTS.md` files hold the instructions; `plans/` is local; no private data | accepted |
 | [VV49](entries/VV49-kit-commit-certify-skips-and-frozen-doc-checks.md) | Kit commit of `kit.toml` and the answers to the kit questions; skipped units with certify; secret scan on each PR; frozen sync in the doc checks | accepted |
-| [2JE8](entries/2JE8-skellytracker-path-source-and-folders.md) | skellytracker from the checkout as a path source; exact pins; package `openmmlab-exporter` 1.0.0; folders `openmmlab_exporter/` and `tests/` | accepted |
+| [GE97](entries/GE97-skellytracker-from-github-and-the-declared-format-version.md) | skellytracker from GitHub at a full commit; exact pins; package name, version and folders; declared sidecar format version | accepted |
 | [Z73T](entries/Z73T-export-environment.md) | Export environment: `docker/Dockerfile` (old OpenMMLab stack), local tag `df-<sha12>`, weights mounted from ignored `weights/`; EP packs `cuda` and `trt-rtx` | accepted |
 | [T1VK](entries/T1VK-source-of-yolox-person.md) | Source of `yolox-person` `m`: mmdet 3.3.0 with the mmpose HumanArt config and checkpoint, `inference_detector` as reference | accepted |
 | [NE8G](entries/NE8G-yolox-constant-priors.md) | `yolox-person`: the prior grid is a constant buffer of the static input size; the fp16 file loads with no Cast repair | accepted |
 | [CD9M](entries/CD9M-yolox-argmax-person-score.md) | `yolox-person`: `scores` `[B, A]` is the person score where `person` is the argmax class, else 0 | accepted |
 | [1MZ7](entries/1MZ7-final-files-fp16-and-lineage.md) | Final files in `exports/` (sidecar layout); fp16: onnxconverter-common 1.16.0 `keep_io_types`, no `value_info`; `lineage.json`; two-export determinism check | accepted |
 | [W1Z7](entries/W1Z7-rtmw-l-sizes-of-the-old-freemocap-defaults.md) | `yolox-person` `m`; `rtmw-wholebody133` `m`, `l-256`, `l-384` (old freemocap choices), fp32 and fp16; Docker export stack; source of each rtmw size | accepted |
-| [6RNS](entries/6RNS-sidecar-writer-source-version-1-1-0.md) | Sidecar writer, `source.version` 1.1.0; b3 published; input B; payload `handover/`; rtmw face edges and overlay; confirmed D8 and license rulings | accepted |
+| [6HJD](entries/6HJD-sidecar-writer-with-format-2-0-0-alpha-1.md) | Sidecar writer, `schema_version` 2.0.0-alpha.1, `source.version` 1.1.1-alpha.1; b3 published; input B; payload `handover/`; rtmw overlay; kept rulings | accepted |
 
 ### Proposed
 

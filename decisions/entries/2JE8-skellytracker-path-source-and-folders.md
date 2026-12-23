@@ -1,6 +1,6 @@
 # 2JE8 — skellytracker as a path source, the package version and the folders
 
-**Status:** accepted, 2026-12-02 (user).
+**Status:** superseded by [GE97](GE97-skellytracker-from-github-and-the-declared-format-version.md), 2026-12-23 (branch main). Was: accepted, 2026-12-02 (user).
 
 ## Decision
 

@@ -1,6 +1,6 @@
 # 6RNS — Sidecar writer, published form and hand-over payload, with `source.version` 1.1.0
 
-**Status:** accepted, 2026-12-08 (user).
+**Status:** superseded by [6HJD](6HJD-sidecar-writer-with-format-2-0-0-alpha-1.md), 2026-12-23 (branch main). Was: accepted, 2026-12-08 (user).
 
 This entry supersedes [ADR-XG3E](XG3E-sidecar-writer-face-edges-and-confirmed-rulings.md) in full.
 Item 1 changes: `source.version` is `1.1.0`, the package version. The other items are the kept rules
