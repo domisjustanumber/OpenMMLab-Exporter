@@ -20,6 +20,7 @@ ONNX host.
 | Path | Role |
 |---|---|
 | `AGENTS.md` | The root instructions file for coding agents |
+| `README.md`, `LICENSE` | The page for a person who visits the repository, and the licence |
 | `CLAUDE.md` | Imports this file. It has no other content. |
 | `decisions/` | Decision log ([`README.md`](decisions/README.md)) and its open work ([`open-work.md`](decisions/open-work.md)) |
 | `tools/` | The doc checks: `check_decision_log.py`, `check_links.py`, `check_private_data.py`, `check_camera_media.py`, `check_line_ends.py`, `check_other_systems.py` and `check_references.py`, and the kit sync `kit_sync.py`. Their tests are in `tools/tests/`. |
@@ -87,6 +88,9 @@ Fix the failures of one root cause in one PR.
   Docker container, not Python 3.13.18. You can read the old Docker files on `main-pre-v2` (the
   old `main`), read-only.
   ([ADR-W1Z7](decisions/entries/W1Z7-rtmw-l-sizes-of-the-old-freemocap-defaults.md))
+- The licence of this repository is AGPL-3.0-or-later
+  ([ADR-7Z65](decisions/entries/7Z65-licence-of-this-repository.md)). It does not cover the kit text, the model
+  weights or the dataset images in old commits.
 Do not change code that your task does not need.
 
 <!-- kit:kit-text -->
