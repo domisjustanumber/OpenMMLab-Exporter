@@ -1,6 +1,6 @@
 # D54Y — skellytracker from GitHub, the commits of the more-models pass, and the declared format version
 
-**Status:** accepted, 2026-12-25 (user, through the coordinating skellytracker session).
+**Status:** superseded by [5HT6](5HT6-second-commits-of-the-more-models-pass.md), 2026-12-25 (user; no PR).
 
 This entry supersedes [ADR-GE97](GE97-skellytracker-from-github-and-the-declared-format-version.md) in full. Items 1,
 5 and 6 change. Item 7 is new. The other items are the kept rules of GE97.

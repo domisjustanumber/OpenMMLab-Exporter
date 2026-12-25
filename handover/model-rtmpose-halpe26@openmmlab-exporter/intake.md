@@ -1,7 +1,7 @@
 # Model intake: rtmpose-halpe26
 
 This intake follows the template `model-sidecars/templates/model-intake.md` of skellyspecs
-`3d4fa6a97fed37bb2ad4e937dc3db4700326ac21`. The instruction text of the template is not copied.
+`67f41c00f9b8dcc1e49ad597874aa8a43e13ae4c`. The instruction text of the template is not copied.
 Each table and each pre-filled row of the template is here, in the template order.
 
 **State: draft.** The ONNX files do not exist yet. Each row that needs a graph, a score-map fit or a
@@ -49,8 +49,8 @@ Each exporter citation is a permalink at the exporter commit
 | Exporter commit | `1799f316f944e1cf36aaa2814108b629b265670d` (the family values; the export commit is `to run`) |
 | Upstream library and version | mmpose 1.3.2, with mmcv 2.1.0 and mmengine 0.10.3, in the export image `df-626f75c0e9cd` (torch 2.0.0, OpenCV 4.5.4, Python 3.8) |
 | Upstream config (file path, and upstream commit or release) | mmpose at `5408bc76f5b848cf925a0d1857899011d8c5b497` (`v1.3.2`): the table **Configs and checkpoints** |
-| skellyspecs commit of the spec text that you read | `3d4fa6a97fed37bb2ad4e937dc3db4700326ac21` |
-| skellytracker commit of the package that you ran | `76a96fe17732ebdcd45836c2fee7b4e7a1da25d6` (the schema draft and the keypoint block; the other runs are `to run`) |
+| skellyspecs commit of the spec text that you read | `67f41c00f9b8dcc1e49ad597874aa8a43e13ae4c` |
+| skellytracker commit of the package that you ran | `a5e46ff45bd73869909d4b44314b274983e1d812` (the landmark schema and the keypoint block; the other runs are `to run`) |
 | Spec version that you read | `2.0.0` |
 | Date | 2026-12-25 |
 
@@ -157,8 +157,8 @@ Each exporter citation is a permalink at the exporter commit
 | K7 | Packed keypoints | No detection output. | `post.keypoint.bottom_up` | `not used` | `exact` | none |
 | K8 | Keypoint score: its source, and its activation | `get_simcc_maximum(..., apply_softmax=False)` ([L41-L44](https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/mmpose/codecs/utils/post_processing.py#L41-L44)), called with no softmax ([L174](https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/mmpose/codecs/simcc_label.py#L174)): `np.argmax` of each axis ([L90-L91](https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/mmpose/codecs/utils/post_processing.py#L90-L91)), the smaller raw peak ([L96](https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/mmpose/codecs/utils/post_processing.py#L96)), location `-1` for a score `<= 0` ([L99](https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/mmpose/codecs/utils/post_processing.py#L99)). | `post.keypoint.decode.simcc` | `decode: {method: simcc}`; the score rule of Behaviour | `exact` | none |
 | K10 | Overlay (optional) | A value that the exporter chooses (`keypoint_block` of [`rtmpose.py`](https://github.com/domisjustanumber/OpenMMLab-Exporter/blob/1799f316f944e1cf36aaa2814108b629b265670d/openmmlab_exporter/families/rtmpose.py)): the RTMW body colours. | `post.keypoint.overlay` | skeleton `body`, `keypoint_color: [0, 183, 235]`, one part `body` with `edge_color: [0, 200, 83]` and no `edges` | `exact` | none |
-| K11 | Landmark schema | `new`. The convention is `dataset_name='halpe26'` of the meta ([L2](https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/configs/_base_/datasets/halpe26.py#L2)). The registry of skellytracker `76a96fe1` has only `COCO_WholeBody`. | `post.keypoint.schema`, `post.keypoint.landmark_schema`, `post.keypoint.canonical_mapping` | `landmark_schema: Halpe26` | `exact` | none. The draft is `landmark_schemas/Halpe26.yaml` of this payload. The canonical mapping has the definitions of `COCO_WholeBody` for the same points. The mapping does not use the model points `head`, `neck` and `hip`: the upstream maps the top of the head of AI Challenger, CrowdPose, MPII and PoseTrack18 to `head`, and a mean of the ears is another place. The keypoint port keeps the three points, and the canonical form does not. |
-| K12 | Score map | The fit procedure `score-map-fit-v1` for each of the seven sizes. The labelled set is not decided. `halpe_val_v1.json` has all 26 points, and the configs use it only for the test. COCO-WholeBody v1.0 val has 23 of the 26 points by the upstream mapping `coco_halpe26` ([L178-L179](https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/configs/body_2d_keypoint/rtmpose/body8/rtmpose-m_8xb512-700e_body8-halpe26-256x192.py#L178-L179)): not `head`, `neck` and `hip`. The configs use it only for the test. | `post.keypoint.score_map` | `sizes.<size>.score_map` | `near-miss` | "Fit procedure" step 3 states when a part is labelled only for `COCO_WholeBody`, not for `Halpe26`. The rule changes the fit set, so it can change `a` and `b`. The proposal draft is with the coordinating skellytracker session. The fit on the b3 files is `to run`. |
+| K11 | Landmark schema | `Halpe26`. The convention is `dataset_name='halpe26'` of the meta ([L2](https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/configs/_base_/datasets/halpe26.py#L2)). The registry of skellytracker `a5e46ff4` (branch `dom/more-models`) has it, from the draft of this exporter. | `post.keypoint.schema`, `post.keypoint.landmark_schema`, `post.keypoint.canonical_mapping` | `landmark_schema: Halpe26` | `exact` | none. The canonical mapping has the definitions of `COCO_WholeBody` for the same points. The mapping does not use the model points `head`, `neck` and `hip`: the upstream maps the top of the head of AI Challenger, CrowdPose, MPII and PoseTrack18 to `head`, and a mean of the ears is another place. The keypoint port keeps the three points, and the canonical form does not. |
+| K12 | Score map | The fit procedure `score-map-fit-v1` for each of the seven sizes. The labelled set is a decision of the user and is not decided. `halpe_val_v1.json` has all 26 points. COCO-WholeBody v1.0 val is a mapped dataset: the mapping is `coco_halpe26` ([L178-L179](https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/configs/body_2d_keypoint/rtmpose/body8/rtmpose-m_8xb512-700e_body8-halpe26-256x192.py#L178-L179)), the validity flag is `foot_valid` for the six foot points, and `head`, `neck` and `hip` are unannotated points. The configs use the two sets only for the test. The sigmas are `sigmas` of the meta ([L247-L274](https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/configs/_base_/datasets/halpe26.py#L247-L274)). | `post.keypoint.score_map` | `sizes.<size>.score_map`: the numbers are `to run` | `exact` | none. skellyspecs ADR-741C applies the procedure to this schema. Its status is `proposed`. |
 
 ### License
 
@@ -213,7 +213,7 @@ All sizes share one list. The list is the union of the datasets of each size.
 
 | Intake rows | Issue, and its spec PR (or `none yet`) | Proposed section ID | New or changed section | Depends on |
 |---|---|---|---|---|
-| K12 | none yet | `post.keypoint.score_map` | changed: "Fit procedure" steps 1 and 3 | none |
+| K12 | none yet: skellyspecs ADR-741C (`proposed`) on the branch `dom/more-models` | `post.keypoint.score_map` | changed: "Fit procedure" steps 1, 3, 8 and 11 | none |
 
 The exporter has no host code.
 
@@ -223,7 +223,7 @@ The exporter has no host code.
 |---|---|
 | Verdict | `pending` |
 | Batch conversion | `to run` |
-| Reason (one sentence) | Row K12 is a `near-miss`, and the export, the score-map fit and the parity run are not done. |
+| Reason (one sentence) | The export, the score-map fit and the parity run are not done. |
 | Missing evidence and runs | the graph rows G1 to G9, K5, Y6 and Y7; the fit of row K12 |
 | `out of scope` rows to tell the user | X1, X2, X3 (flip test), X4 (`keypoints_visible`) |
 | Notes and questions to the maintainer | Row K12: the labelled set of the fit is a decision of the user. The exporter does not have `halpe_val_v1.json`. |

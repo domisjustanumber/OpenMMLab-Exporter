@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-# The checkouts at the two commits of the pass (ADR-D54Y).
+# The checkouts at the two commits of the pass (ADR-5HT6).
 CHECKOUTS = Path("../freemocap-project/worktrees/more-models")
 SPECS = CHECKOUTS / "skellyspecs"
 HOST = CHECKOUTS / "skellytracker"
