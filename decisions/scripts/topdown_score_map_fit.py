@@ -8,7 +8,10 @@ size of the family. ``rtmpose-coco17-body7`` uses ``person_keypoints_val2017.jso
 ``halpe_val_v1.json`` (ADR-3BPD). The decided script does not change.
 """
 
+import contextlib
 import importlib
+import io
+import json
 import sys
 
 import numpy as np
@@ -51,6 +54,17 @@ def configure(family: str, sizes=()) -> None:
     f.create_detector = lambda key, **options: create(f"{family}@{SOURCE['name']}=={SOURCE['version']}", **options)
 
 
+def drop_single_group(result: dict) -> dict:
+    """Step 8 of "Fit procedure": a group that holds each point of the fit set uses the size pair, so it gets no pair."""
+    if len(f.GROUPS) == 1:
+        for size in result["sizes"].values():
+            for pair in size["score_map"].pop("groups", {}).values():
+                assert pair == {k: size["score_map"][k] for k in ("a", "b")}  # the same points give the same fit
+    return result
+
+
 if __name__ == "__main__":
     configure(sys.argv[1], sys.argv[6:])
-    f.main(*sys.argv[2:6])
+    with contextlib.redirect_stdout(io.StringIO()) as out:
+        f.main(*sys.argv[2:6])
+    print(json.dumps(drop_single_group(json.loads(out.getvalue())), indent=1))

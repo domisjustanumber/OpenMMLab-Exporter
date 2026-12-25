@@ -31,7 +31,10 @@ DTYPES = {onnx.TensorProto.FLOAT: "float32", onnx.TensorProto.FLOAT16: "float16"
 
 
 class _Dumper(yaml.SafeDumper):
-    """Block style; ``schema_version`` stays a quoted string."""
+    """Block style, with no YAML alias; ``schema_version`` stays a quoted string."""
+
+    def ignore_aliases(self, data) -> bool:
+        return True
 
 
 class _Quoted(str):

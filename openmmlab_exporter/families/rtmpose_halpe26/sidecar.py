@@ -10,7 +10,10 @@ from openmmlab_exporter.families.rtmw_wholebody133 import sidecar as rtmw
 
 DISPLAY_NAME = "RTMPose Body (Halpe 26)"
 LANDMARK_SCHEMA = "Halpe26"
-SCORE_MAPS = {}  # The fit waits for a labelled Halpe26 validation set.
+# neck and hip have no label in halpe_val_v1.json (ADR-3BPD).
+SCORE_FIT = {"dataset": "Halpe-FullBody", "split": "val", "recipe": "score-map-fit-v1",
+             "unannotated_points": ["neck", "hip"]}
+SCORE_MAPS = {}
 POINT_NAMES = [*rtmw.POINT_NAMES[:17], "head", "neck", "hip", "left_big_toe", "right_big_toe",
                "left_small_toe", "right_small_toe", "left_heel", "right_heel"]
 LINKS = [("left_ankle", "left_knee"), ("left_knee", "left_hip"), ("left_hip", "hip"),

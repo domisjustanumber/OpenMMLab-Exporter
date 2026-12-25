@@ -8,6 +8,7 @@ import pytest
 import yaml
 from onnx import TensorProto, helper
 
+from openmmlab_exporter.families.rtmpose_halpe26 import sidecar as halpe26
 from openmmlab_exporter.families.rtmw_wholebody133 import sidecar as rtmw
 from openmmlab_exporter.sidecar import fields, writer
 
@@ -73,7 +74,12 @@ def test_rtmw_score_map_has_the_fit_record_keys() -> None:
     for values in rtmw.SCORE_MAPS.values():
         assert values["method"] == "logistic" and values["a"] > 0
         assert set(values.get("groups", {})) <= {"body", "feet", "face", "left_hand", "right_hand"}
-    assert set(rtmw.SCORE_FIT) == {"dataset", "split", "recipe"}
+    assert set(rtmw.SCORE_FIT) == {"dataset", "split", "recipe", "unannotated_points"}
+
+
+def test_each_size_writes_its_own_list_of_unannotated_points() -> None:
+    text = yaml.dump([{"fit": dict(halpe26.SCORE_FIT)}, {"fit": dict(halpe26.SCORE_FIT)}], Dumper=writer._Dumper)
+    assert text.count("- neck") == 2 and "&" not in text
 
 
 def test_rtmw_keypoint_block_has_the_face_edges_and_the_overlay() -> None:

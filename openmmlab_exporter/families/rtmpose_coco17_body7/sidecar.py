@@ -10,7 +10,7 @@ from openmmlab_exporter.families.rtmw_wholebody133 import sidecar as rtmw
 
 DISPLAY_NAME = "RTMPose Body (COCO 17)"
 LANDMARK_SCHEMA = "COCO17"
-SCORE_FIT = {"dataset": "COCO 2017", "split": "val", "recipe": "score-map-fit-v1"}
+SCORE_FIT = {"dataset": "COCO 2017", "split": "val", "recipe": "score-map-fit-v1", "unannotated_points": []}
 SCORE_MAPS = {}
 POINT_NAMES = rtmw.POINT_NAMES[:17]
 LINKS = rtmw.LINKS[:19]

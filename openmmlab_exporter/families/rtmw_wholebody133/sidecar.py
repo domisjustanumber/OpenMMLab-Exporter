@@ -17,7 +17,8 @@ INPUT = {
 }
 OUTPUT_SEMANTICS = {"simcc_x": "simcc_x", "simcc_y": "simcc_y"}
 LANDMARK_SCHEMA = "COCO_WholeBody"
-SCORE_FIT = {"dataset": "COCO-WholeBody v1.0", "split": "val", "recipe": "score-map-fit-v1"}
+SCORE_FIT = {"dataset": "COCO-WholeBody v1.0", "split": "val", "recipe": "score-map-fit-v1",
+             "unannotated_points": []}
 # The method of ADR-SW09. m: decisions/scripts/rtmw_score_map_fit_m.py (ADR-CVN8);
 # l-256 and l-384: decisions/scripts/rtmw_score_map_fit_l.py (ADR-462N).
 SCORE_MAPS = {
