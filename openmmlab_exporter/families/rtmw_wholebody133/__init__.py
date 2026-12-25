@@ -1,4 +1,4 @@
-"""Plain values of the family ``rtmw-wholebody133`` (source: ADR-W1Z7)."""
+"""Plain values of the family ``rtmw-wholebody133`` (sources: ADR-00EC, ADR-4Y72)."""
 
 MODEL_ID = "rtmw-wholebody133"
 # The sidecar folder under the export root (storage layout of the spec).
@@ -25,5 +25,17 @@ SIZES = {
         "checkpoint": "rtmw-dw-x-l_simcc-cocktail14_270e-384x288-20231122.pth",
         "url": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-dw-x-l_simcc-cocktail14_270e-384x288-20231122.pth",
         "sha256": "afa589fa16bf8b9bab0807c806538a43bead39ed0151b79f41adcf551e3bcfb0",
+    },
+    "x-256": {
+        "config": "configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-x_8xb704-270e_cocktail14-256x192.py",
+        "checkpoint": "rtmw-x_simcc-cocktail14_pt-ucoco_270e-256x192-13a2546d_20231208.pth",
+        "url": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-x_simcc-cocktail14_pt-ucoco_270e-256x192-13a2546d_20231208.pth",
+        "sha256": "13a2546d597895f58f98c77d701af936e0f808593b8f217517faba20abcc945a",
+    },
+    "x-384": {
+        "config": "configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-x_8xb320-270e_cocktail14-384x288.py",
+        "checkpoint": "rtmw-x_simcc-cocktail14_pt-ucoco_270e-384x288-f840f204_20231122.pth",
+        "url": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-x_simcc-cocktail14_pt-ucoco_270e-384x288-f840f204_20231122.pth",
+        "sha256": "f840f2044fe46cb3821b7cea86be83e1f6cba406ccd28f5475ac010412dcda95",
     },
 }

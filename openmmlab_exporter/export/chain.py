@@ -1,11 +1,11 @@
 """Host side of the export chain: the raw export in the container, the fp16 file, the hashes and the lineage.
 
-    uv run python -m openmmlab_exporter.export.chain <export root> <clean scratch folder>
+    uv run python -m openmmlab_exporter.export.chain <export root> <clean scratch folder> [<family> ...]
 
-The command exports each family, size and verification batch as fp32 (in the container) and fp16
-(on the host), two times: into the clean scratch folder, then into the export root. Each SHA-256
-must be equal in the two exports. Then it writes `lineage.json` in the sidecar folder of each
-family (ADR-1MZ7). It reads no dataset.
+The command exports each named family, or each family of ``FAMILIES``. It exports each size and
+verification batch as fp32 (in the container) and fp16 (on the host), two times: into the clean
+scratch folder, then into the export root. Each SHA-256 must be equal in the two exports. Then it
+writes `lineage.json` in the sidecar folder of each family (ADR-1MZ7). It reads no dataset.
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ import importlib
 import json
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from importlib.metadata import version
 from pathlib import Path
 
@@ -27,6 +28,7 @@ REPO = Path(__file__).resolve().parents[2]
 DOCKERFILE = REPO / "docker" / "Dockerfile"
 BATCHES = (1, 2, 3, 6)
 FP16_SETTINGS = {"keep_io_types": True}
+CONTAINERS = 3  # the export containers that run at the same time
 
 
 def file_name(model_id: str, size: str, batch: int, precision: str) -> str:
@@ -59,10 +61,10 @@ def to_fp16(src: Path, dst: Path) -> None:
     onnx.save(model, str(dst))
 
 
-def export_all(out: Path) -> list[Path]:
+def export_all(out: Path, families=FAMILIES) -> list[Path]:
     """Export every file into ``out/<sidecar folder>/`` and return the paths."""
-    paths = []
-    for family in FAMILIES:
+    jobs = []
+    for family in families:
         adapter = importlib.import_module(package_name(family))
         folder = out / adapter.FOLDER
         folder.mkdir(parents=True, exist_ok=True)
@@ -70,10 +72,16 @@ def export_all(out: Path) -> list[Path]:
             for batch in BATCHES:
                 fp32 = folder / file_name(adapter.MODEL_ID, size, batch, "fp32")
                 fp16 = folder / file_name(adapter.MODEL_ID, size, batch, "fp16")
-                raw_export(family, size, batch, fp32)
-                to_fp16(fp32, fp16)
-                paths += [fp32, fp16]
-    return paths
+                jobs.append((family, size, batch, fp32, fp16))
+
+    def run(job) -> None:
+        family, size, batch, fp32, fp16 = job
+        raw_export(family, size, batch, fp32)
+        to_fp16(fp32, fp16)
+
+    with ThreadPoolExecutor(CONTAINERS) as pool:
+        list(pool.map(run, jobs))
+    return [path for job in jobs for path in job[3:]]
 
 
 def lineage_record(adapter, size: str, batch: int, precision: str, path: Path) -> dict:
@@ -109,9 +117,9 @@ def lineage_record(adapter, size: str, batch: int, precision: str, path: Path) -
     }
 
 
-def write_lineage(root: Path) -> None:
+def write_lineage(root: Path, families=FAMILIES) -> None:
     """Write ``lineage.json`` in the sidecar folder of each family under the export root."""
-    for family in FAMILIES:
+    for family in families:
         adapter = importlib.import_module(package_name(family))
         folder = root / adapter.FOLDER
         records = [
@@ -128,15 +136,15 @@ def differing(first: list[Path], second: list[Path]) -> list[str]:
     return [a.name for a, b in zip(first, second, strict=True) if sha256(a) != sha256(b)]
 
 
-def main(root: Path, scratch: Path) -> None:
+def main(root: Path, scratch: Path, families=FAMILIES) -> None:
     if scratch.exists():
         sys.exit(f"the scratch folder must not exist: {scratch}")
-    first, second = export_all(scratch), export_all(root)
+    first, second = export_all(scratch, families), export_all(root, families)
     if bad := differing(first, second):
         sys.exit(f"determinism check failed: {bad}")
-    write_lineage(root)
+    write_lineage(root, families)
     print(f"{len(second)} files, two equal exports; lineage written")
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), Path(sys.argv[2]))
+    main(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3:] or FAMILIES)

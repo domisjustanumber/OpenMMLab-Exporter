@@ -32,8 +32,9 @@ packages. The other steps run on your system.
 
 1. Build the image. [`docker/Dockerfile`](docker/Dockerfile) gives the command and the tag.
 2. Download the checkpoints into `weights/`. The entries
-   [ADR-00EC](decisions/entries/00EC-scope-of-the-more-models-pass.md) and
-   [ADR-T1VK](decisions/entries/T1VK-source-of-yolox-person.md) give their sources.
+   [ADR-00EC](decisions/entries/00EC-scope-of-the-more-models-pass.md),
+   [ADR-T1VK](decisions/entries/T1VK-source-of-yolox-person.md) and
+   [ADR-4Y72](decisions/entries/4Y72-checkpoints-of-the-more-models-sizes.md) give their sources.
 3. Export the ONNX files. The scratch folder must not exist:
 
    ```
