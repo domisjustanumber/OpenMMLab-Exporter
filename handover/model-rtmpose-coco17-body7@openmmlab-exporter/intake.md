@@ -158,7 +158,7 @@ Each exporter citation is a permalink at the exporter commit
 | K8 | Keypoint score: its source, and its activation | `get_simcc_maximum(..., apply_softmax=False)` ([L41-L44](https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/mmpose/codecs/utils/post_processing.py#L41-L44)), called with no softmax ([L174](https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/mmpose/codecs/simcc_label.py#L174)): `np.argmax` of each axis ([L90-L91](https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/mmpose/codecs/utils/post_processing.py#L90-L91)), the smaller raw peak ([L96](https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/mmpose/codecs/utils/post_processing.py#L96)), location `-1` for a score `<= 0` ([L99](https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/mmpose/codecs/utils/post_processing.py#L99)). | `post.keypoint.decode.simcc` | `decode: {method: simcc}`; the score rule of Behaviour | `exact` | none |
 | K10 | Overlay (optional) | A value that the exporter chooses (`keypoint_block` of [`rtmpose.py`](https://github.com/domisjustanumber/OpenMMLab-Exporter/blob/ff900d9e7758cecedfacfe87118d141d6a2788cf/openmmlab_exporter/families/rtmpose.py)): the RTMW body colours. | `post.keypoint.overlay` | skeleton `body`, `keypoint_color: [0, 183, 235]`, one part `body` with `edge_color: [0, 200, 83]` and no `edges` | `exact` | none |
 | K11 | Landmark schema | `new`. The convention is `dataset_name='coco'` of the meta ([L2](https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/configs/_base_/datasets/coco.py#L2)). The registry of skellytracker `76a96fe1` has only `COCO_WholeBody`. | `post.keypoint.schema`, `post.keypoint.landmark_schema`, `post.keypoint.canonical_mapping` | `landmark_schema: COCO17` | `exact` | none. The draft is `landmark_schemas/COCO17.yaml` of this payload. The canonical mapping has the definitions of `COCO_WholeBody` for the same points. |
-| K12 | Score map | The fit procedure `score-map-fit-v1` for each of the seven sizes, on COCO 2017 val person keypoints. The configs name no COCO val file for the training. | `post.keypoint.score_map` | `sizes.<size>.score_map` | `unverified` | `to run`: the fit on the b3 files. Expected: `exact`. |
+| K12 | Score map | The fit procedure `score-map-fit-v1` for each of the seven sizes. The labelled set is COCO 2017 val person keypoints. The configs name no COCO val file for the training. | `post.keypoint.score_map` | `sizes.<size>.score_map` | `near-miss` | "Fit procedure" step 3 states when a part is labelled only for `COCO_WholeBody`, not for `COCO17`. The rule changes the fit set, so it can change `a` and `b`. The proposal draft is with the coordinating skellytracker session. The fit on the b3 files is `to run`. |
 
 ### License
 
@@ -209,7 +209,13 @@ All sizes share one list. The list is the union of the datasets of each size.
 
 ## Proposals and reference files
 
-No row is a `near-miss` or a `gap`, so there is no proposal. The exporter has no host code.
+**Proposals.**
+
+| Intake rows | Issue, and its spec PR (or `none yet`) | Proposed section ID | New or changed section | Depends on |
+|---|---|---|---|---|
+| K12 | none yet | `post.keypoint.score_map` | changed: "Fit procedure" steps 1 and 3 | none |
+
+The exporter has no host code.
 
 ## Final verdict
 
@@ -217,7 +223,7 @@ No row is a `near-miss` or a `gap`, so there is no proposal. The exporter has no
 |---|---|
 | Verdict | `pending` |
 | Batch conversion | `to run` |
-| Reason (one sentence) | The export, the score-map fit and the parity run are not done. |
-| Missing evidence and runs | the graph rows G1 to G9, K5, K12, Y6 and Y7; the checkpoint SHA-256 values |
+| Reason (one sentence) | Row K12 is a `near-miss`, and the export, the score-map fit and the parity run are not done. |
+| Missing evidence and runs | the graph rows G1 to G9, K5, Y6 and Y7; the fit of row K12; the checkpoint SHA-256 values |
 | `out of scope` rows to tell the user | X1, X2, X3 (flip test), X4 (`keypoints_visible`) |
 | Notes and questions to the maintainer | Row LC3: the upstream config of size `x` disagrees with its README row and its file name. |
