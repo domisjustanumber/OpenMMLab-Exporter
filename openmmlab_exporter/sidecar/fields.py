@@ -11,24 +11,28 @@ from __future__ import annotations
 
 import importlib
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 from openmmlab_exporter.families import FAMILIES, package_name
+from openmmlab_exporter.sidecar import HOST, SPECS
 
-SPECS = Path("../freemocap-project/repos/skellyspecs")
 COMMON = ["format.file_layout", "format.composition", "format.versioning", "common.identity",
           "common.sizes_and_artifacts", "common.batching", "common.batch_conversion", "common.input",
           "common.outputs", "common.license"]
+TOP_DOWN_SIMCC = COMMON + ["pre.resize.affine_crop", "pre.resize.interpolation", "pre.normalize",
+                           "post.keypoint.schema", "post.keypoint.landmark_schema",
+                           "post.keypoint.canonical_mapping", "post.keypoint.decode.simcc",
+                           "post.keypoint.score_map", "post.unprojection"]
 SECTIONS = {
     "yolox-person": COMMON + ["pre.resize.letterbox", "pre.resize.interpolation", "pre.normalize",
                               "post.object.outputs", "post.object.decode", "post.object.selection.nms",
                               "post.unprojection"],
-    "rtmw-wholebody133": COMMON + ["pre.resize.affine_crop", "pre.resize.interpolation", "pre.normalize",
-                                   "post.keypoint.schema", "post.keypoint.landmark_schema",
-                                   "post.keypoint.canonical_mapping", "post.keypoint.decode.simcc",
-                                   "post.keypoint.score_map", "post.unprojection"],
+    "rtmw-wholebody133": TOP_DOWN_SIMCC,
+    "rtmpose-coco17-body7": TOP_DOWN_SIMCC,
+    "rtmpose-halpe26": TOP_DOWN_SIMCC,
 }
 
 
@@ -38,6 +42,7 @@ def head(repo: Path) -> str:
 
 def fields(adapter, root: Path, verdict: str, batch_conversion: str) -> dict:
     folder = root / adapter.FOLDER
+    repo = Path(os.path.relpath(".", HOST)).as_posix()
     records = json.loads((folder / "lineage.json").read_text(encoding="utf-8"))["files"]
     if any(r["published"] is None for r in records):
         raise ValueError(f"{folder}: a lineage record has published null")
@@ -57,7 +62,7 @@ def fields(adapter, root: Path, verdict: str, batch_conversion: str) -> dict:
         "batch_forced_reason": None,
         "no_static_reason": None,
         "external": [
-            {"path": f"../../OpenMMLab-Exporter/{(folder / r['file']).as_posix()}", "role": "artifact",
+            {"path": f"{repo}/{(folder / r['file']).as_posix()}", "role": "artifact",
              "size": r["size"], "batch": r["batch"], "precision": r["precision"], "published": r["published"]}
             for r in records
         ],

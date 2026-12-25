@@ -15,7 +15,9 @@ import cv2
 import numpy as np
 import yaml
 
-LIST = Path("../freemocap-project/repos/skellyspecs/model-sidecars/model-addition-workflow/parity-images.yaml")
+from openmmlab_exporter.sidecar import SPECS
+
+LIST = SPECS / "model-sidecars/model-addition-workflow/parity-images.yaml"
 
 
 @dataclass(frozen=True)

@@ -22,10 +22,11 @@ import onnx
 import yaml
 
 from openmmlab_exporter.families import FAMILIES, package_name
+from openmmlab_exporter.sidecar import SPECS
 
 SCHEMA_VERSION = "2.0.0-alpha.1"  # the current version of model-sidecars in formats.toml of skellyspecs
 SOURCE = {"name": "openmmlab-exporter", "version": "1.1.1-alpha.1"}
-REFS_TOOL = Path("../freemocap-project/repos/skellyspecs/tools/sidecar_refs.py")
+REFS_TOOL = SPECS / "tools/sidecar_refs.py"
 DTYPES = {onnx.TensorProto.FLOAT: "float32", onnx.TensorProto.FLOAT16: "float16", onnx.TensorProto.UINT8: "uint8"}
 
 

@@ -23,3 +23,4 @@ the reason for a decision. The [index](README.md) has the Active and Proposed en
 | [6RNS](entries/6RNS-sidecar-writer-source-version-1-1-0.md) | Sidecar writer, `source.version` 1.1.0; b3 published; input B; payload `handover/`; rtmw face edges and overlay; confirmed D8 and license rulings | superseded by 6HJD |
 | [7Z65](entries/7Z65-licence-of-this-repository.md) | The licence of this repository is AGPL-3.0-or-later | absorbed into [AGENTS.md](../AGENTS.md#4-project-rules) |
 | [4MA7](entries/4MA7-upload-of-the-pre-release-sidecars.md) | The 2.0.0-alpha.1 sidecars are on Hugging Face, as an exception to the publish ban | absorbed into [AGENTS.md](../AGENTS.md#4-project-rules) |
+| [GE97](entries/GE97-skellytracker-from-github-and-the-declared-format-version.md) | skellytracker from GitHub at a full commit; exact pins; package name, version and folders; declared sidecar format version | superseded by D54Y |

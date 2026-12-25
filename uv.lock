@@ -324,7 +324,7 @@ requires-dist = [
     { name = "onnx", specifier = "==1.22.0" },
     { name = "onnxconverter-common", specifier = "==1.16.0" },
     { name = "pyyaml", specifier = "==6.0.3" },
-    { name = "skellytracker", git = "https://github.com/domisjustanumber/skellytracker?rev=ff2addbed2b29e0052122fed4f615e83db6669ee" },
+    { name = "skellytracker", git = "https://github.com/domisjustanumber/skellytracker?rev=76a96fe17732ebdcd45836c2fee7b4e7a1da25d6" },
 ]
 
 [package.metadata.requires-dev]
@@ -569,9 +569,10 @@ wheels = [
 [[package]]
 name = "skellytracker"
 version = "2024.9.1019"
-source = { git = "https://github.com/domisjustanumber/skellytracker?rev=ff2addbed2b29e0052122fed4f615e83db6669ee#ff2addbed2b29e0052122fed4f615e83db6669ee" }
+source = { git = "https://github.com/domisjustanumber/skellytracker?rev=76a96fe17732ebdcd45836c2fee7b4e7a1da25d6#76a96fe17732ebdcd45836c2fee7b4e7a1da25d6" }
 dependencies = [
     { name = "beartype" },
+    { name = "filelock" },
     { name = "numpy" },
     { name = "numpydantic" },
     { name = "nvidia-ml-py" },

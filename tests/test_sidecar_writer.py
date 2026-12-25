@@ -65,7 +65,7 @@ def test_fields_file_lists_each_lineage_file_from_the_skellytracker_root(tmp_pat
     monkeypatch.setitem(fields.SECTIONS, "tiny", ["common.identity"])
     data = fields.fields(ADAPTER, tmp_path, "describes", "converts")
     assert [e["published"] for e in data["external"]] == [False, False, True, True]
-    assert all(e["path"].startswith("../../OpenMMLab-Exporter/") and "sha256" not in e for e in data["external"])
+    assert all(e["path"].startswith("../../../../OpenMMLab-Exporter/") and "sha256" not in e for e in data["external"])
     assert {"files", "version", "created", "spec_version"}.isdisjoint(data)
 
 

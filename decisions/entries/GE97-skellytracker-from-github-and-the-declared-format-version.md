@@ -1,6 +1,6 @@
 # GE97 — skellytracker from GitHub, and the declared format version
 
-**Status:** accepted, 2026-12-23 (user).
+**Status:** superseded by [D54Y](D54Y-commits-of-the-more-models-pass.md), 2026-12-25 (branch dom/more-models). Was: accepted, 2026-12-23 (user).
 
 This entry supersedes [ADR-2JE8](2JE8-skellytracker-path-source-and-folders.md) in full. Item 1
 changes: skellytracker comes from GitHub. Item 5 is new. The other items are the kept rules of 2JE8.
