@@ -39,6 +39,21 @@ def configure(family: str):
     return adapter
 
 
+def whole_bin_outliers(arrays: dict, up: dict, key: str) -> np.ndarray:
+    """The outliers of one person in whole SimCC bins, or a point that only one side gives.
+
+    The decided script maps both sides to image pixels and back to bins. Float rounding then makes
+    a difference of exactly 1 bin larger than 1, and counts it as an outlier.
+    """
+    far, given = [], []
+    for axis in ("simcc_x", "simcc_y"):
+        theirs = up[f"r/{key}/raw_{axis}"]
+        far.append(np.abs(arrays[f"{key}__peak_bin_{axis}"] - theirs.argmax(1)) > p.KEYPOINT_LIMIT["bins"])
+        given.append((arrays[f"{key}__peak_value_{axis}"] > 0, theirs.max(1) > 0))
+    ours, upstream_gives = (np.logical_and(*side) for side in zip(*given))
+    return (ours != upstream_gives) | (ours & upstream_gives & np.logical_or(*far))
+
+
 def upstream(root: Path, work: Path, size: str, images, by_key) -> dict:
     """The upstream tensors and outputs of each person for one size."""
     (work / "frames").mkdir(parents=True, exist_ok=True)
@@ -70,6 +85,11 @@ def main(family: str, root: Path, coco: Path, work: Path, handover: Path) -> boo
         for precision in ("fp32", "fp16"):
             arrays, inputs, final_limit, part = p.rtmw(root, images, by_key, up, precision, np.random.default_rng(p.SEED))
             part["crop_pass"] = all(person["matrix_effect_levels"] == 0 for person in part["persons"].values())
+            part["median_outlier_fraction_float"] = part["median_outlier_fraction"]
+            for key, person in part["persons"].items():
+                person["outlier_fraction"] = float(whole_bin_outliers(arrays, up, key).mean())
+            part["median_outlier_fraction"] = float(np.median([person["outlier_fraction"] for person in part["persons"].values()]))
+            part["final_pass"] = part["median_outlier_fraction"] <= final_limit["outlier_fraction"]
             passed &= part["crop_pass"] and part["final_pass"]
             path = out / f"{size}.{precision}.npz"
             np.savez_compressed(path, **arrays)
