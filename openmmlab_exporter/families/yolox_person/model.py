@@ -42,7 +42,8 @@ def build(size):
     # strict=True raises on a missing or an unexpected key.
     load_checkpoint(model, "/weights/" + values["checkpoint"], map_location="cpu", strict=True)
     model.eval()
-    width, height = model.cfg.img_scale
+    # Not cfg.img_scale: it is the training scale, and the test pipeline of nano and tiny has 416.
+    width, height = next(step.scale for step in model.cfg.test_pipeline if step.type == "Resize")
     generator = model.bbox_head.prior_generator
     sizes = [(height // stride_h, width // stride_w) for stride_w, stride_h in generator.strides]
     priors = torch.cat(generator.grid_priors(sizes, dtype=torch.float32, device="cpu", with_stride=True))
