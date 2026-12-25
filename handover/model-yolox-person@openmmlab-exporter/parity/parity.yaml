@@ -1,7 +1,7 @@
-parity_format: 1
+parity_format: 2
 exporter: OpenMMLab-Exporter
-commit: 93c20d0ec01b612c3e59ceb960c2e9d9d4b7d4a6
-script: decisions/scripts/parity_yolox_sizes.py
+commit: 54940cc8991d3e7b7f43f84accdd1a511e4a8870
+script: decisions/scripts/parity_format_2.py
 upstream:
   library: mmdet
   version: 3.3.0
