@@ -21,3 +21,13 @@ def test_the_family_agrees_with_its_schema(model_id: str, points: int, links: in
     edges = [tuple(e) for e in block["skeletons"][0]["edges"]]
     assert len(set(edges)) == links and {p for e in edges for p in e} <= set(block["point_names"])
     assert adapter.MODEL_ID == model_id and list(adapter.SIZES) == ["t", "s", "m-256", "l-256", "m-384", "l-384", "x"]
+
+
+@pytest.mark.parametrize(("model_id", "pretraining"), [
+    ("rtmpose-coco17-body7", ["ImageNet-1k (ILSVRC 2012)"]),
+    ("rtmpose-halpe26", ["COCO 2017 (person keypoints)", "ImageNet-1k (ILSVRC 2012)"]),
+])
+def test_the_license_block_lists_seven_training_sets_and_the_start_chain(model_id: str, pretraining: list) -> None:
+    data = importlib.import_module(package_name(model_id) + ".sidecar").LICENSE["training_data"]
+    assert len([d for d in data if d["use"] == "training"]) == 7
+    assert [d["name"] for d in data if d["use"] == "pretraining"] == pretraining

@@ -22,7 +22,8 @@ LINKS = [("left_ankle", "left_knee"), ("left_knee", "left_hip"), ("left_hip", "h
          ("right_ear", "right_shoulder"), ("left_ankle", "left_big_toe"), ("left_ankle", "left_small_toe"),
          ("left_ankle", "left_heel"), ("right_ankle", "right_big_toe"), ("right_ankle", "right_small_toe"),
          ("right_ankle", "right_heel")]
-LICENSE = rtmpose.license_block(rtmpose.COCO_WHOLEBODY)
+# Each start checkpoint is a body7 checkpoint of the COCO person keypoints.
+LICENSE = rtmpose.license_block(rtmpose.COCO_WHOLEBODY, rtmpose.COCO_PRETRAINING)
 
 
 def keypoint_block() -> dict:

@@ -8,21 +8,21 @@ INPUT = rtmw.INPUT
 OUTPUT_SEMANTICS = rtmw.OUTPUT_SEMANTICS
 
 _RTMW_DATA = {d["name"]: d for d in rtmw.LICENSE["training_data"]}
-_COCO = _RTMW_DATA["COCO 2017 (person keypoints)"]
+COCO_PRETRAINING = _RTMW_DATA["COCO 2017 (person keypoints)"]
 
 
-def license_block(coco: dict) -> dict:
-    """The license block of the "body7" checkpoints: ``coco`` is the COCO record, the other six datasets are the same.
+def license_block(*coco: dict) -> dict:
+    """The license block of the "body7" checkpoints: ``coco`` has the COCO records, the other six datasets are the same.
 
     The license pages were read on 2026-11-06 for RTMW (ADR-6HJD item 8). The backbone started from a body7
     CSPNeXt checkpoint, and that one from ImageNet-1k.
     """
     names = ("AI Challenger (human keypoint)", "CrowdPose", "MPII Human Pose", "sub-JHMDB", "Halpe-FullBody", "PoseTrack18")
     return {"model": rtmw.LICENSE["model"],
-            "training_data": [coco, *(_RTMW_DATA[n] for n in names), _RTMW_DATA["ImageNet-1k (ILSVRC 2012)"]]}
+            "training_data": [*coco, *(_RTMW_DATA[n] for n in names), _RTMW_DATA["ImageNet-1k (ILSVRC 2012)"]]}
 
 
-COCO_KEYPOINTS = {**_COCO, "use": "training"}
+COCO_KEYPOINTS = {**COCO_PRETRAINING, "use": "training"}
 COCO_WHOLEBODY = _RTMW_DATA["COCO-WholeBody"]
 
 
