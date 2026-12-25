@@ -1,6 +1,6 @@
 # W1Z7 — Scope with the `rtmw-wholebody133` sizes `m`, `l-256` and `l-384`, the export environment, and the source of `rtmw-wholebody133`
 
-**Status:** accepted, 2026-12-08 (user).
+**Status:** superseded by [00EC](00EC-scope-of-the-more-models-pass.md), 2026-12-25 (branch dom/more-models). Was: accepted, 2026-12-08 (user).
 
 This entry supersedes [ADR-M007](M007-second-pass-scope-and-rtmw-m-source.md) in full. Items 2
 and 5 change. Items 9, 10 and 13 are new. The other items are the kept rules of M007.

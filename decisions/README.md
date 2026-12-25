@@ -27,7 +27,7 @@ These entries are `accepted`.
 | [NE8G](entries/NE8G-yolox-constant-priors.md) | `yolox-person`: the prior grid is a constant buffer of the static input size; the fp16 file loads with no Cast repair | accepted |
 | [CD9M](entries/CD9M-yolox-argmax-person-score.md) | `yolox-person`: `scores` `[B, A]` is the person score where `person` is the argmax class, else 0 | accepted |
 | [1MZ7](entries/1MZ7-final-files-fp16-and-lineage.md) | Final files in `exports/` (sidecar layout); fp16: onnxconverter-common 1.16.0 `keep_io_types`, no `value_info`; `lineage.json`; two-export determinism check | accepted |
-| [W1Z7](entries/W1Z7-rtmw-l-sizes-of-the-old-freemocap-defaults.md) | `yolox-person` `m`; `rtmw-wholebody133` `m`, `l-256`, `l-384` (old freemocap choices), fp32 and fp16; Docker export stack; source of each rtmw size | accepted |
+| [00EC](entries/00EC-scope-of-the-more-models-pass.md) | Scope: `rtmpose-coco17-body7` and `rtmpose-halpe26` in 7 sizes, all sizes of `rtmw-wholebody133` and `yolox-person`, fp32 and fp16; Docker export stack; sources | accepted |
 | [6HJD](entries/6HJD-sidecar-writer-with-format-2-0-0-alpha-1.md) | Sidecar writer, `schema_version` 2.0.0-alpha.1, `source.version` 1.1.1-alpha.1; b3 published; input B; payload `handover/`; rtmw overlay; kept rulings | accepted |
 
 ### Proposed

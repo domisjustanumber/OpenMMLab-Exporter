@@ -32,7 +32,7 @@ packages. The other steps run on your system.
 
 1. Build the image. [`docker/Dockerfile`](docker/Dockerfile) gives the command and the tag.
 2. Download the checkpoints into `weights/`. The entries
-   [ADR-W1Z7](decisions/entries/W1Z7-rtmw-l-sizes-of-the-old-freemocap-defaults.md) and
+   [ADR-00EC](decisions/entries/00EC-scope-of-the-more-models-pass.md) and
    [ADR-T1VK](decisions/entries/T1VK-source-of-yolox-person.md) give their sources.
 3. Export the ONNX files. The scratch folder must not exist:
 
