@@ -935,6 +935,630 @@
       "sha256": "be208a2ea10da6ba3481a9b878fd75d501ef73054163d11f5a1468aa0eca7c4c",
       "size_bytes": 114772231,
       "published": false
+    },
+    {
+      "family": "rtmw-wholebody133",
+      "size": "x-256",
+      "precision": "fp32",
+      "batch": 1,
+      "file": "rtmw-wholebody133-x-256_b1_fp32.onnx",
+      "library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config_library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config": "configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-x_8xb704-270e_cocktail14-256x192.py",
+      "checkpoint_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-x_simcc-cocktail14_pt-ucoco_270e-256x192-13a2546d_20231208.pth",
+      "checkpoint_sha256": "13a2546d597895f58f98c77d701af936e0f808593b8f217517faba20abcc945a",
+      "export_tool": {
+        "name": "pytorch",
+        "version": "2.0.0"
+      },
+      "export_image": "openmmlab-exporter-v2:df-626f75c0e9cd",
+      "opset": 18,
+      "ir_version": 8,
+      "graph_changes": [],
+      "fp16_conversion": null,
+      "sha256": "3ee1a641582b01335dd1ab241c7189de6393e0964f9077c66fbf396069a7e341",
+      "size_bytes": 368130170,
+      "published": false
+    },
+    {
+      "family": "rtmw-wholebody133",
+      "size": "x-256",
+      "precision": "fp16",
+      "batch": 1,
+      "file": "rtmw-wholebody133-x-256_b1_fp16.onnx",
+      "library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config_library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config": "configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-x_8xb704-270e_cocktail14-256x192.py",
+      "checkpoint_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-x_simcc-cocktail14_pt-ucoco_270e-256x192-13a2546d_20231208.pth",
+      "checkpoint_sha256": "13a2546d597895f58f98c77d701af936e0f808593b8f217517faba20abcc945a",
+      "export_tool": {
+        "name": "pytorch",
+        "version": "2.0.0"
+      },
+      "export_image": "openmmlab-exporter-v2:df-626f75c0e9cd",
+      "opset": 18,
+      "ir_version": 8,
+      "graph_changes": [],
+      "fp16_conversion": {
+        "tool": "onnxconverter-common",
+        "version": "1.16.0",
+        "call": "float16.convert_float_to_float16",
+        "settings": {
+          "keep_io_types": true
+        },
+        "after": [
+          "remove graph.value_info"
+        ]
+      },
+      "sha256": "440fc85066eb99ee17b4e4736c5a2a07e80e3bfba83dd29e0e7acb05baf3fddc",
+      "size_bytes": 184140135,
+      "published": false
+    },
+    {
+      "family": "rtmw-wholebody133",
+      "size": "x-256",
+      "precision": "fp32",
+      "batch": 2,
+      "file": "rtmw-wholebody133-x-256_b2_fp32.onnx",
+      "library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config_library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config": "configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-x_8xb704-270e_cocktail14-256x192.py",
+      "checkpoint_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-x_simcc-cocktail14_pt-ucoco_270e-256x192-13a2546d_20231208.pth",
+      "checkpoint_sha256": "13a2546d597895f58f98c77d701af936e0f808593b8f217517faba20abcc945a",
+      "export_tool": {
+        "name": "pytorch",
+        "version": "2.0.0"
+      },
+      "export_image": "openmmlab-exporter-v2:df-626f75c0e9cd",
+      "opset": 18,
+      "ir_version": 8,
+      "graph_changes": [],
+      "fp16_conversion": null,
+      "sha256": "02aea30d2528853723f8863ca60aa0993e329ffda3930297a2c59e1836806969",
+      "size_bytes": 368130170,
+      "published": false
+    },
+    {
+      "family": "rtmw-wholebody133",
+      "size": "x-256",
+      "precision": "fp16",
+      "batch": 2,
+      "file": "rtmw-wholebody133-x-256_b2_fp16.onnx",
+      "library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config_library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config": "configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-x_8xb704-270e_cocktail14-256x192.py",
+      "checkpoint_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-x_simcc-cocktail14_pt-ucoco_270e-256x192-13a2546d_20231208.pth",
+      "checkpoint_sha256": "13a2546d597895f58f98c77d701af936e0f808593b8f217517faba20abcc945a",
+      "export_tool": {
+        "name": "pytorch",
+        "version": "2.0.0"
+      },
+      "export_image": "openmmlab-exporter-v2:df-626f75c0e9cd",
+      "opset": 18,
+      "ir_version": 8,
+      "graph_changes": [],
+      "fp16_conversion": {
+        "tool": "onnxconverter-common",
+        "version": "1.16.0",
+        "call": "float16.convert_float_to_float16",
+        "settings": {
+          "keep_io_types": true
+        },
+        "after": [
+          "remove graph.value_info"
+        ]
+      },
+      "sha256": "eb5edaee54ea7b25a57ba1273c168f7dc9bc60ed0b5022be438b257d9e0c8f0f",
+      "size_bytes": 184140135,
+      "published": false
+    },
+    {
+      "family": "rtmw-wholebody133",
+      "size": "x-256",
+      "precision": "fp32",
+      "batch": 3,
+      "file": "rtmw-wholebody133-x-256_b3_fp32.onnx",
+      "library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config_library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config": "configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-x_8xb704-270e_cocktail14-256x192.py",
+      "checkpoint_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-x_simcc-cocktail14_pt-ucoco_270e-256x192-13a2546d_20231208.pth",
+      "checkpoint_sha256": "13a2546d597895f58f98c77d701af936e0f808593b8f217517faba20abcc945a",
+      "export_tool": {
+        "name": "pytorch",
+        "version": "2.0.0"
+      },
+      "export_image": "openmmlab-exporter-v2:df-626f75c0e9cd",
+      "opset": 18,
+      "ir_version": 8,
+      "graph_changes": [],
+      "fp16_conversion": null,
+      "sha256": "d4ce4269e7c5e5058bb2f921fc151e464bc19b41c8ffb51b8d977339bf6dac92",
+      "size_bytes": 368130170,
+      "published": true
+    },
+    {
+      "family": "rtmw-wholebody133",
+      "size": "x-256",
+      "precision": "fp16",
+      "batch": 3,
+      "file": "rtmw-wholebody133-x-256_b3_fp16.onnx",
+      "library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config_library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config": "configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-x_8xb704-270e_cocktail14-256x192.py",
+      "checkpoint_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-x_simcc-cocktail14_pt-ucoco_270e-256x192-13a2546d_20231208.pth",
+      "checkpoint_sha256": "13a2546d597895f58f98c77d701af936e0f808593b8f217517faba20abcc945a",
+      "export_tool": {
+        "name": "pytorch",
+        "version": "2.0.0"
+      },
+      "export_image": "openmmlab-exporter-v2:df-626f75c0e9cd",
+      "opset": 18,
+      "ir_version": 8,
+      "graph_changes": [],
+      "fp16_conversion": {
+        "tool": "onnxconverter-common",
+        "version": "1.16.0",
+        "call": "float16.convert_float_to_float16",
+        "settings": {
+          "keep_io_types": true
+        },
+        "after": [
+          "remove graph.value_info"
+        ]
+      },
+      "sha256": "f640a9f1373f5bffd0197d13ab3ea2f427c0fc642ba83b2298aa94164f1a1106",
+      "size_bytes": 184140135,
+      "published": true
+    },
+    {
+      "family": "rtmw-wholebody133",
+      "size": "x-256",
+      "precision": "fp32",
+      "batch": 6,
+      "file": "rtmw-wholebody133-x-256_b6_fp32.onnx",
+      "library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config_library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config": "configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-x_8xb704-270e_cocktail14-256x192.py",
+      "checkpoint_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-x_simcc-cocktail14_pt-ucoco_270e-256x192-13a2546d_20231208.pth",
+      "checkpoint_sha256": "13a2546d597895f58f98c77d701af936e0f808593b8f217517faba20abcc945a",
+      "export_tool": {
+        "name": "pytorch",
+        "version": "2.0.0"
+      },
+      "export_image": "openmmlab-exporter-v2:df-626f75c0e9cd",
+      "opset": 18,
+      "ir_version": 8,
+      "graph_changes": [],
+      "fp16_conversion": null,
+      "sha256": "de23ce3bf0a1171faa99a341531df9fedf04d866c45740e156dd55eff3a316ea",
+      "size_bytes": 368130170,
+      "published": false
+    },
+    {
+      "family": "rtmw-wholebody133",
+      "size": "x-256",
+      "precision": "fp16",
+      "batch": 6,
+      "file": "rtmw-wholebody133-x-256_b6_fp16.onnx",
+      "library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config_library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config": "configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-x_8xb704-270e_cocktail14-256x192.py",
+      "checkpoint_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-x_simcc-cocktail14_pt-ucoco_270e-256x192-13a2546d_20231208.pth",
+      "checkpoint_sha256": "13a2546d597895f58f98c77d701af936e0f808593b8f217517faba20abcc945a",
+      "export_tool": {
+        "name": "pytorch",
+        "version": "2.0.0"
+      },
+      "export_image": "openmmlab-exporter-v2:df-626f75c0e9cd",
+      "opset": 18,
+      "ir_version": 8,
+      "graph_changes": [],
+      "fp16_conversion": {
+        "tool": "onnxconverter-common",
+        "version": "1.16.0",
+        "call": "float16.convert_float_to_float16",
+        "settings": {
+          "keep_io_types": true
+        },
+        "after": [
+          "remove graph.value_info"
+        ]
+      },
+      "sha256": "e2dbd4215112dfc094a16ab130b1699d88aa53ec0bcecd77a80575c5cb2bb1a8",
+      "size_bytes": 184140135,
+      "published": false
+    },
+    {
+      "family": "rtmw-wholebody133",
+      "size": "x-384",
+      "precision": "fp32",
+      "batch": 1,
+      "file": "rtmw-wholebody133-x-384_b1_fp32.onnx",
+      "library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config_library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config": "configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-x_8xb320-270e_cocktail14-384x288.py",
+      "checkpoint_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-x_simcc-cocktail14_pt-ucoco_270e-384x288-f840f204_20231122.pth",
+      "checkpoint_sha256": "f840f2044fe46cb3821b7cea86be83e1f6cba406ccd28f5475ac010412dcda95",
+      "export_tool": {
+        "name": "pytorch",
+        "version": "2.0.0"
+      },
+      "export_image": "openmmlab-exporter-v2:df-626f75c0e9cd",
+      "opset": 18,
+      "ir_version": 8,
+      "graph_changes": [],
+      "fp16_conversion": null,
+      "sha256": "1c75867a6423a65b46a93ddac69e31395bee51797614972b74ad89cf4dac323d",
+      "size_bytes": 368742522,
+      "published": false
+    },
+    {
+      "family": "rtmw-wholebody133",
+      "size": "x-384",
+      "precision": "fp16",
+      "batch": 1,
+      "file": "rtmw-wholebody133-x-384_b1_fp16.onnx",
+      "library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config_library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config": "configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-x_8xb320-270e_cocktail14-384x288.py",
+      "checkpoint_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-x_simcc-cocktail14_pt-ucoco_270e-384x288-f840f204_20231122.pth",
+      "checkpoint_sha256": "f840f2044fe46cb3821b7cea86be83e1f6cba406ccd28f5475ac010412dcda95",
+      "export_tool": {
+        "name": "pytorch",
+        "version": "2.0.0"
+      },
+      "export_image": "openmmlab-exporter-v2:df-626f75c0e9cd",
+      "opset": 18,
+      "ir_version": 8,
+      "graph_changes": [],
+      "fp16_conversion": {
+        "tool": "onnxconverter-common",
+        "version": "1.16.0",
+        "call": "float16.convert_float_to_float16",
+        "settings": {
+          "keep_io_types": true
+        },
+        "after": [
+          "remove graph.value_info"
+        ]
+      },
+      "sha256": "ceb0954efa4ce63973c8c3150c0f953b51a996df6ce4aed57b15bb7eff8177a6",
+      "size_bytes": 184446313,
+      "published": false
+    },
+    {
+      "family": "rtmw-wholebody133",
+      "size": "x-384",
+      "precision": "fp32",
+      "batch": 2,
+      "file": "rtmw-wholebody133-x-384_b2_fp32.onnx",
+      "library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config_library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config": "configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-x_8xb320-270e_cocktail14-384x288.py",
+      "checkpoint_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-x_simcc-cocktail14_pt-ucoco_270e-384x288-f840f204_20231122.pth",
+      "checkpoint_sha256": "f840f2044fe46cb3821b7cea86be83e1f6cba406ccd28f5475ac010412dcda95",
+      "export_tool": {
+        "name": "pytorch",
+        "version": "2.0.0"
+      },
+      "export_image": "openmmlab-exporter-v2:df-626f75c0e9cd",
+      "opset": 18,
+      "ir_version": 8,
+      "graph_changes": [],
+      "fp16_conversion": null,
+      "sha256": "ea692c5b54e397a86e8d03c02e369f3b2c3ad91eb2ba4a58606cf15392f4de37",
+      "size_bytes": 368742522,
+      "published": false
+    },
+    {
+      "family": "rtmw-wholebody133",
+      "size": "x-384",
+      "precision": "fp16",
+      "batch": 2,
+      "file": "rtmw-wholebody133-x-384_b2_fp16.onnx",
+      "library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config_library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config": "configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-x_8xb320-270e_cocktail14-384x288.py",
+      "checkpoint_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-x_simcc-cocktail14_pt-ucoco_270e-384x288-f840f204_20231122.pth",
+      "checkpoint_sha256": "f840f2044fe46cb3821b7cea86be83e1f6cba406ccd28f5475ac010412dcda95",
+      "export_tool": {
+        "name": "pytorch",
+        "version": "2.0.0"
+      },
+      "export_image": "openmmlab-exporter-v2:df-626f75c0e9cd",
+      "opset": 18,
+      "ir_version": 8,
+      "graph_changes": [],
+      "fp16_conversion": {
+        "tool": "onnxconverter-common",
+        "version": "1.16.0",
+        "call": "float16.convert_float_to_float16",
+        "settings": {
+          "keep_io_types": true
+        },
+        "after": [
+          "remove graph.value_info"
+        ]
+      },
+      "sha256": "091079cca64b50bc28c315536dedf84c391ead801295e128c25bdd0e3eea32a1",
+      "size_bytes": 184446313,
+      "published": false
+    },
+    {
+      "family": "rtmw-wholebody133",
+      "size": "x-384",
+      "precision": "fp32",
+      "batch": 3,
+      "file": "rtmw-wholebody133-x-384_b3_fp32.onnx",
+      "library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config_library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config": "configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-x_8xb320-270e_cocktail14-384x288.py",
+      "checkpoint_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-x_simcc-cocktail14_pt-ucoco_270e-384x288-f840f204_20231122.pth",
+      "checkpoint_sha256": "f840f2044fe46cb3821b7cea86be83e1f6cba406ccd28f5475ac010412dcda95",
+      "export_tool": {
+        "name": "pytorch",
+        "version": "2.0.0"
+      },
+      "export_image": "openmmlab-exporter-v2:df-626f75c0e9cd",
+      "opset": 18,
+      "ir_version": 8,
+      "graph_changes": [],
+      "fp16_conversion": null,
+      "sha256": "76beec8e16a4a9cd427eff13cc32f89a6bab87d2b5c106ffcf828c6186adfde1",
+      "size_bytes": 368742522,
+      "published": true
+    },
+    {
+      "family": "rtmw-wholebody133",
+      "size": "x-384",
+      "precision": "fp16",
+      "batch": 3,
+      "file": "rtmw-wholebody133-x-384_b3_fp16.onnx",
+      "library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config_library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config": "configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-x_8xb320-270e_cocktail14-384x288.py",
+      "checkpoint_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-x_simcc-cocktail14_pt-ucoco_270e-384x288-f840f204_20231122.pth",
+      "checkpoint_sha256": "f840f2044fe46cb3821b7cea86be83e1f6cba406ccd28f5475ac010412dcda95",
+      "export_tool": {
+        "name": "pytorch",
+        "version": "2.0.0"
+      },
+      "export_image": "openmmlab-exporter-v2:df-626f75c0e9cd",
+      "opset": 18,
+      "ir_version": 8,
+      "graph_changes": [],
+      "fp16_conversion": {
+        "tool": "onnxconverter-common",
+        "version": "1.16.0",
+        "call": "float16.convert_float_to_float16",
+        "settings": {
+          "keep_io_types": true
+        },
+        "after": [
+          "remove graph.value_info"
+        ]
+      },
+      "sha256": "a5c19b5c0b93af25f395e9067fdf664941fcefc4a44e510d48e1c7a3bfdc4d2f",
+      "size_bytes": 184446313,
+      "published": true
+    },
+    {
+      "family": "rtmw-wholebody133",
+      "size": "x-384",
+      "precision": "fp32",
+      "batch": 6,
+      "file": "rtmw-wholebody133-x-384_b6_fp32.onnx",
+      "library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config_library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config": "configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-x_8xb320-270e_cocktail14-384x288.py",
+      "checkpoint_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-x_simcc-cocktail14_pt-ucoco_270e-384x288-f840f204_20231122.pth",
+      "checkpoint_sha256": "f840f2044fe46cb3821b7cea86be83e1f6cba406ccd28f5475ac010412dcda95",
+      "export_tool": {
+        "name": "pytorch",
+        "version": "2.0.0"
+      },
+      "export_image": "openmmlab-exporter-v2:df-626f75c0e9cd",
+      "opset": 18,
+      "ir_version": 8,
+      "graph_changes": [],
+      "fp16_conversion": null,
+      "sha256": "67698d31c4d5662abc231d6172e0701d0b82c24d43f3b2f9e7f8509bda877a7b",
+      "size_bytes": 368742522,
+      "published": false
+    },
+    {
+      "family": "rtmw-wholebody133",
+      "size": "x-384",
+      "precision": "fp16",
+      "batch": 6,
+      "file": "rtmw-wholebody133-x-384_b6_fp16.onnx",
+      "library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config_library": {
+        "name": "mmpose",
+        "version": "1.3.2",
+        "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497",
+        "tag": "v1.3.2"
+      },
+      "config": "configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-x_8xb320-270e_cocktail14-384x288.py",
+      "checkpoint_url": "https://download.openmmlab.com/mmpose/v1/projects/rtmw/rtmw-x_simcc-cocktail14_pt-ucoco_270e-384x288-f840f204_20231122.pth",
+      "checkpoint_sha256": "f840f2044fe46cb3821b7cea86be83e1f6cba406ccd28f5475ac010412dcda95",
+      "export_tool": {
+        "name": "pytorch",
+        "version": "2.0.0"
+      },
+      "export_image": "openmmlab-exporter-v2:df-626f75c0e9cd",
+      "opset": 18,
+      "ir_version": 8,
+      "graph_changes": [],
+      "fp16_conversion": {
+        "tool": "onnxconverter-common",
+        "version": "1.16.0",
+        "call": "float16.convert_float_to_float16",
+        "settings": {
+          "keep_io_types": true
+        },
+        "after": [
+          "remove graph.value_info"
+        ]
+      },
+      "sha256": "4f2facf21f6300ea489e9df2b1b2079f086c52bf30aab10bbd226a6df4b6cbaa",
+      "size_bytes": 184446313,
+      "published": false
     }
   ]
 }

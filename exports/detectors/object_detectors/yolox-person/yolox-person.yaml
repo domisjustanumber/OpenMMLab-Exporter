@@ -1,5 +1,5 @@
 ---
-schema_version: "2.0.0-alpha.1"
+schema_version: "2.0.0-alpha.2"
 source:
   name: openmmlab-exporter
   version: 1.2.0-alpha.1
@@ -68,6 +68,81 @@ object:
       score_threshold: 0.01
       class_agnostic: false
 sizes:
+  nano:
+    input:
+      shape:
+      - -1
+      - 3
+      - 416
+      - 416
+      resize:
+        target_size:
+        - 416
+        - 416
+    onnx:
+      precision_artifacts:
+        fp32:
+          filename: yolox-person-nano_b3_fp32.onnx
+          sha256: "e61a4e517ec2d18a313e48a060e0bc38b5fcb03bb335ffabf518b8ad63711050"
+        fp16:
+          filename: yolox-person-nano_b3_fp16.onnx
+          sha256: "8d41d1b18dd63a9156e9119b61750e3b761b9cbc4bd8a853a10a873838edd2f3"
+      output_shapes:
+      - - 3
+        - 3549
+        - 4
+      - - 3
+        - 3549
+  tiny:
+    input:
+      shape:
+      - -1
+      - 3
+      - 416
+      - 416
+      resize:
+        target_size:
+        - 416
+        - 416
+    onnx:
+      precision_artifacts:
+        fp32:
+          filename: yolox-person-tiny_b3_fp32.onnx
+          sha256: "d1cd702613110cc5b41d30401c0552aab5141716533cd586d1dd258494f59e00"
+        fp16:
+          filename: yolox-person-tiny_b3_fp16.onnx
+          sha256: "4b5e04d8d65b778ea47b5e84043d8c446fe307871099d95ae7ef73cd0b1ba0fa"
+      output_shapes:
+      - - 3
+        - 3549
+        - 4
+      - - 3
+        - 3549
+  s:
+    input:
+      shape:
+      - -1
+      - 3
+      - 640
+      - 640
+      resize:
+        target_size:
+        - 640
+        - 640
+    onnx:
+      precision_artifacts:
+        fp32:
+          filename: yolox-person-s_b3_fp32.onnx
+          sha256: "b9810488910b2ade8da26f449b24a6deec6b6ced5c0a2d4a0c92049fe6931d4a"
+        fp16:
+          filename: yolox-person-s_b3_fp16.onnx
+          sha256: "d41bc3a65e2fc12a4143a39f33a14f99f76817facb521c4ff45967c664ac517b"
+      output_shapes:
+      - - 3
+        - 8400
+        - 4
+      - - 3
+        - 8400
   m:
     input:
       shape:
@@ -87,6 +162,56 @@ sizes:
         fp16:
           filename: yolox-person-m_b3_fp16.onnx
           sha256: "1a28b355810ae1e3de973efc5c69addb09349843920452e8b3fdedb4463f13db"
+      output_shapes:
+      - - 3
+        - 8400
+        - 4
+      - - 3
+        - 8400
+  l:
+    input:
+      shape:
+      - -1
+      - 3
+      - 640
+      - 640
+      resize:
+        target_size:
+        - 640
+        - 640
+    onnx:
+      precision_artifacts:
+        fp32:
+          filename: yolox-person-l_b3_fp32.onnx
+          sha256: "632b269b875155c7acc9d7cb965b4b62e87342a0ba06b6de84305dfbbfe737f7"
+        fp16:
+          filename: yolox-person-l_b3_fp16.onnx
+          sha256: "19a428e782c862738a0ed9bd838f168c3a81ff782375f75af58c1ad0709cb47c"
+      output_shapes:
+      - - 3
+        - 8400
+        - 4
+      - - 3
+        - 8400
+  x:
+    input:
+      shape:
+      - -1
+      - 3
+      - 640
+      - 640
+      resize:
+        target_size:
+        - 640
+        - 640
+    onnx:
+      precision_artifacts:
+        fp32:
+          filename: yolox-person-x_b3_fp32.onnx
+          sha256: "cde3a3ef4ebd01e833235d3110d2024e71eda010baf72428b756dec068151960"
+        fp16:
+          filename: yolox-person-x_b3_fp16.onnx
+          sha256: "08eff228461301b4da33a0bb513ad07f552b88153bd4b082b7c4a2b6d07c537a"
       output_shapes:
       - - 3
         - 8400

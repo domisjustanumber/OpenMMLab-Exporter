@@ -6,6 +6,7 @@ It uses ``facts`` of the decided script rtmw_m_graph_compare.py (ADR-537T), whic
 It prints the facts that differ, and the op counts that differ, as JSON.
 """
 import contextlib
+import functools
 import io
 import json
 import sys
@@ -17,13 +18,14 @@ with tempfile.TemporaryDirectory() as empty, contextlib.redirect_stdout(io.Strin
     sys.argv[1:] = [empty, empty]  # the decided script compares at import; an empty folder gives no pairs
     import rtmw_m_graph_compare as g
 
+facts = functools.cache(g.facts)  # the reference file is in many pairs
 report = []
 for a in sorted(folder.glob(f"{family}-*.onnx")):
     size, rest = a.name[len(family) + 1:].split("_", 1)
     if size == reference:
         continue
     b = folder / f"{family}-{reference}_{rest}"
-    (fa, oa, na), (fb, ob, nb) = g.facts(a), g.facts(b)
+    (fa, oa, na), (fb, ob, nb) = facts(a), facts(b)
     report.append({"pair": [a.name, b.name], "nodes": [na, nb],
                    "differences": {k: [fa[k], fb[k]] for k in fa if fa[k] != fb.get(k)},
                    "op_count_changes": {k: [oa[k], ob[k]] for k in sorted(set(oa) | set(ob)) if oa[k] != ob[k]}})

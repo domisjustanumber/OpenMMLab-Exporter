@@ -1,4 +1,4 @@
-"""Check the sidecar writer and the fields file (ADR-9KJ9) on a tiny family with two batches."""
+"""Check the sidecar writer and the fields file (ADR-XT22) on a tiny family with two batches."""
 
 import json
 from types import SimpleNamespace
@@ -54,7 +54,7 @@ def test_writer_lists_only_the_published_batch_with_its_conversion(tmp_path) -> 
     assert sidecar["input"]["dtype"] == {"fp32": "float32", "fp16": "float32"}
     assert "score_map" not in size
     text = yaml.dump(sidecar, Dumper=writer._Dumper, sort_keys=False)
-    assert text.startswith('schema_version: "2.0.0-alpha.1"\n')
+    assert text.startswith('schema_version: "2.0.0-alpha.2"\n')
     writer.mark_published(folder, 1)
     assert "batch_conversion" not in writer.build(ADAPTER, FAMILY, folder)["batching"]
 
@@ -83,7 +83,7 @@ def test_each_size_writes_its_own_list_of_unannotated_points() -> None:
 
 
 def test_rtmw_keypoint_block_has_the_face_edges_and_the_overlay() -> None:
-    """ADR-9KJ9 item 5: 65 upstream links + 65 face edges; each overlay part edge is a skeleton edge."""
+    """ADR-XT22 item 5: 65 upstream links + 65 face edges; each overlay part edge is a skeleton edge."""
     block = rtmw.keypoint_block()
     edges = [tuple(e) for e in block["skeletons"][0]["edges"]]
     assert len(edges) == 130 and len(set(edges)) == 130 and edges[:65] == list(rtmw.LINKS)

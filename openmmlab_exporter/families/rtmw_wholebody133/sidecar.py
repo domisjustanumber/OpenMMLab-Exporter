@@ -1,4 +1,4 @@
-"""The family fields of the ``rtmw-wholebody133`` sidecar (ADR-9KJ9). The intake gives the upstream evidence of each value.
+"""The family fields of the ``rtmw-wholebody133`` sidecar (ADR-XT22). The intake gives the upstream evidence of each value.
 
 ``POINT_NAMES`` and ``LINKS`` are ``keypoint_info`` and ``skeleton_info`` of mmpose
 ``configs/_base_/datasets/coco_wholebody.py`` at 5408bc76, in index order. The writer code
@@ -20,7 +20,7 @@ LANDMARK_SCHEMA = "COCO_WholeBody"
 SCORE_FIT = {"dataset": "COCO-WholeBody v1.0", "split": "val", "recipe": "score-map-fit-v1",
              "unannotated_points": []}
 # The method of ADR-SW09. m: decisions/scripts/rtmw_score_map_fit_m.py (ADR-CVN8);
-# l-256 and l-384: decisions/scripts/rtmw_score_map_fit_l.py (ADR-462N).
+# l-256 and l-384: decisions/scripts/rtmw_score_map_fit_l.py (ADR-462N); x-256 and x-384: ADR-XP23.
 SCORE_MAPS = {
     "m": {"method": "logistic", "a": 8.1172, "b": -4.1211,
           "groups": {"body": {"a": 8.6143, "b": -4.357}, "feet": {"a": 8.7898, "b": -3.9829}}},
@@ -29,6 +29,12 @@ SCORE_MAPS = {
     "l-384": {"method": "logistic", "a": 1.1106, "b": -3.1592,
               "groups": {"body": {"a": 1.4181, "b": -4.0782}, "feet": {"a": 1.3327, "b": -3.8126},
                          "left_hand": {"a": 1.0719, "b": -2.7589}}},
+    "x-256": {"method": "logistic", "a": 8.0622, "b": -4.2114,
+              "groups": {"body": {"a": 7.9494, "b": -4.0804}, "feet": {"a": 7.8525, "b": -3.8727},
+                         "right_hand": {"a": 8.7301, "b": -4.9361}}},
+    "x-384": {"method": "logistic", "a": 0.8945, "b": -4.654,
+              "groups": {"body": {"a": 0.863, "b": -4.4286}, "feet": {"a": 1.0681, "b": -5.284},
+                         "right_hand": {"a": 0.9732, "b": -5.547}}},
 }
 
 POINT_NAMES = ['nose', 'left_eye', 'right_eye', 'left_ear', 'right_ear', 'left_shoulder', 'right_shoulder',
@@ -219,13 +225,13 @@ LICENSE = {'model': {'id': 'Apache-2.0', 'url': 'https://github.com/open-mmlab/m
 
 
 # The iBUG 300-W 68-point outlines of dlib v19.24 render_face_detections.h:38-76 (secondary), on
-# face-0 to face-67: (first, last, closed). Exporter choice of ADR-9KJ9 item 5; mmpose has no face link.
+# face-0 to face-67: (first, last, closed). Exporter choice of ADR-XT22 item 5; mmpose has no face link.
 FACE_OUTLINES = [(0, 16, False), (17, 21, False), (22, 26, False), (27, 30, False), (30, 35, True),
                  (36, 41, True), (42, 47, True), (48, 59, True), (60, 67, True)]
 FACE_EDGES = [edge for first, last, closed in FACE_OUTLINES
               for edge in [(f"face-{i}", f"face-{i + 1}") for i in range(first, last)]
               + ([(f"face-{last}", f"face-{first}")] if closed else [])]
-# The overlay parts (ADR-9KJ9 item 5): name, the slice of LINKS, the edge color.
+# The overlay parts (ADR-XT22 item 5): name, the slice of LINKS, the edge color.
 OVERLAY_PARTS = [("body", slice(0, 25), [0, 200, 83]), ("left_hand", slice(25, 45), [0, 130, 200]),
                  ("right_hand", slice(45, 65), [255, 82, 82])]
 FACE_COLOR = [255, 255, 255]  # the color of the face points in the mmpose metainfo

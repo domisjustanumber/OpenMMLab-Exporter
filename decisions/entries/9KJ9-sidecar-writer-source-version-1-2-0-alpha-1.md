@@ -1,6 +1,6 @@
 # 9KJ9 — Sidecar writer with source version 1.2.0-alpha.1 and the unannotated points of a fit
 
-**Status:** accepted, 2026-12-25 (user).
+**Status:** superseded by [XT22](XT22-sidecar-writer-with-format-2-0-0-alpha-2.md), 2026-12-25 (user; no PR).
 
 This entry supersedes [ADR-6HJD](6HJD-sidecar-writer-with-format-2-0-0-alpha-1.md) in full. Items 1 and 8
 change. Item 9 is new. The other items are the kept rules of 6HJD.

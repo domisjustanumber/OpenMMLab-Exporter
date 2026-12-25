@@ -16,3 +16,4 @@ accepted entry uses, or that a later measurement replaces, is in [historical.md]
 | [537T](entries/537T-rtmw-m-graph-final-files-and-parity.md) | `rtmw-wholebody133` `m`: graph facts equal `l-256`; final files pass; parity of `m` and `yolox-person` `m` again | evidence |
 | [462N](entries/462N-rtmw-l-256-and-l-384-score-map-fit.md) | `rtmw-wholebody133` `l-256` and `l-384` score maps, score-map-fit-v1: ECE 0.0071 and 0.0216, fp16 check passes; `l-256` equals SW09 | evidence |
 | [BRB1](entries/BRB1-rtmw-l-sizes-graph-final-files-and-parity.md) | `rtmw-wholebody133` `l-256` and `l-384`: graph against `m` (l-384 shapes only, accepted); final files pass; parity of the three sizes passes | evidence |
+| [XP23](entries/XP23-rtmw-x-and-yolox-sizes-final-files-fits-and-parity.md) | `rtmw-wholebody133` `x-256`, `x-384` and five more `yolox-person` sizes: final files, score maps, parity; no fp16 overflow on the GPU EPs | evidence |

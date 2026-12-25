@@ -1,6 +1,6 @@
 # V01K — skellytracker from GitHub, the third commits of the more-models pass, and the declared format version
 
-**Status:** accepted, 2026-12-25 (user, through the coordinating skellytracker session).
+**Status:** superseded by [01WN](01WN-fourth-commits-of-the-more-models-pass.md), 2026-12-25 (user; no PR).
 
 This entry supersedes [ADR-5HT6](5HT6-second-commits-of-the-more-models-pass.md) in full. The commits of items 1 and 5
 change. The other items are the kept rules of 5HT6.

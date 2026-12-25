@@ -27,18 +27,18 @@ testpaths = ["tools/tests", "tests"]
 pythonpath = ["."]
 
 [tool.uv.sources]
-skellytracker = { git = "https://github.com/domisjustanumber/skellytracker", rev = "c208d0969266b300670f89045cf1acad2871d4b5" }
+skellytracker = { git = "https://github.com/domisjustanumber/skellytracker", rev = "0df92efb1e527a7a25cbc35c26ff3bff08eb5cf5" }
 
 # The declared format version (implementer-guide.md of skellyspecs). tests/test_skellyspecs.py checks it.
 # No suite: skellytracker is the host, and it runs the conformance suites.
 [tool.skellyspecs]
 repository = "https://github.com/domisjustanumber/skellyspecs"
-commit = "f02d7be6d41fcfb64e9e1d94dd5db006d1ab3d35"
+commit = "15cc3498db250c0fc741f2f1a045132730b4a351"
 suite = []
 
 [[tool.skellyspecs.format]]
 id = "model-sidecars"
-writes = "2.0.0-alpha.1"
+writes = "2.0.0-alpha.2"
 written_in = [
     "openmmlab_exporter/sidecar/writer.py",
     "exports/detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133.yaml",

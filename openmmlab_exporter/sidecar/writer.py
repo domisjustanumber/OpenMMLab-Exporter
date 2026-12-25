@@ -1,4 +1,4 @@
-"""Write the sidecar of each family in its folder of the export root (ADR-9KJ9).
+"""Write the sidecar of each family in its folder of the export root (ADR-XT22).
 
     uv run python -m openmmlab_exporter.sidecar.writer <export root> <published batch>
 
@@ -24,7 +24,7 @@ import yaml
 from openmmlab_exporter.families import FAMILIES, package_name
 from openmmlab_exporter.sidecar import SPECS
 
-SCHEMA_VERSION = "2.0.0-alpha.1"  # the current version of model-sidecars in formats.toml of skellyspecs
+SCHEMA_VERSION = "2.0.0-alpha.2"  # the current version of model-sidecars in formats.toml of skellyspecs
 SOURCE = {"name": "openmmlab-exporter", "version": "1.2.0-alpha.1"}
 REFS_TOOL = SPECS / "tools/sidecar_refs.py"
 DTYPES = {onnx.TensorProto.FLOAT: "float32", onnx.TensorProto.FLOAT16: "float16", onnx.TensorProto.UINT8: "uint8"}
@@ -136,5 +136,5 @@ def write(root: Path, batch: int | None = None, score_maps: dict | None = None, 
 
 
 if __name__ == "__main__":
-    for p in write(Path(sys.argv[1]), int(sys.argv[2])):
+    for p in write(Path(sys.argv[1]), int(sys.argv[2]), families=sys.argv[3:] or FAMILIES):
         print(p)

@@ -21,7 +21,7 @@ These entries are `accepted`.
 |---|----------|--------|
 | [0001](entries/0001-decision-log-agents-md-and-private-data.md) | Decision log and its rules; `AGENTS.md` files hold the instructions; `plans/` is local; no private data | accepted |
 | [VV49](entries/VV49-kit-commit-certify-skips-and-frozen-doc-checks.md) | Kit commit of `kit.toml` and the answers to the kit questions; skipped units with certify; secret scan on each PR; frozen sync in the doc checks | accepted |
-| [V01K](entries/V01K-third-commits-of-the-more-models-pass.md) | skellytracker from GitHub at a commit of `dom/more-models`; exact pins; package name, version and folders; declared format version; checkouts of the local tools | accepted |
+| [01WN](entries/01WN-fourth-commits-of-the-more-models-pass.md) | skellytracker from GitHub at a commit of `dom/more-models`; exact pins; package name; folders; declared format `2.0.0-alpha.2`; clones for the tools | accepted |
 | [Z73T](entries/Z73T-export-environment.md) | Export environment: `docker/Dockerfile` (old OpenMMLab stack), local tag `df-<sha12>`, weights mounted from ignored `weights/`; EP packs `cuda` and `trt-rtx` | accepted |
 | [3BPD](entries/3BPD-halpe-val-for-the-halpe26-score-map.md) | The Halpe26 score maps use Halpe val and the Halpe sigmas; neck and hip have no label and are not in the fit | accepted |
 | [4Y72](entries/4Y72-checkpoints-of-the-more-models-sizes.md) | The 21 checkpoints of the more-models sizes with their SHA-256; strict load in the container | accepted |
@@ -30,7 +30,7 @@ These entries are `accepted`.
 | [CD9M](entries/CD9M-yolox-argmax-person-score.md) | `yolox-person`: `scores` `[B, A]` is the person score where `person` is the argmax class, else 0 | accepted |
 | [1MZ7](entries/1MZ7-final-files-fp16-and-lineage.md) | Final files in `exports/` (sidecar layout); fp16: onnxconverter-common 1.16.0 `keep_io_types`, no `value_info`; `lineage.json`; two-export determinism check | accepted |
 | [00EC](entries/00EC-scope-of-the-more-models-pass.md) | Scope: `rtmpose-coco17-body7` and `rtmpose-halpe26` in 7 sizes, all sizes of `rtmw-wholebody133` and `yolox-person`, fp32 and fp16; Docker export stack; sources | accepted |
-| [9KJ9](entries/9KJ9-sidecar-writer-source-version-1-2-0-alpha-1.md) | Sidecar writer, `schema_version` 2.0.0-alpha.1, `source.version` 1.2.0-alpha.1; b3 published; input B; payload `handover/`; rtmw overlay; kept rulings | accepted |
+| [XT22](entries/XT22-sidecar-writer-with-format-2-0-0-alpha-2.md) | Sidecar writer, format 2.0.0-alpha.2, `source.version` 1.2.0-alpha.1; b3 published; input B as hashes; payload; keypoint block; licences; fit record | accepted |
 
 ### Proposed
 
