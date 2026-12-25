@@ -31,6 +31,7 @@ groups:
       - right_small_toe
       - left_heel
       - right_heel
+# The model measures the points head, neck and hip. They have no canonical target, so the mapping does not use them.
 canonical_mapping:
   body:
     nose: nose
