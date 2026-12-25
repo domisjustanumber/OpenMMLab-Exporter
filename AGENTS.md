@@ -87,7 +87,7 @@ Fix the failures of one root cause in one PR.
 - Exceptions by a user ruling: the export environment is the old OpenMMLab stack in an isolated
   Docker container, not Python 3.13.18. You can read the old Docker files on `main-pre-v2` (the
   old `main`), read-only.
-  ([ADR-W1Z7](decisions/entries/W1Z7-rtmw-l-sizes-of-the-old-freemocap-defaults.md))
+  ([ADR-00EC](decisions/entries/00EC-scope-of-the-more-models-pass.md))
 - The licence of this repository is AGPL-3.0-or-later
   ([ADR-7Z65](decisions/entries/7Z65-licence-of-this-repository.md)). It does not cover the kit text, the model
   weights or the dataset images in old commits.
@@ -117,7 +117,7 @@ To repair the index, run `git add --renormalize .` and commit the result by itse
 ## Sidecars
 
 Source: `exporter-guide/sidecars/README.md` of
-https://github.com/domisjustanumber/skellyspecs/tree/ee305d73d8ddfa39a4bfdaf9e1bedae0fe0b721a
+https://github.com/domisjustanumber/skellyspecs/tree/67f41c00f9b8dcc1e49ad597874aa8a43e13ae4c
 Do not change this section here. Copy it again when the source changes.
 
 - Each path below starts at the root of that repository. Read the files on GitHub at one commit, as
