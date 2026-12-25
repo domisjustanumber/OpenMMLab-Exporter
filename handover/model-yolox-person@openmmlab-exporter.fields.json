@@ -3,8 +3,8 @@
   "kind": "model",
   "name": "yolox-person",
   "contributor": "openmmlab-exporter",
-  "source_commit": "8a6f87ab619b9a30be7e3d9519a098f23c92c746",
-  "spec_commit": "0901233bcf57c23a8c957056264ebf3a6115245b",
+  "source_commit": "6dc666d690bc6e815e6431fdcffad590c3442e18",
+  "spec_commit": "15cc3498db250c0fc741f2f1a045132730b4a351",
   "sections": [
     "format.file_layout",
     "format.composition",
@@ -33,7 +33,199 @@
   "no_static_reason": null,
   "external": [
     {
-      "path": "../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b1_fp32.onnx",
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-nano_b1_fp32.onnx",
+      "role": "artifact",
+      "size": "nano",
+      "batch": 1,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-nano_b1_fp16.onnx",
+      "role": "artifact",
+      "size": "nano",
+      "batch": 1,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-nano_b2_fp32.onnx",
+      "role": "artifact",
+      "size": "nano",
+      "batch": 2,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-nano_b2_fp16.onnx",
+      "role": "artifact",
+      "size": "nano",
+      "batch": 2,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-nano_b3_fp32.onnx",
+      "role": "artifact",
+      "size": "nano",
+      "batch": 3,
+      "precision": "fp32",
+      "published": true
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-nano_b3_fp16.onnx",
+      "role": "artifact",
+      "size": "nano",
+      "batch": 3,
+      "precision": "fp16",
+      "published": true
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-nano_b6_fp32.onnx",
+      "role": "artifact",
+      "size": "nano",
+      "batch": 6,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-nano_b6_fp16.onnx",
+      "role": "artifact",
+      "size": "nano",
+      "batch": 6,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-tiny_b1_fp32.onnx",
+      "role": "artifact",
+      "size": "tiny",
+      "batch": 1,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-tiny_b1_fp16.onnx",
+      "role": "artifact",
+      "size": "tiny",
+      "batch": 1,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-tiny_b2_fp32.onnx",
+      "role": "artifact",
+      "size": "tiny",
+      "batch": 2,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-tiny_b2_fp16.onnx",
+      "role": "artifact",
+      "size": "tiny",
+      "batch": 2,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-tiny_b3_fp32.onnx",
+      "role": "artifact",
+      "size": "tiny",
+      "batch": 3,
+      "precision": "fp32",
+      "published": true
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-tiny_b3_fp16.onnx",
+      "role": "artifact",
+      "size": "tiny",
+      "batch": 3,
+      "precision": "fp16",
+      "published": true
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-tiny_b6_fp32.onnx",
+      "role": "artifact",
+      "size": "tiny",
+      "batch": 6,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-tiny_b6_fp16.onnx",
+      "role": "artifact",
+      "size": "tiny",
+      "batch": 6,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-s_b1_fp32.onnx",
+      "role": "artifact",
+      "size": "s",
+      "batch": 1,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-s_b1_fp16.onnx",
+      "role": "artifact",
+      "size": "s",
+      "batch": 1,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-s_b2_fp32.onnx",
+      "role": "artifact",
+      "size": "s",
+      "batch": 2,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-s_b2_fp16.onnx",
+      "role": "artifact",
+      "size": "s",
+      "batch": 2,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-s_b3_fp32.onnx",
+      "role": "artifact",
+      "size": "s",
+      "batch": 3,
+      "precision": "fp32",
+      "published": true
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-s_b3_fp16.onnx",
+      "role": "artifact",
+      "size": "s",
+      "batch": 3,
+      "precision": "fp16",
+      "published": true
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-s_b6_fp32.onnx",
+      "role": "artifact",
+      "size": "s",
+      "batch": 6,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-s_b6_fp16.onnx",
+      "role": "artifact",
+      "size": "s",
+      "batch": 6,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b1_fp32.onnx",
       "role": "artifact",
       "size": "m",
       "batch": 1,
@@ -41,7 +233,7 @@
       "published": false
     },
     {
-      "path": "../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b1_fp16.onnx",
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b1_fp16.onnx",
       "role": "artifact",
       "size": "m",
       "batch": 1,
@@ -49,7 +241,7 @@
       "published": false
     },
     {
-      "path": "../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b2_fp32.onnx",
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b2_fp32.onnx",
       "role": "artifact",
       "size": "m",
       "batch": 2,
@@ -57,7 +249,7 @@
       "published": false
     },
     {
-      "path": "../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b2_fp16.onnx",
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b2_fp16.onnx",
       "role": "artifact",
       "size": "m",
       "batch": 2,
@@ -65,7 +257,7 @@
       "published": false
     },
     {
-      "path": "../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b3_fp32.onnx",
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b3_fp32.onnx",
       "role": "artifact",
       "size": "m",
       "batch": 3,
@@ -73,7 +265,7 @@
       "published": true
     },
     {
-      "path": "../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b3_fp16.onnx",
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b3_fp16.onnx",
       "role": "artifact",
       "size": "m",
       "batch": 3,
@@ -81,7 +273,7 @@
       "published": true
     },
     {
-      "path": "../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b6_fp32.onnx",
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b6_fp32.onnx",
       "role": "artifact",
       "size": "m",
       "batch": 6,
@@ -89,9 +281,137 @@
       "published": false
     },
     {
-      "path": "../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b6_fp16.onnx",
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b6_fp16.onnx",
       "role": "artifact",
       "size": "m",
+      "batch": 6,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-l_b1_fp32.onnx",
+      "role": "artifact",
+      "size": "l",
+      "batch": 1,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-l_b1_fp16.onnx",
+      "role": "artifact",
+      "size": "l",
+      "batch": 1,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-l_b2_fp32.onnx",
+      "role": "artifact",
+      "size": "l",
+      "batch": 2,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-l_b2_fp16.onnx",
+      "role": "artifact",
+      "size": "l",
+      "batch": 2,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-l_b3_fp32.onnx",
+      "role": "artifact",
+      "size": "l",
+      "batch": 3,
+      "precision": "fp32",
+      "published": true
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-l_b3_fp16.onnx",
+      "role": "artifact",
+      "size": "l",
+      "batch": 3,
+      "precision": "fp16",
+      "published": true
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-l_b6_fp32.onnx",
+      "role": "artifact",
+      "size": "l",
+      "batch": 6,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-l_b6_fp16.onnx",
+      "role": "artifact",
+      "size": "l",
+      "batch": 6,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-x_b1_fp32.onnx",
+      "role": "artifact",
+      "size": "x",
+      "batch": 1,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-x_b1_fp16.onnx",
+      "role": "artifact",
+      "size": "x",
+      "batch": 1,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-x_b2_fp32.onnx",
+      "role": "artifact",
+      "size": "x",
+      "batch": 2,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-x_b2_fp16.onnx",
+      "role": "artifact",
+      "size": "x",
+      "batch": 2,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-x_b3_fp32.onnx",
+      "role": "artifact",
+      "size": "x",
+      "batch": 3,
+      "precision": "fp32",
+      "published": true
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-x_b3_fp16.onnx",
+      "role": "artifact",
+      "size": "x",
+      "batch": 3,
+      "precision": "fp16",
+      "published": true
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-x_b6_fp32.onnx",
+      "role": "artifact",
+      "size": "x",
+      "batch": 6,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-x_b6_fp16.onnx",
+      "role": "artifact",
+      "size": "x",
       "batch": 6,
       "precision": "fp16",
       "published": false

@@ -1,6 +1,6 @@
 {
-  "tool": "tools/intake_gate.py batch",
-  "skellytracker_commit": "68c306526e9d379953b96f2cf49449249d572f58",
+  "tool": "skellytracker/tests/repo_tools/intake_gate.py batch",
+  "skellytracker_commit": "0df92efb1e527a7a25cbc35c26ff3bff08eb5cf5",
   "versions": {
     "python": "3.13.18",
     "numpy": "2.5.5",
@@ -16,15 +16,459 @@
   "v0b": {},
   "tuples": [
     {
+      "size": "l",
+      "precision": "fp16",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-l_b3_fp16.onnx",
+        "sha256": "19a428e782c862738a0ed9bd838f168c3a81ff782375f75af58c1ad0709cb47c"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-l_b1_fp16.onnx",
+        "sha256": "b504108c31b2b7f14bd9d1dd31ed52299c3e2810edb3697fa041b6c0bc3134f4"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                1,
+                8400,
+                4
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                1,
+                8400
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                1,
+                8400,
+                4
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                1,
+                8400
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l",
+      "precision": "fp16",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-l_b3_fp16.onnx",
+        "sha256": "19a428e782c862738a0ed9bd838f168c3a81ff782375f75af58c1ad0709cb47c"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-l_b2_fp16.onnx",
+        "sha256": "258fd2b794ee49b6a7ae2c84fd954fab66995b0f85eddd26ec6172a175162ddb"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                2,
+                8400,
+                4
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                2,
+                8400
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                2,
+                8400,
+                4
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                2,
+                8400
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l",
+      "precision": "fp16",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-l_b3_fp16.onnx",
+        "sha256": "19a428e782c862738a0ed9bd838f168c3a81ff782375f75af58c1ad0709cb47c"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-l_b6_fp16.onnx",
+        "sha256": "2c1abc1d995e6e87478c449da22428fbc0bd5a986a247d24f86fa048deea8f44"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                6,
+                8400,
+                4
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                6,
+                8400
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                6,
+                8400,
+                4
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                6,
+                8400
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l",
+      "precision": "fp32",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-l_b3_fp32.onnx",
+        "sha256": "632b269b875155c7acc9d7cb965b4b62e87342a0ba06b6de84305dfbbfe737f7"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-l_b1_fp32.onnx",
+        "sha256": "8c64a896e2c629100e9c9556836b661048044153e3b25438e2b7326e00f1cbed"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                1,
+                8400,
+                4
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                1,
+                8400
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                1,
+                8400,
+                4
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                1,
+                8400
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l",
+      "precision": "fp32",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-l_b3_fp32.onnx",
+        "sha256": "632b269b875155c7acc9d7cb965b4b62e87342a0ba06b6de84305dfbbfe737f7"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-l_b2_fp32.onnx",
+        "sha256": "29f6629140830c101103a057092996c01bb1d30655b461360e059245eebc4c02"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                2,
+                8400,
+                4
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                2,
+                8400
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                2,
+                8400,
+                4
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                2,
+                8400
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l",
+      "precision": "fp32",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-l_b3_fp32.onnx",
+        "sha256": "632b269b875155c7acc9d7cb965b4b62e87342a0ba06b6de84305dfbbfe737f7"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-l_b6_fp32.onnx",
+        "sha256": "b71062db60be54d5c44749dc5d180354297ebe20e4ab00da3d625a77d9ecb5ae"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                6,
+                8400,
+                4
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                6,
+                8400
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                6,
+                8400,
+                4
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                6,
+                8400
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
       "size": "m",
       "precision": "fp16",
       "target": 1,
       "source": {
-        "file": "../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b3_fp16.onnx",
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b3_fp16.onnx",
         "sha256": "1a28b355810ae1e3de973efc5c69addb09349843920452e8b3fdedb4463f13db"
       },
       "native": {
-        "file": "../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b1_fp16.onnx",
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b1_fp16.onnx",
         "sha256": "9ed6754387c8d9b44be6381a9ad20e8e8d6638c6d55a8ca4fd991e9f5aeea4a7"
       },
       "v1_counts": {
@@ -32,30 +476,7 @@
         "outputs": 2
       },
       "v3": {
-        "result": "pass",
-        "summary": {
-          "source_batch": 3,
-          "target_batch": 1,
-          "profile_id": "static-batch-v1",
-          "value_info_dims_updated": [
-            "input",
-            "boxes",
-            "scores"
-          ],
-          "initializer_tensors_updated": [],
-          "constant_tensors_updated": [
-            "/Constant:value",
-            "/Constant_1:value",
-            "/Constant_2:value",
-            "/Constant_3:value",
-            "/Constant_4:value",
-            "/Constant_5:value",
-            "/Constant_6:value",
-            "/Constant_7:value",
-            "/Constant_8:value"
-          ],
-          "metadata_props_updated": []
-        }
+        "result": "pass"
       },
       "v4_counts": {},
       "v5": {
@@ -117,11 +538,11 @@
       "precision": "fp16",
       "target": 2,
       "source": {
-        "file": "../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b3_fp16.onnx",
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b3_fp16.onnx",
         "sha256": "1a28b355810ae1e3de973efc5c69addb09349843920452e8b3fdedb4463f13db"
       },
       "native": {
-        "file": "../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b2_fp16.onnx",
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b2_fp16.onnx",
         "sha256": "2c3a34b1fa3f708ba04923d2a6a97a8ab7f2b54e09e8690a63fbf98ed6367348"
       },
       "v1_counts": {
@@ -129,30 +550,7 @@
         "outputs": 2
       },
       "v3": {
-        "result": "pass",
-        "summary": {
-          "source_batch": 3,
-          "target_batch": 2,
-          "profile_id": "static-batch-v1",
-          "value_info_dims_updated": [
-            "input",
-            "boxes",
-            "scores"
-          ],
-          "initializer_tensors_updated": [],
-          "constant_tensors_updated": [
-            "/Constant:value",
-            "/Constant_1:value",
-            "/Constant_2:value",
-            "/Constant_3:value",
-            "/Constant_4:value",
-            "/Constant_5:value",
-            "/Constant_6:value",
-            "/Constant_7:value",
-            "/Constant_8:value"
-          ],
-          "metadata_props_updated": []
-        }
+        "result": "pass"
       },
       "v4_counts": {},
       "v5": {
@@ -214,11 +612,11 @@
       "precision": "fp16",
       "target": 6,
       "source": {
-        "file": "../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b3_fp16.onnx",
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b3_fp16.onnx",
         "sha256": "1a28b355810ae1e3de973efc5c69addb09349843920452e8b3fdedb4463f13db"
       },
       "native": {
-        "file": "../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b6_fp16.onnx",
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b6_fp16.onnx",
         "sha256": "545b8493b87d7c2da1229a7bc23937527bcb9cc344164f1d80245410396d68f8"
       },
       "v1_counts": {
@@ -226,30 +624,7 @@
         "outputs": 2
       },
       "v3": {
-        "result": "pass",
-        "summary": {
-          "source_batch": 3,
-          "target_batch": 6,
-          "profile_id": "static-batch-v1",
-          "value_info_dims_updated": [
-            "input",
-            "boxes",
-            "scores"
-          ],
-          "initializer_tensors_updated": [],
-          "constant_tensors_updated": [
-            "/Constant:value",
-            "/Constant_1:value",
-            "/Constant_2:value",
-            "/Constant_3:value",
-            "/Constant_4:value",
-            "/Constant_5:value",
-            "/Constant_6:value",
-            "/Constant_7:value",
-            "/Constant_8:value"
-          ],
-          "metadata_props_updated": []
-        }
+        "result": "pass"
       },
       "v4_counts": {},
       "v5": {
@@ -311,11 +686,11 @@
       "precision": "fp32",
       "target": 1,
       "source": {
-        "file": "../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b3_fp32.onnx",
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b3_fp32.onnx",
         "sha256": "4a29c2f0a323d25d6ce5605dc43a1d2cc4a995454872a8a52df143395d059fea"
       },
       "native": {
-        "file": "../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b1_fp32.onnx",
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b1_fp32.onnx",
         "sha256": "87ef12526a971004a1f178dd30121af18e661451648ccb57e146d0123e0f0636"
       },
       "v1_counts": {
@@ -323,30 +698,7 @@
         "outputs": 2
       },
       "v3": {
-        "result": "pass",
-        "summary": {
-          "source_batch": 3,
-          "target_batch": 1,
-          "profile_id": "static-batch-v1",
-          "value_info_dims_updated": [
-            "input",
-            "boxes",
-            "scores"
-          ],
-          "initializer_tensors_updated": [],
-          "constant_tensors_updated": [
-            "/Constant:value",
-            "/Constant_1:value",
-            "/Constant_2:value",
-            "/Constant_3:value",
-            "/Constant_4:value",
-            "/Constant_5:value",
-            "/Constant_6:value",
-            "/Constant_7:value",
-            "/Constant_8:value"
-          ],
-          "metadata_props_updated": []
-        }
+        "result": "pass"
       },
       "v4_counts": {},
       "v5": {
@@ -408,11 +760,11 @@
       "precision": "fp32",
       "target": 2,
       "source": {
-        "file": "../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b3_fp32.onnx",
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b3_fp32.onnx",
         "sha256": "4a29c2f0a323d25d6ce5605dc43a1d2cc4a995454872a8a52df143395d059fea"
       },
       "native": {
-        "file": "../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b2_fp32.onnx",
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b2_fp32.onnx",
         "sha256": "4fa8386acff2a5e4ade76b4a2e3d7745e147ce59a28a020ed51cf321dc8f3396"
       },
       "v1_counts": {
@@ -420,30 +772,7 @@
         "outputs": 2
       },
       "v3": {
-        "result": "pass",
-        "summary": {
-          "source_batch": 3,
-          "target_batch": 2,
-          "profile_id": "static-batch-v1",
-          "value_info_dims_updated": [
-            "input",
-            "boxes",
-            "scores"
-          ],
-          "initializer_tensors_updated": [],
-          "constant_tensors_updated": [
-            "/Constant:value",
-            "/Constant_1:value",
-            "/Constant_2:value",
-            "/Constant_3:value",
-            "/Constant_4:value",
-            "/Constant_5:value",
-            "/Constant_6:value",
-            "/Constant_7:value",
-            "/Constant_8:value"
-          ],
-          "metadata_props_updated": []
-        }
+        "result": "pass"
       },
       "v4_counts": {},
       "v5": {
@@ -505,11 +834,11 @@
       "precision": "fp32",
       "target": 6,
       "source": {
-        "file": "../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b3_fp32.onnx",
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b3_fp32.onnx",
         "sha256": "4a29c2f0a323d25d6ce5605dc43a1d2cc4a995454872a8a52df143395d059fea"
       },
       "native": {
-        "file": "../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b6_fp32.onnx",
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-m_b6_fp32.onnx",
         "sha256": "c36f9773f40ddfe23cb8ae048f57256c974132701d746185253217bda87ea573"
       },
       "v1_counts": {
@@ -517,30 +846,1783 @@
         "outputs": 2
       },
       "v3": {
-        "result": "pass",
-        "summary": {
-          "source_batch": 3,
-          "target_batch": 6,
-          "profile_id": "static-batch-v1",
-          "value_info_dims_updated": [
-            "input",
-            "boxes",
-            "scores"
-          ],
-          "initializer_tensors_updated": [],
-          "constant_tensors_updated": [
-            "/Constant:value",
-            "/Constant_1:value",
-            "/Constant_2:value",
-            "/Constant_3:value",
-            "/Constant_4:value",
-            "/Constant_5:value",
-            "/Constant_6:value",
-            "/Constant_7:value",
-            "/Constant_8:value"
-          ],
-          "metadata_props_updated": []
-        }
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                6,
+                8400,
+                4
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                6,
+                8400
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                6,
+                8400,
+                4
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                6,
+                8400
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "nano",
+      "precision": "fp16",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-nano_b3_fp16.onnx",
+        "sha256": "8d41d1b18dd63a9156e9119b61750e3b761b9cbc4bd8a853a10a873838edd2f3"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-nano_b1_fp16.onnx",
+        "sha256": "a7e36e096357b7d5ddcd40fa3add59ce8826e52ebbc7e3d9ef4d0ff4dfa35edc"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                1,
+                3549,
+                4
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                1,
+                3549
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                1,
+                3549,
+                4
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                1,
+                3549
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "nano",
+      "precision": "fp16",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-nano_b3_fp16.onnx",
+        "sha256": "8d41d1b18dd63a9156e9119b61750e3b761b9cbc4bd8a853a10a873838edd2f3"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-nano_b2_fp16.onnx",
+        "sha256": "da0fb42f2e8773d1afeece3fb378eba2f467e527ab82415838e51c7a9337a07a"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                2,
+                3549,
+                4
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                2,
+                3549
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                2,
+                3549,
+                4
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                2,
+                3549
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "nano",
+      "precision": "fp16",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-nano_b3_fp16.onnx",
+        "sha256": "8d41d1b18dd63a9156e9119b61750e3b761b9cbc4bd8a853a10a873838edd2f3"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-nano_b6_fp16.onnx",
+        "sha256": "a8c566f2bab1f9370e37d4e53563ea34fc19bab8b706f10a1484f2df5adddb0a"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                6,
+                3549,
+                4
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                6,
+                3549
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                6,
+                3549,
+                4
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                6,
+                3549
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "nano",
+      "precision": "fp32",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-nano_b3_fp32.onnx",
+        "sha256": "e61a4e517ec2d18a313e48a060e0bc38b5fcb03bb335ffabf518b8ad63711050"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-nano_b1_fp32.onnx",
+        "sha256": "33f29ee923c69a4177acb4bc76b1bdf6e7fe305429a9d78d2abaaf4cfe5a19f1"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                1,
+                3549,
+                4
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                1,
+                3549
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                1,
+                3549,
+                4
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                1,
+                3549
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "nano",
+      "precision": "fp32",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-nano_b3_fp32.onnx",
+        "sha256": "e61a4e517ec2d18a313e48a060e0bc38b5fcb03bb335ffabf518b8ad63711050"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-nano_b2_fp32.onnx",
+        "sha256": "484204a830723cfc3fbff3abf227f0d6e5c663746086ad5eadef83afea1f7ed3"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                2,
+                3549,
+                4
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                2,
+                3549
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                2,
+                3549,
+                4
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                2,
+                3549
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "nano",
+      "precision": "fp32",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-nano_b3_fp32.onnx",
+        "sha256": "e61a4e517ec2d18a313e48a060e0bc38b5fcb03bb335ffabf518b8ad63711050"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-nano_b6_fp32.onnx",
+        "sha256": "8c9a4a626cce969e33b2cab61d78b5679324b073ea8f813bdcbf758e851a9abd"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                6,
+                3549,
+                4
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                6,
+                3549
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                6,
+                3549,
+                4
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                6,
+                3549
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "s",
+      "precision": "fp16",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-s_b3_fp16.onnx",
+        "sha256": "d41bc3a65e2fc12a4143a39f33a14f99f76817facb521c4ff45967c664ac517b"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-s_b1_fp16.onnx",
+        "sha256": "ed7a0c5ffdb2cb28ca18b31291bd88d7b468c271d28354e19082a606d5302547"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                1,
+                8400,
+                4
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                1,
+                8400
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                1,
+                8400,
+                4
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                1,
+                8400
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "s",
+      "precision": "fp16",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-s_b3_fp16.onnx",
+        "sha256": "d41bc3a65e2fc12a4143a39f33a14f99f76817facb521c4ff45967c664ac517b"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-s_b2_fp16.onnx",
+        "sha256": "ea408feaddadf70eb46e040ef0659c07164cec17f8357e5026d9d9abfb28f0fd"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                2,
+                8400,
+                4
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                2,
+                8400
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                2,
+                8400,
+                4
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                2,
+                8400
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "s",
+      "precision": "fp16",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-s_b3_fp16.onnx",
+        "sha256": "d41bc3a65e2fc12a4143a39f33a14f99f76817facb521c4ff45967c664ac517b"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-s_b6_fp16.onnx",
+        "sha256": "59732dce5161f2b2a31d3c2bd92437a59412336d77c848ab7efa3aec956a14ab"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                6,
+                8400,
+                4
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                6,
+                8400
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                6,
+                8400,
+                4
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                6,
+                8400
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "s",
+      "precision": "fp32",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-s_b3_fp32.onnx",
+        "sha256": "b9810488910b2ade8da26f449b24a6deec6b6ced5c0a2d4a0c92049fe6931d4a"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-s_b1_fp32.onnx",
+        "sha256": "36f860621243bfd64864fda08e255e18197f69bd1e3145bd78386284b4ca268f"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                1,
+                8400,
+                4
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                1,
+                8400
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                1,
+                8400,
+                4
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                1,
+                8400
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "s",
+      "precision": "fp32",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-s_b3_fp32.onnx",
+        "sha256": "b9810488910b2ade8da26f449b24a6deec6b6ced5c0a2d4a0c92049fe6931d4a"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-s_b2_fp32.onnx",
+        "sha256": "37b2b10a6f582cd0a5920b910f4a581578e6e8146a8386b73e63b1e7da5a72e2"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                2,
+                8400,
+                4
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                2,
+                8400
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                2,
+                8400,
+                4
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                2,
+                8400
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "s",
+      "precision": "fp32",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-s_b3_fp32.onnx",
+        "sha256": "b9810488910b2ade8da26f449b24a6deec6b6ced5c0a2d4a0c92049fe6931d4a"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-s_b6_fp32.onnx",
+        "sha256": "7cf333fb00ae42ffcbf2d99baac327b225a273f8cda091c2a747972d376dfa9c"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                6,
+                8400,
+                4
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                6,
+                8400
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                6,
+                8400,
+                4
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                6,
+                8400
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "tiny",
+      "precision": "fp16",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-tiny_b3_fp16.onnx",
+        "sha256": "4b5e04d8d65b778ea47b5e84043d8c446fe307871099d95ae7ef73cd0b1ba0fa"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-tiny_b1_fp16.onnx",
+        "sha256": "45874e25746d53a844bb009221476c6d739e2c072334ef1bcb8c116ee0b4381d"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                1,
+                3549,
+                4
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                1,
+                3549
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                1,
+                3549,
+                4
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                1,
+                3549
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "tiny",
+      "precision": "fp16",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-tiny_b3_fp16.onnx",
+        "sha256": "4b5e04d8d65b778ea47b5e84043d8c446fe307871099d95ae7ef73cd0b1ba0fa"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-tiny_b2_fp16.onnx",
+        "sha256": "fe628be06005b5d6fc75a45351aa2506c0eb184a46208ba887ced16662afc508"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                2,
+                3549,
+                4
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                2,
+                3549
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                2,
+                3549,
+                4
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                2,
+                3549
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "tiny",
+      "precision": "fp16",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-tiny_b3_fp16.onnx",
+        "sha256": "4b5e04d8d65b778ea47b5e84043d8c446fe307871099d95ae7ef73cd0b1ba0fa"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-tiny_b6_fp16.onnx",
+        "sha256": "959d96744351d8e70ccba5bcd2c670260115fb30c1caf0c2aaf95693467a7323"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                6,
+                3549,
+                4
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                6,
+                3549
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                6,
+                3549,
+                4
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                6,
+                3549
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "tiny",
+      "precision": "fp32",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-tiny_b3_fp32.onnx",
+        "sha256": "d1cd702613110cc5b41d30401c0552aab5141716533cd586d1dd258494f59e00"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-tiny_b1_fp32.onnx",
+        "sha256": "45be8dd4633e194d42f12112c9729d4735139d4878dc15657b1e363a23c321c8"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                1,
+                3549,
+                4
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                1,
+                3549
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                1,
+                3549,
+                4
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                1,
+                3549
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "tiny",
+      "precision": "fp32",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-tiny_b3_fp32.onnx",
+        "sha256": "d1cd702613110cc5b41d30401c0552aab5141716533cd586d1dd258494f59e00"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-tiny_b2_fp32.onnx",
+        "sha256": "818ed747d27f4f07c9c4ae652b77a1b6854361432665af2123be69cf699a4149"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                2,
+                3549,
+                4
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                2,
+                3549
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                2,
+                3549,
+                4
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                2,
+                3549
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "tiny",
+      "precision": "fp32",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-tiny_b3_fp32.onnx",
+        "sha256": "d1cd702613110cc5b41d30401c0552aab5141716533cd586d1dd258494f59e00"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-tiny_b6_fp32.onnx",
+        "sha256": "56c56d34506132f31209301ac46588dbc222291cb40b9d0f2c2959613bc65ac0"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                6,
+                3549,
+                4
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                6,
+                3549
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                6,
+                3549,
+                4
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                6,
+                3549
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "x",
+      "precision": "fp16",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-x_b3_fp16.onnx",
+        "sha256": "08eff228461301b4da33a0bb513ad07f552b88153bd4b082b7c4a2b6d07c537a"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-x_b1_fp16.onnx",
+        "sha256": "947ba9cdbf75d17c9e071bd0555307f548110ac596179b1b6d377cd1c6669a1d"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                1,
+                8400,
+                4
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                1,
+                8400
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                1,
+                8400,
+                4
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                1,
+                8400
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "x",
+      "precision": "fp16",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-x_b3_fp16.onnx",
+        "sha256": "08eff228461301b4da33a0bb513ad07f552b88153bd4b082b7c4a2b6d07c537a"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-x_b2_fp16.onnx",
+        "sha256": "92e72030077464baa9f09579a41cf2634480ccbd1079cdcefe7895853b8b67f8"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                2,
+                8400,
+                4
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                2,
+                8400
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                2,
+                8400,
+                4
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                2,
+                8400
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "x",
+      "precision": "fp16",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-x_b3_fp16.onnx",
+        "sha256": "08eff228461301b4da33a0bb513ad07f552b88153bd4b082b7c4a2b6d07c537a"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-x_b6_fp16.onnx",
+        "sha256": "e4d6ad29958746e217b5dbf003e1253511e390587854f0e92963d95198925f68"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                6,
+                8400,
+                4
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                6,
+                8400
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                6,
+                8400,
+                4
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                6,
+                8400
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "x",
+      "precision": "fp32",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-x_b3_fp32.onnx",
+        "sha256": "cde3a3ef4ebd01e833235d3110d2024e71eda010baf72428b756dec068151960"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-x_b1_fp32.onnx",
+        "sha256": "7324aac105de223a385bbcd4edff1a038394058c6b990ad805ecaa38500b9fbd"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                1,
+                8400,
+                4
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                1,
+                8400
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                1,
+                8400,
+                4
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                1,
+                8400
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "x",
+      "precision": "fp32",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-x_b3_fp32.onnx",
+        "sha256": "cde3a3ef4ebd01e833235d3110d2024e71eda010baf72428b756dec068151960"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-x_b2_fp32.onnx",
+        "sha256": "832d35b8d7262255ab8506b877bb6e8b8198a54c8506b407bd9fd1c0eba9986a"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                2,
+                8400,
+                4
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                2,
+                8400
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "boxes": {
+              "shape": [
+                2,
+                8400,
+                4
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "scores": {
+              "shape": [
+                2,
+                8400
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "x",
+      "precision": "fp32",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-x_b3_fp32.onnx",
+        "sha256": "cde3a3ef4ebd01e833235d3110d2024e71eda010baf72428b756dec068151960"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/object_detectors/yolox-person/yolox-person-x_b6_fp32.onnx",
+        "sha256": "1dd9379ffc5b359d1dc76d006a74d057f45abd255a97e455ddc9baa972eafa5a"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
       },
       "v4_counts": {},
       "v5": {

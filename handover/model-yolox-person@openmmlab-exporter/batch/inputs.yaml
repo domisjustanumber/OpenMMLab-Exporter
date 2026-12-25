@@ -1,0 +1,11 @@
+script:
+  repository: https://github.com/domisjustanumber/OpenMMLab-Exporter
+  path: openmmlab_exporter/sidecar/inputs.py
+  commit: 6dc666d690bc6e815e6431fdcffad590c3442e18
+sha256:
+  nano.npy: e88fd39552dfb187427e5bb7812cda6c402d0accdb745a0bb0cc6dd263fc0e81
+  tiny.npy: e88fd39552dfb187427e5bb7812cda6c402d0accdb745a0bb0cc6dd263fc0e81
+  s.npy: 532d1de27a34050cd276fd4390ab01a5dee28ad2c6d8fd167fc6097155cd77e5
+  m.npy: 532d1de27a34050cd276fd4390ab01a5dee28ad2c6d8fd167fc6097155cd77e5
+  l.npy: 532d1de27a34050cd276fd4390ab01a5dee28ad2c6d8fd167fc6097155cd77e5
+  x.npy: 532d1de27a34050cd276fd4390ab01a5dee28ad2c6d8fd167fc6097155cd77e5
