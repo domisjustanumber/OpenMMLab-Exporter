@@ -2,7 +2,7 @@
 schema_version: "2.0.0-alpha.1"
 source:
   name: openmmlab-exporter
-  version: 1.1.1-alpha.1
+  version: 1.2.0-alpha.1
 model_id: rtmw-wholebody133
 display_name: RTMW WholeBody
 role:
@@ -895,6 +895,7 @@ sizes:
         dataset: COCO-WholeBody v1.0
         split: val
         recipe: score-map-fit-v1
+        unannotated_points: []
   l-256:
     input:
       shape:
@@ -936,6 +937,7 @@ sizes:
         dataset: COCO-WholeBody v1.0
         split: val
         recipe: score-map-fit-v1
+        unannotated_points: []
   l-384:
     input:
       shape:
@@ -980,3 +982,4 @@ sizes:
         dataset: COCO-WholeBody v1.0
         split: val
         recipe: score-map-fit-v1
+        unannotated_points: []

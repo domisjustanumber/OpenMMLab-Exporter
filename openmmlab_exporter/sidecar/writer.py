@@ -1,4 +1,4 @@
-"""Write the sidecar of each family in its folder of the export root (ADR-6HJD).
+"""Write the sidecar of each family in its folder of the export root (ADR-9KJ9).
 
     uv run python -m openmmlab_exporter.sidecar.writer <export root> <published batch>
 
@@ -25,7 +25,7 @@ from openmmlab_exporter.families import FAMILIES, package_name
 from openmmlab_exporter.sidecar import SPECS
 
 SCHEMA_VERSION = "2.0.0-alpha.1"  # the current version of model-sidecars in formats.toml of skellyspecs
-SOURCE = {"name": "openmmlab-exporter", "version": "1.1.1-alpha.1"}
+SOURCE = {"name": "openmmlab-exporter", "version": "1.2.0-alpha.1"}
 REFS_TOOL = SPECS / "tools/sidecar_refs.py"
 DTYPES = {onnx.TensorProto.FLOAT: "float32", onnx.TensorProto.FLOAT16: "float16", onnx.TensorProto.UINT8: "uint8"}
 

@@ -1,6 +1,6 @@
 # 6HJD — Sidecar writer with format version 2.0.0-alpha.1
 
-**Status:** accepted, 2026-12-23 (user).
+**Status:** superseded by [9KJ9](9KJ9-sidecar-writer-source-version-1-2-0-alpha-1.md), 2026-12-25 (user; no PR).
 
 This entry supersedes [ADR-6RNS](6RNS-sidecar-writer-source-version-1-1-0.md) in full. Item 1
 changes: `schema_version` is `2.0.0-alpha.1` and `source.version` is `1.1.1-alpha.1`. The other items are the

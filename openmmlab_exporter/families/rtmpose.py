@@ -14,7 +14,7 @@ COCO_PRETRAINING = _RTMW_DATA["COCO 2017 (person keypoints)"]
 def license_block(*coco: dict) -> dict:
     """The license block of the "body7" checkpoints: ``coco`` has the COCO records, the other six datasets are the same.
 
-    The license pages were read on 2026-11-06 for RTMW (ADR-6HJD item 8). The backbone started from a body7
+    The license pages were read on 2026-11-06 for RTMW (ADR-9KJ9 item 8). The backbone started from a body7
     CSPNeXt checkpoint, and that one from ImageNet-1k.
     """
     names = ("AI Challenger (human keypoint)", "CrowdPose", "MPII Human Pose", "sub-JHMDB", "Halpe-FullBody", "PoseTrack18")
@@ -27,7 +27,7 @@ COCO_WHOLEBODY = _RTMW_DATA["COCO-WholeBody"]
 
 
 def keypoint_block(landmark_schema: str, point_names: list, links: list) -> dict:
-    """The ``keypoint`` block: top-down SimCC, the upstream links, and the RTMW body colors (ADR-6HJD item 5)."""
+    """The ``keypoint`` block: top-down SimCC, the upstream links, and the RTMW body colors (ADR-9KJ9 item 5)."""
     return {
         "estimator_type": "top_down",
         "geometry": "2d",

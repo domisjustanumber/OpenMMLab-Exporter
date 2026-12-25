@@ -302,7 +302,7 @@ wheels = [
 
 [[package]]
 name = "openmmlab-exporter"
-version = "1.1.1a1"
+version = "1.2.0a1"
 source = { virtual = "." }
 dependencies = [
     { name = "numpy" },
@@ -324,7 +324,7 @@ requires-dist = [
     { name = "onnx", specifier = "==1.22.0" },
     { name = "onnxconverter-common", specifier = "==1.16.0" },
     { name = "pyyaml", specifier = "==6.0.3" },
-    { name = "skellytracker", git = "https://github.com/domisjustanumber/skellytracker?rev=a5e46ff45bd73869909d4b44314b274983e1d812" },
+    { name = "skellytracker", git = "https://github.com/domisjustanumber/skellytracker?rev=c208d0969266b300670f89045cf1acad2871d4b5" },
 ]
 
 [package.metadata.requires-dev]
@@ -569,7 +569,7 @@ wheels = [
 [[package]]
 name = "skellytracker"
 version = "2024.9.1019"
-source = { git = "https://github.com/domisjustanumber/skellytracker?rev=a5e46ff45bd73869909d4b44314b274983e1d812#a5e46ff45bd73869909d4b44314b274983e1d812" }
+source = { git = "https://github.com/domisjustanumber/skellytracker?rev=c208d0969266b300670f89045cf1acad2871d4b5#c208d0969266b300670f89045cf1acad2871d4b5" }
 dependencies = [
     { name = "beartype" },
     { name = "filelock" },

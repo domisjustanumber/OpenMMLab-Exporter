@@ -7,7 +7,7 @@
 
 [project]
 name = "openmmlab-exporter"
-version = "1.1.1-alpha.1"
+version = "1.2.0-alpha.1"
 requires-python = "==3.13.18"
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
@@ -27,13 +27,13 @@ testpaths = ["tools/tests", "tests"]
 pythonpath = ["."]
 
 [tool.uv.sources]
-skellytracker = { git = "https://github.com/domisjustanumber/skellytracker", rev = "a5e46ff45bd73869909d4b44314b274983e1d812" }
+skellytracker = { git = "https://github.com/domisjustanumber/skellytracker", rev = "c208d0969266b300670f89045cf1acad2871d4b5" }
 
 # The declared format version (implementer-guide.md of skellyspecs). tests/test_skellyspecs.py checks it.
 # No suite: skellytracker is the host, and it runs the conformance suites.
 [tool.skellyspecs]
 repository = "https://github.com/domisjustanumber/skellyspecs"
-commit = "67f41c00f9b8dcc1e49ad597874aa8a43e13ae4c"
+commit = "f02d7be6d41fcfb64e9e1d94dd5db006d1ab3d35"
 suite = []
 
 [[tool.skellyspecs.format]]
