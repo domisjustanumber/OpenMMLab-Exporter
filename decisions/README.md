@@ -23,6 +23,7 @@ These entries are `accepted`.
 | [VV49](entries/VV49-kit-commit-certify-skips-and-frozen-doc-checks.md) | Kit commit of `kit.toml` and the answers to the kit questions; skipped units with certify; secret scan on each PR; frozen sync in the doc checks | accepted |
 | [5HT6](entries/5HT6-second-commits-of-the-more-models-pass.md) | skellytracker from GitHub at a commit of `dom/more-models`; exact pins; package name, version and folders; declared format version; checkouts of the local tools | accepted |
 | [Z73T](entries/Z73T-export-environment.md) | Export environment: `docker/Dockerfile` (old OpenMMLab stack), local tag `df-<sha12>`, weights mounted from ignored `weights/`; EP packs `cuda` and `trt-rtx` | accepted |
+| [3BPD](entries/3BPD-halpe-val-for-the-halpe26-score-map.md) | The Halpe26 score maps use Halpe val and the Halpe sigmas; neck and hip have no label and are not in the fit | accepted |
 | [4Y72](entries/4Y72-checkpoints-of-the-more-models-sizes.md) | The 21 checkpoints of the more-models sizes with their SHA-256; strict load in the container | accepted |
 | [T1VK](entries/T1VK-source-of-yolox-person.md) | Source of `yolox-person` `m`: mmdet 3.3.0 with the mmpose HumanArt config and checkpoint, `inference_detector` as reference | accepted |
 | [NE8G](entries/NE8G-yolox-constant-priors.md) | `yolox-person`: the prior grid is a constant buffer of the static input size; the fp16 file loads with no Cast repair | accepted |
