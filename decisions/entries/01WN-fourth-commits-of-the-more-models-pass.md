@@ -1,6 +1,6 @@
 # 01WN — skellytracker from GitHub, the fourth commits of the more-models pass, and the declared format version
 
-**Status:** accepted, 2026-12-25 (user, through the coordinating skellytracker session).
+**Status:** superseded by [30H0](30H0-final-commits-of-the-more-models-pass.md), 2026-12-25 (user; no PR).
 
 This entry supersedes [ADR-V01K](V01K-third-commits-of-the-more-models-pass.md) in full. Items 1, 5, 6 and 7
 change. The other items are the kept rules of V01K.

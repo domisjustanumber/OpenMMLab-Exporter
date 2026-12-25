@@ -324,7 +324,7 @@ requires-dist = [
     { name = "onnx", specifier = "==1.22.0" },
     { name = "onnxconverter-common", specifier = "==1.16.0" },
     { name = "pyyaml", specifier = "==6.0.3" },
-    { name = "skellytracker", git = "https://github.com/domisjustanumber/skellytracker?rev=0df92efb1e527a7a25cbc35c26ff3bff08eb5cf5" },
+    { name = "skellytracker", git = "https://github.com/domisjustanumber/skellytracker?rev=e204e79634c0d425eaf224f480667b21955d4b88" },
 ]
 
 [package.metadata.requires-dev]
@@ -569,7 +569,7 @@ wheels = [
 [[package]]
 name = "skellytracker"
 version = "2024.9.1019"
-source = { git = "https://github.com/domisjustanumber/skellytracker?rev=0df92efb1e527a7a25cbc35c26ff3bff08eb5cf5#0df92efb1e527a7a25cbc35c26ff3bff08eb5cf5" }
+source = { git = "https://github.com/domisjustanumber/skellytracker?rev=e204e79634c0d425eaf224f480667b21955d4b88#e204e79634c0d425eaf224f480667b21955d4b88" }
 dependencies = [
     { name = "beartype" },
     { name = "filelock" },
