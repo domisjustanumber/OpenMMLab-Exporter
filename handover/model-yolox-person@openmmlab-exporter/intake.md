@@ -1,7 +1,7 @@
 # Model intake: yolox-person
 
 This intake follows the template `model-sidecars/templates/model-intake.md` of skellyspecs
-`681c97355c31161292aee368de66e92bbebe38a7`. The instruction text of the template is not copied.
+`284513f321ea705b20a228169d43e38cb965f4a0`. The instruction text of the template is not copied.
 Each table and each pre-filled row of the template is here, in the template order.
 
 **Notation of this intake.** Each upstream citation is a GitHub permalink at the full SHA of the
@@ -53,11 +53,11 @@ byte-equal to the files of the landed version. `source.version` is `1.2.0-alpha.
 | Model (`model_id`) | `yolox-person` |
 | Sizes | `nano`, `tiny` (input 416 x 416); `s`, `m`, `l`, `x` (input 640 x 640) |
 | Exporter repo | OpenMMLab-Exporter (`https://github.com/domisjustanumber/OpenMMLab-Exporter`), branch `dom/more-models` |
-| Exporter commit (`git rev-parse HEAD` in the exporter repo, or `none (no git repo)`) | `54940cc8991d3e7b7f43f84accdd1a511e4a8870` (the code, the sidecar values and the check scripts). A later commit adds the results (OpenMMLab-Exporter ADR-XWZ1) and the payload; the field `source_commit` of the fields file names the commit of this row. |
+| Exporter commit (`git rev-parse HEAD` in the exporter repo, or `none (no git repo)`) | `9e48a68fd1b6a3a451c195b837813f74e7c5d879`: the check scripts of the final runs. In the code of the family, only comments changed after `54940cc8991d3e7b7f43f84accdd1a511e4a8870`, the commit of the permalinks. The sidecar and the ONNX files did not change. A later commit adds the results (OpenMMLab-Exporter ADR-BF7B) and the payload; the field `source_commit` of the fields file names the commit of this row. |
 | Upstream library and version | mmdet 3.3.0 (inference code), with mmcv 2.1.0 and mmengine 0.10.3, in the export image `df-626f75c0e9cd` (torch 2.0.0, OpenCV 4.5.4, Python 3.8). The config and the checkpoint come from mmpose 1.3.2. |
 | Upstream config (file path, and upstream commit or release) | mmpose `projects/rtmpose/yolox/humanart/yolox_<size>_8xb8-300e_humanart.py` at `5408bc76f5b848cf925a0d1857899011d8c5b497` (`v1.3.2`). Checkpoints: `nano` `yolox_nano_8xb8-300e_humanart-40f6f0d0.pth`, SHA-256 `40f6f0d0845b5e27c2235cbea7d47e585bac99147ebd627e4bf60295da361e7c`; `tiny` `yolox_tiny_8xb8-300e_humanart-6f3252f9.pth`, SHA-256 `6f3252f99ed04e36ff53ad080672e057a0737b12932f5abf656bc1f837fd094a`; `s` `yolox_s_8xb8-300e_humanart-3ef259a7.pth`, SHA-256 `3ef259a7eecc303c128b597822db4877952c262233f3e757614c8c87ab46ff0d`; `m` `yolox_m_8xb8-300e_humanart-c2c7a14a.pth`, SHA-256 `c2c7a14a6ab8bf4d843996c446e0aedba775f89c55be6d641ff9d209d2027bd4`; `l` `yolox_l_8xb8-300e_humanart-ce1d7a62.pth`, SHA-256 `ce1d7a6206412626347e14c74a7bcd90aa0f82594e627c02622820ce8503464d`; `x` `yolox_x_8xb8-300e_humanart-a39d44ed.pth`, SHA-256 `a39d44ed1e9cfb429e675d85c400fdb2bdcb05ca411c6c7bee37297975735d30` (OpenMMLab-Exporter ADR-T1VK, ADR-4Y72). |
-| skellyspecs commit of the spec text that you read | `681c97355c31161292aee368de66e92bbebe38a7` |
-| skellytracker commit of the package that you ran | `e204e79634c0d425eaf224f480667b21955d4b88` (a git source with this commit in `pyproject.toml`; OpenMMLab-Exporter ADR-30H0) |
+| skellyspecs commit of the spec text that you read | `284513f321ea705b20a228169d43e38cb965f4a0` |
+| skellytracker commit of the package that you ran | `6b0d709c91228293570096d5dd057f36780fe4b0` (a git source with this commit in `pyproject.toml`; OpenMMLab-Exporter ADR-TA7S) |
 | Spec version that you read | `2.0.0`, the open target. The sidecar format version is `2.0.0-alpha.2` |
 | Date | 2026-12-25 |
 
@@ -183,7 +183,7 @@ outputs and the op counts. The batch-conversion check read the b1, b2 and b6 fil
 | D1b | Semantic of output `scores` (added row) | The person score of each prior (rows G10, D6). Its shape is the shape of `boxes` without the last dim. | `common.outputs`, `post.object.outputs` | `semantic: scores`; `object.decode.scores_output: scores` | `exact` | none |
 | D2 | Fields of a detection row and box format | `_bbox_decode` returns `[tl_x, tl_y, br_x, br_y]` ([L343-L349](https://github.com/open-mmlab/mmdetection/blob/44ebd17b145c2372c4b700bfb9cb20dbd28ab64a/mmdet/models/dense_heads/yolox_head.py#L343-L349)). | `post.object.outputs`, `post.object.decode` | no `fields` (a `boxes` output); `box_format: xyxy` | `exact` | none |
 | D3 | Box space | `xys = bbox_preds[..., :2] * stride + prior`, `whs = exp(...) * stride` ([L340-L341](https://github.com/open-mmlab/mmdetection/blob/44ebd17b145c2372c4b700bfb9cb20dbd28ab64a/mmdet/models/dense_heads/yolox_head.py#L340-L341)), priors with `offset=0` ([L131](https://github.com/open-mmlab/mmdetection/blob/44ebd17b145c2372c4b700bfb9cb20dbd28ab64a/mmdet/models/dense_heads/yolox_head.py#L131)): pixels of the model input. | `post.object.decode`, `post.unprojection` | `box_space: pixel` | `exact` | none |
-| D4 | Selection | No NMS in the graph (row G9). The upstream runs `batched_nms(bboxes, scores, labels, cfg.nms)` ([L391-L396](https://github.com/open-mmlab/mmdetection/blob/44ebd17b145c2372c4b700bfb9cb20dbd28ab64a/mmdet/models/dense_heads/yolox_head.py#L391-L396)) with `nms=dict(type='nms', iou_threshold=0.65)` ([L70](https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/projects/rtmpose/yolox/humanart/yolox_s_8xb8-300e_humanart.py#L70)), per class ([L216-L295](https://github.com/open-mmlab/mmcv/blob/57c4e25e06e2d4f8a9357c84bcd24089a284dc88/mmcv/ops/nms.py#L216-L295)). | `post.object.decode`, `post.object.selection.nms` | `selection: nms`; `nms.class_agnostic: false` | `exact` | none. The sidecar has no class source, so per-class NMS and class-agnostic NMS are equal. |
+| D4 | Selection | No NMS in the graph (row G9). The upstream runs `batched_nms(bboxes, scores, labels, cfg.nms)` ([L391-L396](https://github.com/open-mmlab/mmdetection/blob/44ebd17b145c2372c4b700bfb9cb20dbd28ab64a/mmdet/models/dense_heads/yolox_head.py#L391-L396)) with `nms=dict(type='nms', iou_threshold=0.65)` ([L70](https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/projects/rtmpose/yolox/humanart/yolox_s_8xb8-300e_humanart.py#L70)), per class ([L216-L295](https://github.com/open-mmlab/mmcv/blob/57c4e25e06e2d4f8a9357c84bcd24089a284dc88/mmcv/ops/nms.py#L216-L295)). | `post.object.decode`, `post.object.selection.nms` | `selection: nms`; `nms.class_agnostic: false`; `nms.method` omitted: the default is `hard` | `exact` | none. The sidecar has no class source, so per-class NMS and class-agnostic NMS are equal. The upstream drops the rows that overlap, and it merges no box: this is `hard`. |
 | D4a | NMS coordinate space and IoU form (added row) | The upstream runs the NMS on boxes in source pixels, after the division by `scale_factor` ([L386-L389](https://github.com/open-mmlab/mmdetection/blob/44ebd17b145c2372c4b700bfb9cb20dbd28ab64a/mmdet/models/dense_heads/yolox_head.py#L386-L389)); the CPU kernel suppresses when `inter / union > threshold`; `offset=0` ([L77-L82](https://github.com/open-mmlab/mmcv/blob/57c4e25e06e2d4f8a9357c84bcd24089a284dc88/mmcv/ops/nms.py#L77-L82)). | `post.object.selection.nms` | NMS in model-input pixels, IoU `> 0.65`, no +1 | `exact` | none in exact arithmetic. With `pad_position: top_left`, the map to source pixels scales each axis by a positive factor with no offset, so each IoU stays the same. In float32, the two IoU values can differ in the last bits. Parity: equal row counts on each image. |
 | D5 | Score activation | `sigmoid()` of the class scores and of the objectness ([L298-L300](https://github.com/open-mmlab/mmdetection/blob/44ebd17b145c2372c4b700bfb9cb20dbd28ab64a/mmdet/models/dense_heads/yolox_head.py#L298-L300)) is in the graph (`/Sigmoid`, `/Sigmoid_1`, row G10). | `post.object.decode` | not used (`scores` is already a probability) | `exact` | none |
 | D6 | Score source and class source | Upstream: `max_scores, labels = torch.max(sigmoid(cls), 1)`, score `max_scores * sigmoid(obj)` ([L307-L313](https://github.com/open-mmlab/mmdetection/blob/44ebd17b145c2372c4b700bfb9cb20dbd28ab64a/mmdet/models/dense_heads/yolox_head.py#L307-L313)). Graph: the person score where the argmax is 0, else 0 (row G10). For a prior with the upstream label 0, the graph score is the upstream score. | `post.object.decode` | `scores_output: scores`; no `score_field`, no `class_field`, no `class_logits_output` | `exact` | none. A score 0 never passes `nms.score_threshold` 0.01. On a tie of class 0 with another class, the ONNX `ArgMax` gives class 0, and `torch.max` does not promise an index; the score value is the same (ADR-CD9M). |
@@ -234,7 +234,7 @@ outputs and the op counts. The batch-conversion check read the b1, b2 and b6 fil
 | Y3 | Each size contains only the size fields | `writer.py` `build`. | `common.sizes_and_artifacts` | `input.shape`, `input.resize.target_size`, `onnx` | `exact` | none |
 | Y4 | No `null` values | `writer.py` writes no `null`; `published` refuses a `null` lineage value. | `format.composition` | no `null` | `exact` | none |
 | Y5 | `$ref` paths | The sidecar has no `$ref` and no `base`. | `format.composition` | no `$ref` | `exact` | none |
-| Y6 | Each key is a spec key | `load_sidecar` of skellytracker `e204e796` (its typed model forbids an undeclared key) loads the sidecar. | `format.composition` | spec keys only | `exact` | none |
+| Y6 | Each key is a spec key | `load_sidecar` of skellytracker `6b0d709c` (its typed model forbids an undeclared key) loads the sidecar. | `format.composition` | spec keys only | `exact` | none |
 | Y7 | `source`, `sha256`, UTF-8 without BOM, LF | `writer.py`: `SOURCE`, the SHA-256 of each file, UTF-8, LF; then `sidecar_refs.py --write` and `--check` of skellyspecs. | `common.identity`, `format.composition`, `common.sizes_and_artifacts` | `source: {name: openmmlab-exporter, version: 1.2.0-alpha.1}`; `sha256` on each `filename` | `exact` | none |
 
 ### Path in the storage layout
@@ -268,12 +268,12 @@ outputs and the op counts. The batch-conversion check read the b1, b2 and b6 fil
 ## Validation checklist
 
 `load_sidecar` of `skellytracker/core/model_spec/loader.py`, at skellytracker
-`e204e79634c0d425eaf224f480667b21955d4b88`, loads the sidecar with
+`6b0d709c91228293570096d5dd057f36780fe4b0`, loads the sidecar with
 `schema_version: "2.0.0-alpha.2"` (2026-12-25). "Package" below means this load.
 
 | Group | Rule ID | Result | How checked |
 |---|---|---|---|
-| Identity and composition | `V-format.versioning-1`, `V-format.versioning-2`, `V-format.composition-1` to `V-format.composition-6`, `V-common.identity-1`, `V-common.identity-7`, `V-common.identity-8` | pass (`V-format.versioning-2`: `n/a until a final release loads the target`) | package; `sidecar_refs.py --check` of skellyspecs `681c9735` |
+| Identity and composition | `V-format.versioning-1`, `V-format.versioning-2`, `V-format.composition-1` to `V-format.composition-6`, `V-common.identity-1`, `V-common.identity-7`, `V-common.identity-8` | pass (`V-format.versioning-2`: `n/a until a final release loads the target`) | package; `sidecar_refs.py --check` of skellyspecs `284513f3` |
 | License | `V-common.license-1` to `V-common.license-7` | pass | by hand, rows LC1 to LC6 |
 | Sizes and artifacts | `V-common.sizes_and_artifacts-3`, `-8`, `-10`, `-12`, `V-common.batch_conversion-1` to `-3` | pass | package; `intake_gate.py batch` |
 | Input, resize, normalization | `V-common.input-1`, `V-pre.resize.letterbox-1`, `V-pre.resize.interpolation-1`, `V-pre.resize.interpolation-2` | pass | package |
@@ -286,13 +286,13 @@ outputs and the op counts. The batch-conversion check read the b1, b2 and b6 fil
 
 | Check | Script or command (path and commit) | Result |
 |---|---|---|
-| Sidecar writer tests | `uv run pytest tests/test_sidecar_writer.py` at `54940cc` | pass |
+| Sidecar writer tests | `uv run pytest tests/test_sidecar_writer.py` at `9e48a68` | pass |
 | Reference hashes | `sidecar_refs.py --write` and `--check` (run by the writer) | pass |
 | Package load and inference | `create_detector("yolox-person@openmmlab-exporter", user_root="exports")` in the parity run | pass |
 
 ## Parity proof
 
-The ONNX host is the skellytracker package (commit `e204e796`). The exporter has no host
+The ONNX host is the skellytracker package (commit `6b0d709c`). The exporter has no host
 implementation, and this bundle has no `vector-runs.yaml` (skellyspecs ADR-GNN5).
 
 **Host implementation of each section.**
@@ -301,15 +301,18 @@ implementation, and this bundle has no `vector-runs.yaml` (skellyspecs ADR-GNN5)
 |---|---|---|---|
 | each section of the manifest | none: the skellytracker package (`create_detector`, `preprocess_image`) | no vectors (no exporter host code) | none exists in the exporter |
 
-**Parity result.** The full results are OpenMMLab-Exporter ADR-XWZ1 and ADR-XP23. The run covers each size and each precision,
+**Parity result.** The final run is OpenMMLab-Exporter ADR-BF7B. The earlier results, with the same values, are OpenMMLab-Exporter ADR-XWZ1 and ADR-XP23. The run covers each size and each precision,
 and `parity/` holds one array file for each.
 
 | Item | Value |
 |---|---|
 | Gates, set before the run, their source, and pass gate or control | Preprocessed input: max abs difference 0 for each image (pass gate; Parity step 4). Final boxes and scores: the check of step 3 of "The gate on the reference files", with `final_limit` = the export error in the final quantity (the upstream decode of the ONNX outputs on the upstream tensors against the upstream finals; box in model-input pixels, scaled to source pixels for each image) (pass gate). `raw_limit`: boxes 0.05 and scores 0.0001 (fp32), 1.0 and 0.002 (fp16) (parity.md defaults). A draft run used `final_limit` = the raw export error and failed fp16 on one image by an NMS winner change; ADR-537T records the replaced gate. |
 | Test images, and the branch that each image runs | The 13 images of the standard parity set (`stop_gap: true`): upscale (612 and 320 px), portrait and landscape, odd pad gaps (427, 181), two images with no person, many persons. 4 made images (`cv2.resize`, `INTER_AREA`; `pixels_sha256` in `parity.yaml`): downscale with a fraction below 0.5 (`1001x751`, 480.1598), above 0.5 (`1001x669`, 427.7323), upscale with a fraction of exactly 0.5 (`256x101`, 252.5). At 416, no one of these reaches the fraction 0.5, so the set has one more: `256x100` (162.5). |
-| Branches that no real image reaches | A score exactly equal to `nms.score_threshold`, an NMS tie and a NaN: the package tests of skellytracker `e204e796`. |
+| Branches that no real image reaches | A score exactly equal to `nms.score_threshold`, an NMS tie and a NaN: the package tests of skellytracker `6b0d709c`. |
 | Upstream reference | mmdet 3.3.0, the config of each size (row Header), the test pipeline (with `mmdet.LoadImageFromNDArray`) and `model.predict` on the CPU, [`parity_upstream.py`](https://github.com/domisjustanumber/OpenMMLab-Exporter/blob/54940cc8991d3e7b7f43f84accdd1a511e4a8870/decisions/scripts/parity_upstream.py) `infer` |
+| Reference on the input tensor | none: the upstream gets the image |
+| Channel order and normalization check, with a reference on the input tensor | not applicable |
+| Difference from the full chain of the upstream, with a reference on the input tensor | not applicable |
 | Export error | Raw outputs on the candidate rows: `nano` 0.000458 px and 1.29e-05 (fp32), 0.499 px and 0.00621 (fp16); `tiny` 0.000259 px and 9.15e-06 (fp32), 0.376 px and 0.012 (fp16); `s` 0.000732 px and 7e-06 (fp32), 0.78 px and 0.00986 (fp16); `m` 0.000671 px and 9.3e-06 (fp32), 0.623 px and 0.015 (fp16); `l` 0.000885 px and 2.28e-05 (fp32), 0.765 px and 0.00528 (fp16); `x` 0.000488 px and 7.75e-06 (fp32), 0.749 px and 0.00516 (fp16). Final quantity, box in model-input px: `nano` 0.000338 px and 2.98e-07 (fp32), 0.262 px and 0.000257 (fp16); `tiny` 0.000107 px and 5.36e-07 (fp32), 0.263 px and 0.000236 (fp16); `s` 0.000488 px and 4.17e-07 (fp32), 2.4 px and 0.000419 (fp16); `m` 0.000519 px and 4.77e-07 (fp32), 2.76 px and 0.000257 (fp16); `l` 0.000549 px and 2.98e-07 (fp32), 0.697 px and 0.000172 (fp16); `x` 0.000488 px and 4.77e-07 (fp32), 0.441 px and 0.000473 (fp16). |
 | Preprocessed input | 0.0 for each of 17 images, each size, fp32 and fp16 |
 | Row count for each image | equal on each image and in each size. Rows with a score above `min_score` 0.7: `nano` 24, `tiny` 33, `s` 41, `m` 51, `l` 46, `x` 47 |
@@ -318,7 +321,7 @@ and `parity/` holds one array file for each.
 | Final outputs of another role | not used |
 | Result | `pass` (each size, fp32 and fp16). The fp32 box check passes with no margin: the largest box difference equals the export error of the same quantity. For `m`, the ratio is 1.0 because, on the worst image, the package decode and the upstream decode of the same ONNX outputs give bit-identical boxes: the package adds no error to the export error. |
 | Script path in the exporter repo | [`decisions/scripts/parity_format_2.py`](https://github.com/domisjustanumber/OpenMMLab-Exporter/blob/54940cc8991d3e7b7f43f84accdd1a511e4a8870/decisions/scripts/parity_format_2.py), which runs [`parity_yolox_sizes.py`](https://github.com/domisjustanumber/OpenMMLab-Exporter/blob/54940cc8991d3e7b7f43f84accdd1a511e4a8870/decisions/scripts/parity_yolox_sizes.py) with [`parity_reference.py`](https://github.com/domisjustanumber/OpenMMLab-Exporter/blob/54940cc8991d3e7b7f43f84accdd1a511e4a8870/decisions/scripts/parity_reference.py) for each size |
-| Exporter commit of the script | `54940cc8991d3e7b7f43f84accdd1a511e4a8870` (the scripts refuse to run when they differ from `HEAD`) |
+| Exporter commit of the script | `9e48a68fd1b6a3a451c195b837813f74e7c5d879` (the scripts refuse to run when they differ from `HEAD`) |
 | Command | `PYTHONPATH=. uv run python decisions/scripts/parity_format_2.py yolox-person exports ../_datasets/coco_data/coco_val2017/coco <work> handover` (one run, 2026-12-25, ONNX Runtime 1.30.0, CPU EP, seed 0) |
 
 ## Batch conversion check
@@ -332,7 +335,7 @@ and `parity/` holds one array file for each.
 | Failed tuples | none |
 | Published batch form | b3 |
 | Dynamic check (V6) | `not used` (no `dynamic` file) |
-| Command, skellytracker commit, and the onnx and onnxruntime versions | `uv run --project <skellytracker> --no-sync python -B <skellytracker>/skellytracker/tests/repo_tools/intake_gate.py batch --fields <fields file> --out handover/model-yolox-person@openmmlab-exporter/batch`; a clean clone of skellytracker at `e204e79634c0d425eaf224f480667b21955d4b88`; onnx 1.22.0, onnxruntime 1.30.0; 36 tuples |
+| Command, skellytracker commit, and the onnx and onnxruntime versions | `uv run --project <skellytracker> --no-sync python -B <skellytracker>/skellytracker/tests/repo_tools/intake_gate.py batch --fields <fields file> --out handover/model-yolox-person@openmmlab-exporter/batch`; a clean clone of skellytracker at `6b0d709c91228293570096d5dd057f36780fe4b0`; onnx 1.22.0, onnxruntime 1.30.0; 36 tuples |
 
 **Opset and GPU placement.**
 
@@ -342,8 +345,8 @@ and `parity/` holds one array file for each.
 | Newest opset that the export tool and the pinned ONNX Runtime both support | 18 (`torch.onnx.export` of torch 2.0.0 supports opset 18 at most; ONNX Runtime 1.30.0 supports it) |
 | Reason for an older opset | none |
 | Nodes on the CPU EP for each fp16 file, GPU EP and batch form | 0 on `cuda` and 0 on `trt-rtx`, for b1, b2, b3 and b6 (OpenMMLab-Exporter ADR-1MZ7, ADR-XP23) |
-| How you got the counts | [`final_files_check.py`](https://github.com/domisjustanumber/OpenMMLab-Exporter/blob/54940cc8991d3e7b7f43f84accdd1a511e4a8870/decisions/scripts/final_files_check.py), ONNX Runtime 1.30.0 (OpenMMLab-Exporter ADR-1MZ7, ADR-XP23). The run of ADR-XWZ1 counts 0 again for each b3 file. |
-| fp16 against fp32 for each fp16 file and GPU EP | 318 images (the 17 parity images and COCO val2017 images), b3. Largest / median difference of the raw box in px, the raw score, the final box in model-input px and the final score, then the rows that only one side keeps. `nano` `cuda`: 1.25 / 0.05, 0.0723 / 1.5e-08, 4.17 / 0.13, 0.00349 / 0.00023, 1 of 482; `nano` `trt-rtx`: 1.32 / 0.05, 0.0613 / 2.2e-08, 2.37 / 0.13, 0.0042 / 0.00038, 0 of 482; `tiny` `cuda`: 3.09 / 0.043, 0.0667 / 1e-08, 5.45 / 0.11, 0.00163 / 0.00021, 1 of 665; `tiny` `trt-rtx`: 2.91 / 0.045, 0.049 / 1.6e-08, 4.08 / 0.12, 0.00328 / 0.00026, 2 of 665; `s` `cuda`: 0.85 / 0.059, 0.0226 / 8e-09, 45.3 / 0.16, 0.00234 / 0.00019, 1 of 925; `s` `trt-rtx`: 2.18 / 0.061, 0.0526 / 1.7e-08, 21.2 / 0.16, 0.00231 / 0.00024, 0 of 925; `m` `cuda`: 1.1 / 0.058, 0.043 / 1.1e-08, 4.9 / 0.16, 0.00331 / 0.0002, 0 of 1042; `m` `trt-rtx`: 1.99 / 0.061, 0.139 / 1.8e-08, 4.86 / 0.16, 0.00296 / 0.00026, 2 of 1041; `l` `cuda`: 1.15 / 0.063, 0.084 / 8e-09, 20.5 / 0.17, 0.00119 / 0.00019, 0 of 1010; `l` `trt-rtx`: 1.84 / 0.066, 0.0856 / 1.5e-08, 6.25 / 0.18, 0.00355 / 0.00026, 0 of 1010; `x` `cuda`: 1.09 / 0.059, 0.0364 / 8.5e-09, 4.51 / 0.16, 0.00296 / 0.00019, 0 of 1039; `x` `trt-rtx`: 3.27 / 0.063, 0.131 / 1.4e-08, 4 / 0.16, 0.00416 / 0.00024, 1 of 1039. The box decode is in the graph, and the fp16 file computes it in float16. Script: [`fp16_handover_check_yolox.py`](https://github.com/domisjustanumber/OpenMMLab-Exporter/blob/53af542afb8f872068e4a55918079b2a40a52946/decisions/scripts/fp16_handover_check_yolox.py) `compare` (OpenMMLab-Exporter ADR-A51A). |
+| How you got the counts | [`final_files_check.py`](https://github.com/domisjustanumber/OpenMMLab-Exporter/blob/54940cc8991d3e7b7f43f84accdd1a511e4a8870/decisions/scripts/final_files_check.py), ONNX Runtime 1.30.0 (OpenMMLab-Exporter ADR-1MZ7, ADR-XP23). The run of ADR-XWZ1 counts 0 again for each b3 file. The run of ADR-BF7B counts 0 again for each b3 file. |
+| fp16 against fp32 for each fp16 file and GPU EP | 318 images (the 17 parity images and COCO val2017 images), b3. The kind of score is the row score. Each cell gives the count of the pairs, the mean of `\|fp16 - fp32\|` (limit 0.05), and the detections that fail of all detections (limit 10 %), with the count of the one-side detections. The model has no keypoint. `nano` `cuda`: 482 pairs, 0.00033, 1 of 483 (0.21%) with 1 one-side; `nano` `trt-rtx`: 482 pairs, 0.0005, 0 of 482 (0.00%) with 0 one-side; `tiny` `cuda`: 665 pairs, 0.00025, 1 of 666 (0.15%) with 1 one-side; `tiny` `trt-rtx`: 665 pairs, 0.00034, 2 of 667 (0.30%) with 2 one-side; `s` `cuda`: 925 pairs, 0.00022, 2 of 926 (0.22%) with 1 one-side; `s` `trt-rtx`: 925 pairs, 0.0003, 0 of 925 (0.00%) with 0 one-side; `m` `cuda`: 1042 pairs, 0.00024, 0 of 1042 (0.00%) with 0 one-side; `m` `trt-rtx`: 1041 pairs, 0.00035, 2 of 1043 (0.19%) with 2 one-side; `l` `cuda`: 1010 pairs, 0.00022, 0 of 1010 (0.00%) with 0 one-side; `l` `trt-rtx`: 1010 pairs, 0.00031, 0 of 1010 (0.00%) with 0 one-side; `x` `cuda`: 1039 pairs, 0.00023, 0 of 1039 (0.00%) with 0 one-side; `x` `trt-rtx`: 1039 pairs, 0.00032, 1 of 1040 (0.10%) with 1 one-side. Result: each file passes on each EP. Script: [`fp16_gpu_limits.py`](https://github.com/domisjustanumber/OpenMMLab-Exporter/blob/9e48a68fd1b6a3a451c195b837813f74e7c5d879/decisions/scripts/fp16_gpu_limits.py) (OpenMMLab-Exporter ADR-BF7B). |
 | Overflow test of each fp16 file | `nano` 797.6 (`/Mul_2_output_0`); `tiny` 615.5 (`/Add_2_output_0`); `s` 834.4 (`/Add_1_output_0`); `m` 864.6 (`/Add_1_output_0`); `l` 855.1 (`/Add_1_output_0`); `x` 859.7 (`/Add_2_output_0`). The limit is 32752: each file passes. Each float16 tensor has a twin. The inputs are the 17 parity images. The same script, `overflow` (OpenMMLab-Exporter ADR-A51A). |
 
 ## Proposals and reference files

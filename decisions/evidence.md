@@ -20,3 +20,4 @@ accepted entry uses, or that a later measurement replaces, is in [historical.md]
 | [XWZ1](entries/XWZ1-rtmw-and-yolox-overflow-test-fp16-comparison-and-final-parity.md) | `rtmw-wholebody133` and `yolox-person`, each size: overflow test, fp16 against fp32 on the GPU EPs, parity at the final commits | evidence |
 | [A51A](entries/A51A-yolox-overflow-test-and-fp16-comparison-on-17-parity-images.md) | `yolox-person`, each size: overflow test and fp16 against fp32 on the GPU EPs, on all 17 parity images | evidence |
 | [0JVJ](entries/0JVJ-rtmpose-fits-fp16-checks-batch-check-and-parity.md) | `rtmpose-coco17-body7` and `rtmpose-halpe26`, each size: score-map fits, overflow test, fp16 against fp32, parity, batch check | evidence |
+| [BF7B](entries/BF7B-final-runs-with-the-gpu-limits-of-an-fp16-file.md) | The four families, each size: fp16 against fp32 with the GPU limits of skellyspecs ADR-V59Y, batch check and parity at the commits of ADR-TA7S | evidence |
