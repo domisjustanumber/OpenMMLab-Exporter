@@ -1,7 +1,6 @@
 # JK5A — Step 9 of `score-map-fit-v1` on each GPU EP: one file fails on `directml`
 
-**Status:** evidence, 2026-12-26 (the user decided that step 9 applies to each GPU EP that skellytracker offers, and that
-the worst result counts).
+**Status:** evidence; replaced by [G0WY](G0WY-the-fp16-files-on-directml-on-an-rtx-3070.md), 2026-12-26 (no PR).
 
 ## Decision
 

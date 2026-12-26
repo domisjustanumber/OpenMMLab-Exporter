@@ -21,4 +21,4 @@ accepted entry uses, or that a later measurement replaces, is in [historical.md]
 | [A51A](entries/A51A-yolox-overflow-test-and-fp16-comparison-on-17-parity-images.md) | `yolox-person`, each size: overflow test and fp16 against fp32 on the GPU EPs, on all 17 parity images | evidence |
 | [0JVJ](entries/0JVJ-rtmpose-fits-fp16-checks-batch-check-and-parity.md) | `rtmpose-coco17-body7` and `rtmpose-halpe26`, each size: score-map fits, overflow test, fp16 against fp32, parity, batch check | evidence |
 | [BF7B](entries/BF7B-final-runs-with-the-gpu-limits-of-an-fp16-file.md) | The four families, each size: fp16 against fp32 with the GPU limits of skellyspecs ADR-V59Y, batch check and parity at the commits of ADR-TA7S | evidence |
-| [JK5A](entries/JK5A-step-9-of-the-score-maps-on-each-gpu-ep.md) | The 19 sizes with a score map: step 9 on `cuda`, `trt-rtx` and `directml`; `rtmpose-coco17-body7` `m-384` fails on `directml` | evidence |
+| [G0WY](entries/G0WY-the-fp16-files-on-directml-on-an-rtx-3070.md) | The four families: fp16 on `directml` on an RTX 3070; step 9 on `cuda`, `trt-rtx` and `directml`; RTMW `x-256` and `x-384` lose persons on `directml` | evidence |
