@@ -1,0 +1,486 @@
+{
+  "bundle_format": 1,
+  "kind": "model",
+  "name": "rtmpose-halpe26",
+  "contributor": "openmmlab-exporter",
+  "source_commit": "7dab7f6dbee063f4ca1c1f8f41a150ed5b855382",
+  "spec_commit": "681c97355c31161292aee368de66e92bbebe38a7",
+  "sections": [
+    "format.file_layout",
+    "format.composition",
+    "format.versioning",
+    "common.identity",
+    "common.sizes_and_artifacts",
+    "common.batching",
+    "common.batch_conversion",
+    "common.input",
+    "common.outputs",
+    "common.license",
+    "pre.resize.affine_crop",
+    "pre.resize.interpolation",
+    "pre.normalize",
+    "post.keypoint.schema",
+    "post.keypoint.landmark_schema",
+    "post.keypoint.canonical_mapping",
+    "post.keypoint.decode.simcc",
+    "post.keypoint.score_map",
+    "post.unprojection"
+  ],
+  "related": [],
+  "verdict": "describes",
+  "batch_conversion": "converts",
+  "batch_conversion_reason": null,
+  "batch_forced": null,
+  "batch_forced_reason": null,
+  "no_static_reason": null,
+  "external": [
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-t_b1_fp32.onnx",
+      "role": "artifact",
+      "size": "t",
+      "batch": 1,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-t_b1_fp16.onnx",
+      "role": "artifact",
+      "size": "t",
+      "batch": 1,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-t_b2_fp32.onnx",
+      "role": "artifact",
+      "size": "t",
+      "batch": 2,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-t_b2_fp16.onnx",
+      "role": "artifact",
+      "size": "t",
+      "batch": 2,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-t_b3_fp32.onnx",
+      "role": "artifact",
+      "size": "t",
+      "batch": 3,
+      "precision": "fp32",
+      "published": true
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-t_b3_fp16.onnx",
+      "role": "artifact",
+      "size": "t",
+      "batch": 3,
+      "precision": "fp16",
+      "published": true
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-t_b6_fp32.onnx",
+      "role": "artifact",
+      "size": "t",
+      "batch": 6,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-t_b6_fp16.onnx",
+      "role": "artifact",
+      "size": "t",
+      "batch": 6,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-s_b1_fp32.onnx",
+      "role": "artifact",
+      "size": "s",
+      "batch": 1,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-s_b1_fp16.onnx",
+      "role": "artifact",
+      "size": "s",
+      "batch": 1,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-s_b2_fp32.onnx",
+      "role": "artifact",
+      "size": "s",
+      "batch": 2,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-s_b2_fp16.onnx",
+      "role": "artifact",
+      "size": "s",
+      "batch": 2,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-s_b3_fp32.onnx",
+      "role": "artifact",
+      "size": "s",
+      "batch": 3,
+      "precision": "fp32",
+      "published": true
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-s_b3_fp16.onnx",
+      "role": "artifact",
+      "size": "s",
+      "batch": 3,
+      "precision": "fp16",
+      "published": true
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-s_b6_fp32.onnx",
+      "role": "artifact",
+      "size": "s",
+      "batch": 6,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-s_b6_fp16.onnx",
+      "role": "artifact",
+      "size": "s",
+      "batch": 6,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-256_b1_fp32.onnx",
+      "role": "artifact",
+      "size": "m-256",
+      "batch": 1,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-256_b1_fp16.onnx",
+      "role": "artifact",
+      "size": "m-256",
+      "batch": 1,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-256_b2_fp32.onnx",
+      "role": "artifact",
+      "size": "m-256",
+      "batch": 2,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-256_b2_fp16.onnx",
+      "role": "artifact",
+      "size": "m-256",
+      "batch": 2,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-256_b3_fp32.onnx",
+      "role": "artifact",
+      "size": "m-256",
+      "batch": 3,
+      "precision": "fp32",
+      "published": true
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-256_b3_fp16.onnx",
+      "role": "artifact",
+      "size": "m-256",
+      "batch": 3,
+      "precision": "fp16",
+      "published": true
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-256_b6_fp32.onnx",
+      "role": "artifact",
+      "size": "m-256",
+      "batch": 6,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-256_b6_fp16.onnx",
+      "role": "artifact",
+      "size": "m-256",
+      "batch": 6,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-256_b1_fp32.onnx",
+      "role": "artifact",
+      "size": "l-256",
+      "batch": 1,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-256_b1_fp16.onnx",
+      "role": "artifact",
+      "size": "l-256",
+      "batch": 1,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-256_b2_fp32.onnx",
+      "role": "artifact",
+      "size": "l-256",
+      "batch": 2,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-256_b2_fp16.onnx",
+      "role": "artifact",
+      "size": "l-256",
+      "batch": 2,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-256_b3_fp32.onnx",
+      "role": "artifact",
+      "size": "l-256",
+      "batch": 3,
+      "precision": "fp32",
+      "published": true
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-256_b3_fp16.onnx",
+      "role": "artifact",
+      "size": "l-256",
+      "batch": 3,
+      "precision": "fp16",
+      "published": true
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-256_b6_fp32.onnx",
+      "role": "artifact",
+      "size": "l-256",
+      "batch": 6,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-256_b6_fp16.onnx",
+      "role": "artifact",
+      "size": "l-256",
+      "batch": 6,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-384_b1_fp32.onnx",
+      "role": "artifact",
+      "size": "m-384",
+      "batch": 1,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-384_b1_fp16.onnx",
+      "role": "artifact",
+      "size": "m-384",
+      "batch": 1,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-384_b2_fp32.onnx",
+      "role": "artifact",
+      "size": "m-384",
+      "batch": 2,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-384_b2_fp16.onnx",
+      "role": "artifact",
+      "size": "m-384",
+      "batch": 2,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-384_b3_fp32.onnx",
+      "role": "artifact",
+      "size": "m-384",
+      "batch": 3,
+      "precision": "fp32",
+      "published": true
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-384_b3_fp16.onnx",
+      "role": "artifact",
+      "size": "m-384",
+      "batch": 3,
+      "precision": "fp16",
+      "published": true
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-384_b6_fp32.onnx",
+      "role": "artifact",
+      "size": "m-384",
+      "batch": 6,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-384_b6_fp16.onnx",
+      "role": "artifact",
+      "size": "m-384",
+      "batch": 6,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-384_b1_fp32.onnx",
+      "role": "artifact",
+      "size": "l-384",
+      "batch": 1,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-384_b1_fp16.onnx",
+      "role": "artifact",
+      "size": "l-384",
+      "batch": 1,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-384_b2_fp32.onnx",
+      "role": "artifact",
+      "size": "l-384",
+      "batch": 2,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-384_b2_fp16.onnx",
+      "role": "artifact",
+      "size": "l-384",
+      "batch": 2,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-384_b3_fp32.onnx",
+      "role": "artifact",
+      "size": "l-384",
+      "batch": 3,
+      "precision": "fp32",
+      "published": true
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-384_b3_fp16.onnx",
+      "role": "artifact",
+      "size": "l-384",
+      "batch": 3,
+      "precision": "fp16",
+      "published": true
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-384_b6_fp32.onnx",
+      "role": "artifact",
+      "size": "l-384",
+      "batch": 6,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-384_b6_fp16.onnx",
+      "role": "artifact",
+      "size": "l-384",
+      "batch": 6,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-x_b1_fp32.onnx",
+      "role": "artifact",
+      "size": "x",
+      "batch": 1,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-x_b1_fp16.onnx",
+      "role": "artifact",
+      "size": "x",
+      "batch": 1,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-x_b2_fp32.onnx",
+      "role": "artifact",
+      "size": "x",
+      "batch": 2,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-x_b2_fp16.onnx",
+      "role": "artifact",
+      "size": "x",
+      "batch": 2,
+      "precision": "fp16",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-x_b3_fp32.onnx",
+      "role": "artifact",
+      "size": "x",
+      "batch": 3,
+      "precision": "fp32",
+      "published": true
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-x_b3_fp16.onnx",
+      "role": "artifact",
+      "size": "x",
+      "batch": 3,
+      "precision": "fp16",
+      "published": true
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-x_b6_fp32.onnx",
+      "role": "artifact",
+      "size": "x",
+      "batch": 6,
+      "precision": "fp32",
+      "published": false
+    },
+    {
+      "path": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-x_b6_fp16.onnx",
+      "role": "artifact",
+      "size": "x",
+      "batch": 6,
+      "precision": "fp16",
+      "published": false
+    }
+  ]
+}

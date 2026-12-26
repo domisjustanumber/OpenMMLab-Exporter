@@ -19,3 +19,4 @@ accepted entry uses, or that a later measurement replaces, is in [historical.md]
 | [XP23](entries/XP23-rtmw-x-and-yolox-sizes-final-files-fits-and-parity.md) | `rtmw-wholebody133` `x-256`, `x-384` and five more `yolox-person` sizes: final files, score maps, parity; no fp16 overflow on the GPU EPs | evidence |
 | [XWZ1](entries/XWZ1-rtmw-and-yolox-overflow-test-fp16-comparison-and-final-parity.md) | `rtmw-wholebody133` and `yolox-person`, each size: overflow test, fp16 against fp32 on the GPU EPs, parity at the final commits | evidence |
 | [A51A](entries/A51A-yolox-overflow-test-and-fp16-comparison-on-17-parity-images.md) | `yolox-person`, each size: overflow test and fp16 against fp32 on the GPU EPs, on all 17 parity images | evidence |
+| [0JVJ](entries/0JVJ-rtmpose-fits-fp16-checks-batch-check-and-parity.md) | `rtmpose-coco17-body7` and `rtmpose-halpe26`, each size: score-map fits, overflow test, fp16 against fp32, parity, batch check | evidence |

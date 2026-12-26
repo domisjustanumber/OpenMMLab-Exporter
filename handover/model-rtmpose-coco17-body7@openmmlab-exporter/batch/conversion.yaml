@@ -1,0 +1,7 @@
+{
+  "batching": {
+    "batch_conversion": {
+      "profile_id": "static-batch-v1"
+    }
+  }
+}

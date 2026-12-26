@@ -1,0 +1,3214 @@
+{
+  "tool": "skellytracker/tests/repo_tools/intake_gate.py batch",
+  "skellytracker_commit": "e204e79634c0d425eaf224f480667b21955d4b88",
+  "versions": {
+    "python": "3.13.18",
+    "numpy": "2.5.5",
+    "onnx": "1.22.0",
+    "onnxruntime": "1.30.0"
+  },
+  "profile_id": "static-batch-v1",
+  "S": 3,
+  "v0": {
+    "result": "pass",
+    "missing": []
+  },
+  "v0b": {},
+  "tuples": [
+    {
+      "size": "l-256",
+      "precision": "fp16",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-256_b3_fp16.onnx",
+        "sha256": "6f3a7fffabc343ebb72417705879136e4c15244cc56cc68c8fe2c8f06e3f4762"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-256_b1_fp16.onnx",
+        "sha256": "a559b71ca0b4700e0609efdebd166a663ea7b197183bae003ac5192404963ea7"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                26,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                26,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                26,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                26,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l-256",
+      "precision": "fp16",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-256_b3_fp16.onnx",
+        "sha256": "6f3a7fffabc343ebb72417705879136e4c15244cc56cc68c8fe2c8f06e3f4762"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-256_b2_fp16.onnx",
+        "sha256": "58671ebc7620dcd38624ff967bf391dfc4fb66888aaa777978ecb2eae96cbcab"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                26,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                26,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                26,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                26,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l-256",
+      "precision": "fp16",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-256_b3_fp16.onnx",
+        "sha256": "6f3a7fffabc343ebb72417705879136e4c15244cc56cc68c8fe2c8f06e3f4762"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-256_b6_fp16.onnx",
+        "sha256": "d357ccab5782a846898ab00a65daaae125cb947cb6db92265087147c6e0af11f"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                26,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                26,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                26,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                26,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l-256",
+      "precision": "fp32",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-256_b3_fp32.onnx",
+        "sha256": "0d62f0917a0ed1c82d9f3ed2a74886315ca0081fab36b7bc50f0f32dc3300558"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-256_b1_fp32.onnx",
+        "sha256": "77d3431dbb8e9462c9ec774d84eef1d6e21af3f38258a974198ebea739cd7cbf"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                26,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                26,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                26,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                26,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l-256",
+      "precision": "fp32",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-256_b3_fp32.onnx",
+        "sha256": "0d62f0917a0ed1c82d9f3ed2a74886315ca0081fab36b7bc50f0f32dc3300558"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-256_b2_fp32.onnx",
+        "sha256": "b3cee3a6511f7b11cde62784e675778902e4c9b0287c44d7a5068cac84e1f3b8"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                26,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                26,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                26,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                26,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l-256",
+      "precision": "fp32",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-256_b3_fp32.onnx",
+        "sha256": "0d62f0917a0ed1c82d9f3ed2a74886315ca0081fab36b7bc50f0f32dc3300558"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-256_b6_fp32.onnx",
+        "sha256": "c8ef84b93d85c80b37fc0707cf7cd5c7d2aaf149f4c58a5e503d0f776581ee68"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                26,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                26,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                26,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                26,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l-384",
+      "precision": "fp16",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-384_b3_fp16.onnx",
+        "sha256": "eb46a498c85edf58b0043cab1fdef2e610ce60711273a6431854d9366a7f92de"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-384_b1_fp16.onnx",
+        "sha256": "4ed308e121608774e0499f560e273fc80ad905c9b296e6ab81a3faf5517a5ecd"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                26,
+                576
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                26,
+                768
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                26,
+                576
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                26,
+                768
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l-384",
+      "precision": "fp16",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-384_b3_fp16.onnx",
+        "sha256": "eb46a498c85edf58b0043cab1fdef2e610ce60711273a6431854d9366a7f92de"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-384_b2_fp16.onnx",
+        "sha256": "219989af8ae36e63deaf308d67b04aecb4bd23d222c1364057db682130bdf4e7"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                26,
+                576
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                26,
+                768
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                26,
+                576
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                26,
+                768
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l-384",
+      "precision": "fp16",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-384_b3_fp16.onnx",
+        "sha256": "eb46a498c85edf58b0043cab1fdef2e610ce60711273a6431854d9366a7f92de"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-384_b6_fp16.onnx",
+        "sha256": "fa45c37097f057dab68a4f2c1e3ff09254e9ba929805eec5d91e4c46fa0919e1"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                26,
+                576
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                26,
+                768
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                26,
+                576
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                26,
+                768
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l-384",
+      "precision": "fp32",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-384_b3_fp32.onnx",
+        "sha256": "f7489851c3f7b03d3378362569167b656aab3d4fde982127874001a0efd69673"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-384_b1_fp32.onnx",
+        "sha256": "30884041e527d9fc4cc08f5717dabd94c49675540f8616072e3a96995b81b11f"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                26,
+                576
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                26,
+                768
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                26,
+                576
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                26,
+                768
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l-384",
+      "precision": "fp32",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-384_b3_fp32.onnx",
+        "sha256": "f7489851c3f7b03d3378362569167b656aab3d4fde982127874001a0efd69673"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-384_b2_fp32.onnx",
+        "sha256": "a17832c4d30ea7599612af83dc1258f43fba055a03c9fb3a8eca5126c9ab1d12"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                26,
+                576
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                26,
+                768
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                26,
+                576
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                26,
+                768
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l-384",
+      "precision": "fp32",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-384_b3_fp32.onnx",
+        "sha256": "f7489851c3f7b03d3378362569167b656aab3d4fde982127874001a0efd69673"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-l-384_b6_fp32.onnx",
+        "sha256": "dfc8f66913b2d902f2cabc3330444c45871d368578660fe5431e6225dfe20abb"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                26,
+                576
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                26,
+                768
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                26,
+                576
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                26,
+                768
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "m-256",
+      "precision": "fp16",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-256_b3_fp16.onnx",
+        "sha256": "f581f5c7edb36568a04729e6722f392c00aa594218fd3c7cb2418e9301a6ae12"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-256_b1_fp16.onnx",
+        "sha256": "bb561caa39a6c136a018e1ef45beea166e0fff8470a1858a968e74fd3c10cf49"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                26,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                26,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                26,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                26,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "m-256",
+      "precision": "fp16",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-256_b3_fp16.onnx",
+        "sha256": "f581f5c7edb36568a04729e6722f392c00aa594218fd3c7cb2418e9301a6ae12"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-256_b2_fp16.onnx",
+        "sha256": "1f04c38e4a4edea149af9db0b2939c0b1556ddb51be2e30dac077360a7b25505"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                26,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                26,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                26,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                26,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "m-256",
+      "precision": "fp16",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-256_b3_fp16.onnx",
+        "sha256": "f581f5c7edb36568a04729e6722f392c00aa594218fd3c7cb2418e9301a6ae12"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-256_b6_fp16.onnx",
+        "sha256": "c6d8dfa63f88335d6af8298d01de803e59b116c1ddee74214b544a0626a57e2b"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                26,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                26,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                26,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                26,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "m-256",
+      "precision": "fp32",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-256_b3_fp32.onnx",
+        "sha256": "63e85200cdbfe260f5431784faa1d4dd960d8d4645533b8bf1a715feaea094c2"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-256_b1_fp32.onnx",
+        "sha256": "9fe7d67716306bbf5716060c70081cab4c09ad7453a6f391572d08aa13fb0a82"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                26,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                26,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                26,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                26,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "m-256",
+      "precision": "fp32",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-256_b3_fp32.onnx",
+        "sha256": "63e85200cdbfe260f5431784faa1d4dd960d8d4645533b8bf1a715feaea094c2"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-256_b2_fp32.onnx",
+        "sha256": "036a84936bd035f10f65c4c94da5f3d9fe4ac16826c892b2bb7f87fd39eb3191"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                26,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                26,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                26,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                26,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "m-256",
+      "precision": "fp32",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-256_b3_fp32.onnx",
+        "sha256": "63e85200cdbfe260f5431784faa1d4dd960d8d4645533b8bf1a715feaea094c2"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-256_b6_fp32.onnx",
+        "sha256": "6b0f033c70fc2ff0fc1ad33359da81a24c5426ac286e7d7776467b08a1b803f4"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                26,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                26,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                26,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                26,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "m-384",
+      "precision": "fp16",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-384_b3_fp16.onnx",
+        "sha256": "b3e7191aab562045ec8a22cdb0a5b21180ccd0261e83ccdd0c4b209de23ed075"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-384_b1_fp16.onnx",
+        "sha256": "27f6e848412f70e83bb4a315241290ae7ce65c019486d0ec02164d3fd84fa5e9"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                26,
+                576
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                26,
+                768
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                26,
+                576
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                26,
+                768
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "m-384",
+      "precision": "fp16",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-384_b3_fp16.onnx",
+        "sha256": "b3e7191aab562045ec8a22cdb0a5b21180ccd0261e83ccdd0c4b209de23ed075"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-384_b2_fp16.onnx",
+        "sha256": "de588be1b0d5be36269bed00aee1988c7306cc9c087c0a49a57eba8985bf8cb1"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                26,
+                576
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                26,
+                768
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                26,
+                576
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                26,
+                768
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "m-384",
+      "precision": "fp16",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-384_b3_fp16.onnx",
+        "sha256": "b3e7191aab562045ec8a22cdb0a5b21180ccd0261e83ccdd0c4b209de23ed075"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-384_b6_fp16.onnx",
+        "sha256": "da05c3e24a57deaaea53c3cbfafe1a0055b866acde4217d110e6bb482be54e9a"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                26,
+                576
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                26,
+                768
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                26,
+                576
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                26,
+                768
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "m-384",
+      "precision": "fp32",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-384_b3_fp32.onnx",
+        "sha256": "33629c482919687469568a21bc9acd9b510ba2509948abdba2cb9bcc7a605071"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-384_b1_fp32.onnx",
+        "sha256": "fd9c0f1c50be5968329cfb73f00f46e0686d2d454e7a8a3bd0a3b6fb4c46cf6e"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                26,
+                576
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                26,
+                768
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                26,
+                576
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                26,
+                768
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "m-384",
+      "precision": "fp32",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-384_b3_fp32.onnx",
+        "sha256": "33629c482919687469568a21bc9acd9b510ba2509948abdba2cb9bcc7a605071"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-384_b2_fp32.onnx",
+        "sha256": "7abda274720e22addeb0466bbb660545ac5cbd90764ea12018fac2ad173b61e4"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                26,
+                576
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                26,
+                768
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                26,
+                576
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                26,
+                768
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "m-384",
+      "precision": "fp32",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-384_b3_fp32.onnx",
+        "sha256": "33629c482919687469568a21bc9acd9b510ba2509948abdba2cb9bcc7a605071"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-m-384_b6_fp32.onnx",
+        "sha256": "7484dba10bd07ae8ff9ff2fd0e44443b34efb645e18e97736b4c86709d3706c3"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                26,
+                576
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                26,
+                768
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                26,
+                576
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                26,
+                768
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "s",
+      "precision": "fp16",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-s_b3_fp16.onnx",
+        "sha256": "c72c2016734d4c11e21108bcc57dbca5492241fbc503b47bd092ef7ae1e2d673"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-s_b1_fp16.onnx",
+        "sha256": "ec463bb1a7ede6fd53b77faa1df6407dc35b316ded4631ad18cc436f9e60fb0f"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                26,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                26,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                26,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                26,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "s",
+      "precision": "fp16",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-s_b3_fp16.onnx",
+        "sha256": "c72c2016734d4c11e21108bcc57dbca5492241fbc503b47bd092ef7ae1e2d673"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-s_b2_fp16.onnx",
+        "sha256": "67913c8a7de00a5366e002210bf9711bb01da32de5e99f89918074626ef06a2f"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                26,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                26,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                26,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                26,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "s",
+      "precision": "fp16",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-s_b3_fp16.onnx",
+        "sha256": "c72c2016734d4c11e21108bcc57dbca5492241fbc503b47bd092ef7ae1e2d673"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-s_b6_fp16.onnx",
+        "sha256": "a54afb9bbd5e0f834d525c45f9c3d89309d22fe96676160b10d68fc06b62f670"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                26,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                26,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                26,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                26,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "s",
+      "precision": "fp32",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-s_b3_fp32.onnx",
+        "sha256": "d365b2aebcf1f5aef02ec804f029fce2b8b0726d0f6b66d5b316d5c2bd5b7613"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-s_b1_fp32.onnx",
+        "sha256": "50b25e7bce098d590ccbb132bb6ccd1e134f0cb5f7173211681464a7d84235ab"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                26,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                26,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                26,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                26,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "s",
+      "precision": "fp32",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-s_b3_fp32.onnx",
+        "sha256": "d365b2aebcf1f5aef02ec804f029fce2b8b0726d0f6b66d5b316d5c2bd5b7613"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-s_b2_fp32.onnx",
+        "sha256": "9f1d77c7e275926dd3e60633a623c8684b1716a1a34d468b68b2e44f39abcab7"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                26,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                26,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                26,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                26,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "s",
+      "precision": "fp32",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-s_b3_fp32.onnx",
+        "sha256": "d365b2aebcf1f5aef02ec804f029fce2b8b0726d0f6b66d5b316d5c2bd5b7613"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-s_b6_fp32.onnx",
+        "sha256": "119b79465a0f7362810a39e2470c68958bd23236c1941c37cbb9bafd833f7391"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                26,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                26,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                26,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                26,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "t",
+      "precision": "fp16",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-t_b3_fp16.onnx",
+        "sha256": "f61d3b54c12d3cef5301adab1eb375c8af71bf57c4096f8162c2dc4a9a66d54e"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-t_b1_fp16.onnx",
+        "sha256": "7bb79124d44dcfee7d25363c1cfd93d86064608ee1a6021b5cf5d10048709518"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                26,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                26,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                26,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                26,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "t",
+      "precision": "fp16",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-t_b3_fp16.onnx",
+        "sha256": "f61d3b54c12d3cef5301adab1eb375c8af71bf57c4096f8162c2dc4a9a66d54e"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-t_b2_fp16.onnx",
+        "sha256": "25a1c5e2351fd4f636a8d923c8d42514bf1ec086e42552a30521a826ec5cb942"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                26,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                26,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                26,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                26,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "t",
+      "precision": "fp16",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-t_b3_fp16.onnx",
+        "sha256": "f61d3b54c12d3cef5301adab1eb375c8af71bf57c4096f8162c2dc4a9a66d54e"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-t_b6_fp16.onnx",
+        "sha256": "29913cf8b415cb396d252d9ed54edea4b9a9196be7d9cb4e0963a0d6060be8cb"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                26,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                26,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                26,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                26,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "t",
+      "precision": "fp32",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-t_b3_fp32.onnx",
+        "sha256": "394963cdc66ba76f42f0dfa29891a3583405b3f6052f6d5ea3bc960d3a2f0e64"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-t_b1_fp32.onnx",
+        "sha256": "d174c99acd29149323c40c14b96cabfe98ae9d1669de245843744703914e6fb6"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                26,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                26,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                26,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                26,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "t",
+      "precision": "fp32",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-t_b3_fp32.onnx",
+        "sha256": "394963cdc66ba76f42f0dfa29891a3583405b3f6052f6d5ea3bc960d3a2f0e64"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-t_b2_fp32.onnx",
+        "sha256": "67e35da1c659288682ae3d2b9b285ee8d98280cf8a2ed427d86210ece3a25cab"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                26,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                26,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                26,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                26,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "t",
+      "precision": "fp32",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-t_b3_fp32.onnx",
+        "sha256": "394963cdc66ba76f42f0dfa29891a3583405b3f6052f6d5ea3bc960d3a2f0e64"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-t_b6_fp32.onnx",
+        "sha256": "63a460c6f16f3baf0c24aca6d6626a0775992b2e50e346edfbcc2c316c7b915f"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                26,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                26,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                26,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                26,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "x",
+      "precision": "fp16",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-x_b3_fp16.onnx",
+        "sha256": "3ceab9733aae5054443c5de522e25ce94481d01388458609b7f22d4007cfd762"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-x_b1_fp16.onnx",
+        "sha256": "1513e832e791cf182ef2b77b6b0fdff3fb6bd9fc946b67c5a707412e09dcca7f"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                26,
+                576
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                26,
+                768
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                26,
+                576
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                26,
+                768
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "x",
+      "precision": "fp16",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-x_b3_fp16.onnx",
+        "sha256": "3ceab9733aae5054443c5de522e25ce94481d01388458609b7f22d4007cfd762"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-x_b2_fp16.onnx",
+        "sha256": "719bf298343bec7f7432df65c96f5a67ca3b82337a044503735280617c77f645"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                26,
+                576
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                26,
+                768
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                26,
+                576
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                26,
+                768
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "x",
+      "precision": "fp16",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-x_b3_fp16.onnx",
+        "sha256": "3ceab9733aae5054443c5de522e25ce94481d01388458609b7f22d4007cfd762"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-x_b6_fp16.onnx",
+        "sha256": "12a8cb7511c1df519e9abf6ca5c54dbced289f05e16d3f47774d40ac69945c4d"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                26,
+                576
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                26,
+                768
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                26,
+                576
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                26,
+                768
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "x",
+      "precision": "fp32",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-x_b3_fp32.onnx",
+        "sha256": "e21b0908234d2c67d3bb0350af945f6c502bb96bbe934c8f17edda7eddba238c"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-x_b1_fp32.onnx",
+        "sha256": "92ca4561b810008b7281e42cf4d1a81ea76a6fff69b47f51b2bde98509c064e6"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                26,
+                576
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                26,
+                768
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                26,
+                576
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                26,
+                768
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "x",
+      "precision": "fp32",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-x_b3_fp32.onnx",
+        "sha256": "e21b0908234d2c67d3bb0350af945f6c502bb96bbe934c8f17edda7eddba238c"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-x_b2_fp32.onnx",
+        "sha256": "6cc55e2fda8c3a2c799aebabe6800657f2a63ccc31e96363b964b58c69e93a6a"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                26,
+                576
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                26,
+                768
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                26,
+                576
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                26,
+                768
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "x",
+      "precision": "fp32",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-x_b3_fp32.onnx",
+        "sha256": "e21b0908234d2c67d3bb0350af945f6c502bb96bbe934c8f17edda7eddba238c"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26-x_b6_fp32.onnx",
+        "sha256": "6b49344a48c6ed6d2ab55cd12bcfe8d789cbe13856e4959fa1b691087095e717"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                26,
+                576
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                26,
+                768
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                26,
+                576
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                26,
+                768
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    }
+  ],
+  "dynamic_check": [],
+  "batch_conversion": "converts",
+  "batch_conversion_reason": null
+}

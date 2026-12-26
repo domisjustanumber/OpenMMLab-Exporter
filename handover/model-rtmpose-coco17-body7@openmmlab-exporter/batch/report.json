@@ -1,0 +1,3214 @@
+{
+  "tool": "skellytracker/tests/repo_tools/intake_gate.py batch",
+  "skellytracker_commit": "e204e79634c0d425eaf224f480667b21955d4b88",
+  "versions": {
+    "python": "3.13.18",
+    "numpy": "2.5.5",
+    "onnx": "1.22.0",
+    "onnxruntime": "1.30.0"
+  },
+  "profile_id": "static-batch-v1",
+  "S": 3,
+  "v0": {
+    "result": "pass",
+    "missing": []
+  },
+  "v0b": {},
+  "tuples": [
+    {
+      "size": "l-256",
+      "precision": "fp16",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-l-256_b3_fp16.onnx",
+        "sha256": "7fe96a5a9ba72c2915315496cc0d7257ce5dbaf7475116c3c974842de215c5cc"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-l-256_b1_fp16.onnx",
+        "sha256": "31a69f7e17df3b249013df04aebf55fdcdc051bce496ae358be57f091d6a2562"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                17,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                17,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                17,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                17,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l-256",
+      "precision": "fp16",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-l-256_b3_fp16.onnx",
+        "sha256": "7fe96a5a9ba72c2915315496cc0d7257ce5dbaf7475116c3c974842de215c5cc"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-l-256_b2_fp16.onnx",
+        "sha256": "681025d93f9c2f029c5c892ff15d44644ff7e6e95cf231dc2bc854f10dd64e9c"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                17,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                17,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                17,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                17,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l-256",
+      "precision": "fp16",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-l-256_b3_fp16.onnx",
+        "sha256": "7fe96a5a9ba72c2915315496cc0d7257ce5dbaf7475116c3c974842de215c5cc"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-l-256_b6_fp16.onnx",
+        "sha256": "d196374500b361fb68a195ee649a6833c75b91afb6cc4cf257c2ab670f206f47"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                17,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                17,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                17,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                17,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l-256",
+      "precision": "fp32",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-l-256_b3_fp32.onnx",
+        "sha256": "22429997f1cdd963c2cb970640ee98b8363888debc2d3b42c8f1c8c5f3ddaf4c"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-l-256_b1_fp32.onnx",
+        "sha256": "59cf06bab5bcdeac9b2e707b11604da9954f6e5a474dec89b971ab911e59720e"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                17,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                17,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                17,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                17,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l-256",
+      "precision": "fp32",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-l-256_b3_fp32.onnx",
+        "sha256": "22429997f1cdd963c2cb970640ee98b8363888debc2d3b42c8f1c8c5f3ddaf4c"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-l-256_b2_fp32.onnx",
+        "sha256": "53009d5ad252220cf895df9f7b14be47f311fd78081d1f4e1e85aa229ffb7779"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                17,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                17,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                17,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                17,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l-256",
+      "precision": "fp32",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-l-256_b3_fp32.onnx",
+        "sha256": "22429997f1cdd963c2cb970640ee98b8363888debc2d3b42c8f1c8c5f3ddaf4c"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-l-256_b6_fp32.onnx",
+        "sha256": "659fbc80bca1b3189f65237974d723e744e32c4fa3a8c7367abcd0f855f9934d"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                17,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                17,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                17,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                17,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l-384",
+      "precision": "fp16",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-l-384_b3_fp16.onnx",
+        "sha256": "625c564f88935a6ec23ab10b7518fc40fd520e76377a2ca0808da2def343a016"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-l-384_b1_fp16.onnx",
+        "sha256": "d3672c8ab82788ee88d1dbcc6f3ac77da5edc8d9598a57bc4b0468144adb6271"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                17,
+                576
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                17,
+                768
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                17,
+                576
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                17,
+                768
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l-384",
+      "precision": "fp16",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-l-384_b3_fp16.onnx",
+        "sha256": "625c564f88935a6ec23ab10b7518fc40fd520e76377a2ca0808da2def343a016"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-l-384_b2_fp16.onnx",
+        "sha256": "96ef4f47b6e1f1a92c79bc516f99069b2cf08c2a04810a81082c1f01731a064c"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                17,
+                576
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                17,
+                768
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                17,
+                576
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                17,
+                768
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l-384",
+      "precision": "fp16",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-l-384_b3_fp16.onnx",
+        "sha256": "625c564f88935a6ec23ab10b7518fc40fd520e76377a2ca0808da2def343a016"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-l-384_b6_fp16.onnx",
+        "sha256": "325a362584edc61f63878f5d43841aab034ea6c11259d2d23113959169337269"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                17,
+                576
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                17,
+                768
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                17,
+                576
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                17,
+                768
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l-384",
+      "precision": "fp32",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-l-384_b3_fp32.onnx",
+        "sha256": "528910a797738758335ec24ef9c1c475f59bfb5ecdba1f64567d91e4ea2700cb"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-l-384_b1_fp32.onnx",
+        "sha256": "8be8a926c2a50e8695575788b3504a70bb55e1a20c36f7c19937191ca2d8ce71"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                17,
+                576
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                17,
+                768
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                17,
+                576
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                17,
+                768
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l-384",
+      "precision": "fp32",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-l-384_b3_fp32.onnx",
+        "sha256": "528910a797738758335ec24ef9c1c475f59bfb5ecdba1f64567d91e4ea2700cb"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-l-384_b2_fp32.onnx",
+        "sha256": "99b059109359b89030996fdd5788c2b6e0f3a48a3f403a8a51142a4f0dc26d9f"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                17,
+                576
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                17,
+                768
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                17,
+                576
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                17,
+                768
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "l-384",
+      "precision": "fp32",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-l-384_b3_fp32.onnx",
+        "sha256": "528910a797738758335ec24ef9c1c475f59bfb5ecdba1f64567d91e4ea2700cb"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-l-384_b6_fp32.onnx",
+        "sha256": "338bb80735dfd182f0f5623a4967e7b847018252d5c20552eb95e6bba6c12114"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                17,
+                576
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                17,
+                768
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                17,
+                576
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                17,
+                768
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "m-256",
+      "precision": "fp16",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-m-256_b3_fp16.onnx",
+        "sha256": "12f79706c3c18233f4963bd853923ee5e2e41ee832c55d1d180e3171e95c1828"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-m-256_b1_fp16.onnx",
+        "sha256": "bcd90f818e24519720ab0211b995351437e1b7d1318ac71ff2adcc30b072c789"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                17,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                17,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                17,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                17,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "m-256",
+      "precision": "fp16",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-m-256_b3_fp16.onnx",
+        "sha256": "12f79706c3c18233f4963bd853923ee5e2e41ee832c55d1d180e3171e95c1828"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-m-256_b2_fp16.onnx",
+        "sha256": "9e736331b3df2e486b38378c2c84e456b711c239fa53f5ebe907df35c6c60446"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                17,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                17,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                17,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                17,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "m-256",
+      "precision": "fp16",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-m-256_b3_fp16.onnx",
+        "sha256": "12f79706c3c18233f4963bd853923ee5e2e41ee832c55d1d180e3171e95c1828"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-m-256_b6_fp16.onnx",
+        "sha256": "8d351dd0f39f2995a902cf88e708bb4e7d79adf9a31197db161e25e1d4a7b7d8"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                17,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                17,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                17,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                17,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "m-256",
+      "precision": "fp32",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-m-256_b3_fp32.onnx",
+        "sha256": "b27110fa54d6036eb85f009aceb582a8d0ebcb7d912cbc8e78052b33e9715140"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-m-256_b1_fp32.onnx",
+        "sha256": "3f6604d7c7e46cd0c3f09acf2ccc950147a11efbda2611230bd373accf2eebe8"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                17,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                17,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                17,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                17,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "m-256",
+      "precision": "fp32",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-m-256_b3_fp32.onnx",
+        "sha256": "b27110fa54d6036eb85f009aceb582a8d0ebcb7d912cbc8e78052b33e9715140"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-m-256_b2_fp32.onnx",
+        "sha256": "934cf92f17c4c6ce12870d2df15302d038cf9227a3fffb9f62fb385ed9cace51"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                17,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                17,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                17,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                17,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "m-256",
+      "precision": "fp32",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-m-256_b3_fp32.onnx",
+        "sha256": "b27110fa54d6036eb85f009aceb582a8d0ebcb7d912cbc8e78052b33e9715140"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-m-256_b6_fp32.onnx",
+        "sha256": "a15224f3a7744f20286869b169b1f72a330758054476abd9e43e06d684ecd423"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                17,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                17,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                17,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                17,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "m-384",
+      "precision": "fp16",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-m-384_b3_fp16.onnx",
+        "sha256": "5a2fded8ee51579febbc2ebfa4e3bceb9af0b439755184b239f1dceaef32138c"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-m-384_b1_fp16.onnx",
+        "sha256": "e55091973a3156aaf0d3d7b51d218e20718d4bdd00fd9476639bb886feb600db"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                17,
+                576
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                17,
+                768
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                17,
+                576
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                17,
+                768
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "m-384",
+      "precision": "fp16",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-m-384_b3_fp16.onnx",
+        "sha256": "5a2fded8ee51579febbc2ebfa4e3bceb9af0b439755184b239f1dceaef32138c"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-m-384_b2_fp16.onnx",
+        "sha256": "bbcd47fdfed552de32e3403a5cf354e7e4c5135253387cc55b3d82bc3bd39c29"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                17,
+                576
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                17,
+                768
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                17,
+                576
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                17,
+                768
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "m-384",
+      "precision": "fp16",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-m-384_b3_fp16.onnx",
+        "sha256": "5a2fded8ee51579febbc2ebfa4e3bceb9af0b439755184b239f1dceaef32138c"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-m-384_b6_fp16.onnx",
+        "sha256": "84457e2607401f3a95454462484d8faab9de628b8ab9de262a4623605c7cb2ad"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                17,
+                576
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                17,
+                768
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                17,
+                576
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                17,
+                768
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "m-384",
+      "precision": "fp32",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-m-384_b3_fp32.onnx",
+        "sha256": "d4abe626a84a0c2d4fa78dd372376d2785abcb288da6c9daedda2ec2c7b6391d"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-m-384_b1_fp32.onnx",
+        "sha256": "e0f0de2ac918418d1bf4fce5caf342832ed50c070854a5a919ff8ed21775cc2a"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                17,
+                576
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                17,
+                768
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                17,
+                576
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                17,
+                768
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "m-384",
+      "precision": "fp32",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-m-384_b3_fp32.onnx",
+        "sha256": "d4abe626a84a0c2d4fa78dd372376d2785abcb288da6c9daedda2ec2c7b6391d"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-m-384_b2_fp32.onnx",
+        "sha256": "a979ea136a9c047434221f3aa7b0847c49a74f137852c6206d46b60f096e6722"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                17,
+                576
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                17,
+                768
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                17,
+                576
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                17,
+                768
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "m-384",
+      "precision": "fp32",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-m-384_b3_fp32.onnx",
+        "sha256": "d4abe626a84a0c2d4fa78dd372376d2785abcb288da6c9daedda2ec2c7b6391d"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-m-384_b6_fp32.onnx",
+        "sha256": "40ad298e98d8ed46e721068a331bc8997377dd94460d8fa40fc8f6a6065245bb"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                17,
+                576
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                17,
+                768
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                17,
+                576
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                17,
+                768
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "s",
+      "precision": "fp16",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-s_b3_fp16.onnx",
+        "sha256": "3289bb8bad13a3ad6a46c3b9f6ab67236fd1269e03271211d633595eb8e348fa"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-s_b1_fp16.onnx",
+        "sha256": "d1037f0a0a336826ca4ec937f63c219e70492b9d3badc188d987a7e2c9bc0fca"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                17,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                17,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                17,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                17,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "s",
+      "precision": "fp16",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-s_b3_fp16.onnx",
+        "sha256": "3289bb8bad13a3ad6a46c3b9f6ab67236fd1269e03271211d633595eb8e348fa"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-s_b2_fp16.onnx",
+        "sha256": "b1bfdc359c1c6aca73608a46ea6e9ce4596b26b0b0e89d5a9a64bc647b4ac3c3"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                17,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                17,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                17,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                17,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "s",
+      "precision": "fp16",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-s_b3_fp16.onnx",
+        "sha256": "3289bb8bad13a3ad6a46c3b9f6ab67236fd1269e03271211d633595eb8e348fa"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-s_b6_fp16.onnx",
+        "sha256": "c1631a2d49347b6faa4fc8c5800409aff0059a6cfea22beef3141143dd4102b9"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                17,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                17,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                17,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                17,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "s",
+      "precision": "fp32",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-s_b3_fp32.onnx",
+        "sha256": "a257e73107c82e468ee3ebc49fec71bb2f334faf6077fc0f623db1de544f6508"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-s_b1_fp32.onnx",
+        "sha256": "50a002fb011a409debf3395a740b27674a271329c63d7f88daf8673c28088c76"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                17,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                17,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                17,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                17,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "s",
+      "precision": "fp32",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-s_b3_fp32.onnx",
+        "sha256": "a257e73107c82e468ee3ebc49fec71bb2f334faf6077fc0f623db1de544f6508"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-s_b2_fp32.onnx",
+        "sha256": "d78dfa449f89e62b727236c047d4587c68ced1534f3968c5fddd59924b145bb9"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                17,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                17,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                17,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                17,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "s",
+      "precision": "fp32",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-s_b3_fp32.onnx",
+        "sha256": "a257e73107c82e468ee3ebc49fec71bb2f334faf6077fc0f623db1de544f6508"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-s_b6_fp32.onnx",
+        "sha256": "52a9cfcae8f70c746f914a8d3d585c8945e69df6511095d19da44bc9ef1f16af"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                17,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                17,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                17,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                17,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "t",
+      "precision": "fp16",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-t_b3_fp16.onnx",
+        "sha256": "83e15d8b522c6cc2da71d654d5fa012cce4cd1f80bb8b41d6166d21132d52b9f"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-t_b1_fp16.onnx",
+        "sha256": "c3d8a2e1674b9b27135baf39838a79c70b6e008f4c73462074ae5471b3a4eb2a"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                17,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                17,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                17,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                17,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "t",
+      "precision": "fp16",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-t_b3_fp16.onnx",
+        "sha256": "83e15d8b522c6cc2da71d654d5fa012cce4cd1f80bb8b41d6166d21132d52b9f"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-t_b2_fp16.onnx",
+        "sha256": "66bd89a1afa2a0e89da1e224faf0f1509b1d182d9dc01aa580871973fb02bb36"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                17,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                17,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                17,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                17,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "t",
+      "precision": "fp16",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-t_b3_fp16.onnx",
+        "sha256": "83e15d8b522c6cc2da71d654d5fa012cce4cd1f80bb8b41d6166d21132d52b9f"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-t_b6_fp16.onnx",
+        "sha256": "105afe828ca78f2dc2a5f7832bc23e3e756ff6111576f8dba9aefb391536a6ff"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                17,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                17,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                17,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                17,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "t",
+      "precision": "fp32",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-t_b3_fp32.onnx",
+        "sha256": "abe9bd1f449b860a2145e6011e7f6cabff4f9c588275bf0deb3b12883cd0c38c"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-t_b1_fp32.onnx",
+        "sha256": "17152b84b1f2262b19e8fd6df57234ca4f56e51de8b620fa97dcf879c8290bf2"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                17,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                17,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                17,
+                384
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                17,
+                512
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "t",
+      "precision": "fp32",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-t_b3_fp32.onnx",
+        "sha256": "abe9bd1f449b860a2145e6011e7f6cabff4f9c588275bf0deb3b12883cd0c38c"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-t_b2_fp32.onnx",
+        "sha256": "70e16ee82c86b4ea722c399767b3e8573b7e353402e9072ea9866e116289a236"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                17,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                17,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                17,
+                384
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                17,
+                512
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "t",
+      "precision": "fp32",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-t_b3_fp32.onnx",
+        "sha256": "abe9bd1f449b860a2145e6011e7f6cabff4f9c588275bf0deb3b12883cd0c38c"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-t_b6_fp32.onnx",
+        "sha256": "4f2169d68ab094d0916790138aa8bd2b203b07e83b6210120fea003716f3ed6f"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                17,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                17,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                17,
+                384
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                17,
+                512
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "x",
+      "precision": "fp16",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-x_b3_fp16.onnx",
+        "sha256": "4db5c4fcfacadda247d6cff6845f9ca00ca52b9250f5cb0767f6fe6e4b8f2a5b"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-x_b1_fp16.onnx",
+        "sha256": "9864122e54a46b197868964a3f22164804d9adb2342e11927738007ee61a8a62"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                17,
+                576
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                17,
+                768
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                17,
+                576
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                17,
+                768
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "x",
+      "precision": "fp16",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-x_b3_fp16.onnx",
+        "sha256": "4db5c4fcfacadda247d6cff6845f9ca00ca52b9250f5cb0767f6fe6e4b8f2a5b"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-x_b2_fp16.onnx",
+        "sha256": "441825209c624259672df859ce64221ab47fe20e01b5f009d91ecf13783588e9"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                17,
+                576
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                17,
+                768
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                17,
+                576
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                17,
+                768
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "x",
+      "precision": "fp16",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-x_b3_fp16.onnx",
+        "sha256": "4db5c4fcfacadda247d6cff6845f9ca00ca52b9250f5cb0767f6fe6e4b8f2a5b"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-x_b6_fp16.onnx",
+        "sha256": "a6aaa1f58fc0f6d0dfd9f4951730fe04eb51eba69b4a41178b241233424591c7"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                17,
+                576
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                17,
+                768
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                17,
+                576
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                17,
+                768
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "x",
+      "precision": "fp32",
+      "target": 1,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-x_b3_fp32.onnx",
+        "sha256": "42edd44d8cd166c62e7614dc98610e1ac0077d0a48b45937ee3e92833296271d"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-x_b1_fp32.onnx",
+        "sha256": "1ad131f532f27a7b42e2e8e9953151889adb7866dadc25d762a44ee2b85270ce"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                17,
+                576
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                17,
+                768
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                1,
+                17,
+                576
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                1,
+                17,
+                768
+              ],
+              "rows": 1,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "x",
+      "precision": "fp32",
+      "target": 2,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-x_b3_fp32.onnx",
+        "sha256": "42edd44d8cd166c62e7614dc98610e1ac0077d0a48b45937ee3e92833296271d"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-x_b2_fp32.onnx",
+        "sha256": "86d68a1ee1fff6f67af6bcd3aa0b7596bd6ab541e846736e005a3d34e2ead046"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                17,
+                576
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                17,
+                768
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                2,
+                17,
+                576
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                2,
+                17,
+                768
+              ],
+              "rows": 2,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    },
+    {
+      "size": "x",
+      "precision": "fp32",
+      "target": 6,
+      "source": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-x_b3_fp32.onnx",
+        "sha256": "42edd44d8cd166c62e7614dc98610e1ac0077d0a48b45937ee3e92833296271d"
+      },
+      "native": {
+        "file": "../../../../OpenMMLab-Exporter/exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7-x_b6_fp32.onnx",
+        "sha256": "d66858b2945c6b32a9dd1c96c4132e682dc1f7c31a33dee49f6579a287297f2b"
+      },
+      "v1_counts": {
+        "inputs": 1,
+        "outputs": 2
+      },
+      "v3": {
+        "result": "pass"
+      },
+      "v4_counts": {},
+      "v5": {
+        "A": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                17,
+                576
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                17,
+                768
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "B": {
+          "pass": true,
+          "outputs": {
+            "simcc_x": {
+              "shape": [
+                6,
+                17,
+                576
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            },
+            "simcc_y": {
+              "shape": [
+                6,
+                17,
+                768
+              ],
+              "rows": 6,
+              "max_abs": 0.0,
+              "max_rel": 0.0
+            }
+          },
+          "empty": false
+        },
+        "result": "pass"
+      }
+    }
+  ],
+  "dynamic_check": [],
+  "batch_conversion": "converts",
+  "batch_conversion_reason": null
+}

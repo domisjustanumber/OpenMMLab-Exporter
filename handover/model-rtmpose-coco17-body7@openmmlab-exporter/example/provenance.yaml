@@ -1,0 +1,14 @@
+examples:
+  detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7.yaml:
+    exporter: OpenMMLab-Exporter
+    exporter_path: exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7.yaml
+    kind: export
+    exporter_layout_path: null
+    tracked: true
+    commit: 7dab7f6dbee063f4ca1c1f8f41a150ed5b855382
+    notes: >-
+      A byte copy of the sidecar that the writer code of the exporter wrote
+      (openmmlab_exporter.sidecar.writer, `uv run python -m openmmlab_exporter.sidecar.writer exports 3`
+      at the commit above, branch dom/more-models). No edit: no header comment, the real SHA-256 of each b3 ONNX file.
+      The exporter tracks the file at exporter_path. The sidecar has no $ref, so it has no fragment.
+fragments: {}
