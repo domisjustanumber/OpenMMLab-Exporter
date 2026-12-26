@@ -11,11 +11,13 @@ Keep technical names, field names, values, formulas, code and YAML unchanged.
 ## 1. Purpose
 
 This repository exports models of the OpenMMLab libraries `mmdet` and `mmpose` to ONNX, and writes
-their sidecars for skellytracker. The families are `yolox-person` and `rtmw-wholebody133`. Each
-family gets fp32 and fp16 ONNX files, a sidecar from the writer code, a parity proof against the
-upstream library, and a hand-over bundle in `intakes/` of skellytracker. The export runs in an
-isolated Docker container. The host part runs on Python 3.13.18 and uses skellytracker as the
-ONNX host.
+their sidecars for skellytracker. The families are `yolox-person`, `rtmw-wholebody133`,
+`rtmpose-coco17-body7` and `rtmpose-halpe26`. Each family gets fp32 and fp16 ONNX files, a sidecar
+from the writer code, a parity proof against the upstream library, and a hand-over bundle in
+`intakes/` of skellytracker. Code also writes one pipeline file for each RTMPose family
+([ADR-02KE](decisions/entries/02KE-pipelines-of-the-rtmpose-families.md)). The export runs in an
+isolated Docker container. The host part runs on Python 3.13.18 and uses skellytracker as the ONNX
+host.
 
 | Path | Role |
 |---|---|
@@ -28,7 +30,8 @@ ONNX host.
 | `plans/` | A local working folder. Git ignores it. |
 | `CITATIONS.md`, `references.bib` | The form of a citation, and the sources of a published or decided thing ([section 5](#5-decision-log)) |
 | `research/` | The research notes and their sources. A module: its `AGENTS.md` holds the rules of a note. Its log is in `research/decisions/`. |
-| `openmmlab_exporter/` | The Python package of the exporter: the family adapters, the export chain, the sidecar writer and the parity code |
+| `openmmlab_exporter/` | The Python package of the exporter: the family adapters, the export chain, the sidecar writer, the pipeline writer and the parity code |
+| `exports/` | The sidecars, the lineage records and the pipeline files. Git ignores the ONNX files. |
 | `tests/` | The tests of the exporter |
 | `docker/` | The Dockerfile of the export environment ([ADR-Z73T](decisions/entries/Z73T-export-environment.md)) |
 | `weights/` | The upstream checkpoints, mounted into the export container. Git ignores them. |
