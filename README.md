@@ -1,29 +1,45 @@
 # OpenMMLab-Exporter
 
-This repository exports two [OpenMMLab](https://github.com/open-mmlab) model families to ONNX for
+This repository exports four [OpenMMLab](https://github.com/open-mmlab) model families to ONNX for
 [skellytracker](https://github.com/domisjustanumber/skellytracker), the tracking backend of FreeMoCap:
 
 - **`yolox-person`**: a YOLOX person detector from mmdetection;
-- **`rtmw-wholebody133`**: the RTMW whole-body model from mmpose. It finds 133 keypoints of one person.
+- **`rtmw-wholebody133`**: the RTMW whole-body model from mmpose. It finds 133 keypoints of one person;
+- **`rtmpose-coco17-body7`**: the RTMPose body model from mmpose with the 17 COCO keypoints;
+- **`rtmpose-halpe26`**: the RTMPose body model from mmpose with 26 keypoints. It adds the head, the neck, the hip
+  and the feet.
 
 It also writes a **sidecar** for each family. A sidecar is a YAML file that describes the input, the
 output and the licence of a model. skellytracker reads it to run the model.
 
-The ONNX files are not in git. Get them from
-[domscott/freemocap](https://huggingface.co/domscott/freemocap) on Hugging Face. skellytracker can
-download them.
+The ONNX files are not in git. Hugging Face has the files of four sizes, in
+[domscott/freemocap](https://huggingface.co/domscott/freemocap): `yolox-person` `m`, and
+`rtmw-wholebody133` `m`, `l-256` and `l-384`. skellytracker can download them. The other sizes are not
+published yet. To get them, [export the models](#export-the-models).
 
 ## Models
 
-| Model | Size | Input (width x height) |
+| Model | Sizes | Input (width x height) |
 |---|---|---|
-| `yolox-person` | `m` | 640 x 640 |
-| `rtmw-wholebody133` | `m` | 192 x 256 |
-| `rtmw-wholebody133` | `l-256` | 192 x 256 |
-| `rtmw-wholebody133` | `l-384` | 288 x 384 |
+| `yolox-person` | `nano`, `tiny` | 416 x 416 |
+| `yolox-person` | `s`, `m`, `l`, `x` | 640 x 640 |
+| `rtmw-wholebody133` | `m`, `l-256`, `x-256` | 192 x 256 |
+| `rtmw-wholebody133` | `l-384`, `x-384` | 288 x 384 |
+| `rtmpose-coco17-body7`, `rtmpose-halpe26` | `t`, `s`, `m-256`, `l-256` | 192 x 256 |
+| `rtmpose-coco17-body7`, `rtmpose-halpe26` | `m-384`, `l-384`, `x` | 288 x 384 |
 
-Each size has an fp32 file and an fp16 file. The published files have batch size 3. skellytracker converts
-them to the batch size that it needs.
+Each size has an fp32 file and an fp16 file. The published form has batch size 3. skellytracker converts
+it to the batch size that it needs.
+
+## Pipelines
+
+A **pipeline** is a YAML file that tells skellytracker how to run models together. The two files in
+[`exports/pipelines/`](exports/pipelines) find one person with YOLOX, then the keypoints with RTMPose:
+
+| Pipeline | Detector | Keypoint model |
+|---|---|---|
+| [`yolox-rtmpose-coco17`](exports/pipelines/yolox-rtmpose-coco17.pipeline.yaml) | `yolox-person` `m` | `rtmpose-coco17-body7` `m-256` |
+| [`yolox-rtmpose-halpe26`](exports/pipelines/yolox-rtmpose-halpe26.pipeline.yaml) | `yolox-person` `m` | `rtmpose-halpe26` `m-256` |
 
 ## Export the models
 
@@ -47,8 +63,15 @@ packages. The other steps run on your system.
    uv run python -m openmmlab_exporter.sidecar.writer exports 3
    ```
 
-Do not edit a sidecar by hand. The writer needs a checkout of
-[skellyspecs](https://github.com/domisjustanumber/skellyspecs) at `../freemocap-project/repos/skellyspecs`.
+5. Write the pipelines. Do this again after each change of a sidecar:
+
+   ```
+   uv run python -m openmmlab_exporter.pipelines exports
+   ```
+
+Do not edit a sidecar or a pipeline by hand. The sidecar writer needs a clone of
+[skellyspecs](https://github.com/domisjustanumber/skellyspecs) at `temp/pins/skellyspecs`. Check out the commit
+that `[tool.skellyspecs]` of [`pyproject.toml`](pyproject.toml) gives.
 
 ## Licence
 
@@ -75,5 +98,5 @@ uv run pytest
 
 [`AGENTS.md`](AGENTS.md) gives the rules of this repository and the role of each folder.
 [`decisions/`](decisions/README.md) gives the reason for each decision. The branch `main-pre-v2` holds the
-history of the first version of the exporter. The sidecar format is in
+history of the first version of the exporter. The formats of a sidecar and of a pipeline are in
 [skellyspecs](https://github.com/domisjustanumber/skellyspecs).
