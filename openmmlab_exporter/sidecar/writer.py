@@ -1,4 +1,4 @@
-"""Write the sidecar of each family in its folder of the export root (ADR-XT22).
+"""Write the sidecar of each family in its folder of the export root (ADR-EJF8).
 
     uv run python -m openmmlab_exporter.sidecar.writer <export root> <published batch>
 

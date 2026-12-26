@@ -1,4 +1,4 @@
-"""The sidecar writer, the input B writer and the payload files of the hand-over (ADR-XT22)."""
+"""The sidecar writer, the input B writer and the payload files of the hand-over (ADR-EJF8)."""
 
 from pathlib import Path
 

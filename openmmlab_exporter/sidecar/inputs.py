@@ -1,4 +1,4 @@
-"""Write input B of the batch-conversion check: ``<payload>/batch/inputs/<size>.npy`` (ADR-XT22).
+"""Write input B of the batch-conversion check: ``<payload>/batch/inputs/<size>.npy`` (ADR-EJF8).
 
     uv run python -m openmmlab_exporter.sidecar.inputs <export root> <coco folder> <handover folder> [<family> ...]
 
@@ -34,7 +34,7 @@ SCRIPT = {"repository": "https://github.com/domisjustanumber/OpenMMLab-Exporter"
 
 
 def bundle_folder(handover: Path, model_id: str) -> Path:
-    """The payload folder of the ``model`` bundle of a family (ADR-XT22)."""
+    """The payload folder of the ``model`` bundle of a family (ADR-EJF8)."""
     return handover / f"model-{model_id}@openmmlab-exporter"
 
 

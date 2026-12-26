@@ -1,6 +1,6 @@
 # XT22 — Sidecar writer with format 2.0.0-alpha.2, and the hashes of input B
 
-**Status:** accepted, 2026-12-25 (user, through the coordinating skellytracker session).
+**Status:** superseded by [EJF8](EJF8-sidecar-writer-and-a-fields-file-name-with-no-at-sign.md), 2026-12-25 (hand-over review; no PR).
 
 This entry supersedes [ADR-9KJ9](9KJ9-sidecar-writer-source-version-1-2-0-alpha-1.md) in full. Items 1, 3 and 4
 change. The other items are the kept rules of 9KJ9.

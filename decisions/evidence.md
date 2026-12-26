@@ -18,3 +18,4 @@ accepted entry uses, or that a later measurement replaces, is in [historical.md]
 | [BRB1](entries/BRB1-rtmw-l-sizes-graph-final-files-and-parity.md) | `rtmw-wholebody133` `l-256` and `l-384`: graph against `m` (l-384 shapes only, accepted); final files pass; parity of the three sizes passes | evidence |
 | [XP23](entries/XP23-rtmw-x-and-yolox-sizes-final-files-fits-and-parity.md) | `rtmw-wholebody133` `x-256`, `x-384` and five more `yolox-person` sizes: final files, score maps, parity; no fp16 overflow on the GPU EPs | evidence |
 | [XWZ1](entries/XWZ1-rtmw-and-yolox-overflow-test-fp16-comparison-and-final-parity.md) | `rtmw-wholebody133` and `yolox-person`, each size: overflow test, fp16 against fp32 on the GPU EPs, parity at the final commits | evidence |
+| [A51A](entries/A51A-yolox-overflow-test-and-fp16-comparison-on-17-parity-images.md) | `yolox-person`, each size: overflow test and fp16 against fp32 on the GPU EPs, on all 17 parity images | evidence |

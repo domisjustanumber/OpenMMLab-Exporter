@@ -1,8 +1,8 @@
-"""Write the fields file of the ``model`` bundle of each family (ADR-XT22; hand-over.md, "Pack a version").
+"""Write the fields file of the ``model`` bundle of each family (ADR-EJF8; hand-over.md, "Pack a version").
 
     uv run python -m openmmlab_exporter.sidecar.fields <export root> <handover folder> <verdict> <batch_conversion> [<family> ...]
 
-The file is ``<handover>/model-<model_id>@openmmlab-exporter.fields.json``, beside the payload
+The file is ``<handover>/model-<model_id>.fields.json``, beside the payload
 folder. ``external`` lists each ONNX file of the lineage, with its ``published`` value. The path of
 an ``external`` item starts at the skellytracker root of the checkout.
 """
@@ -73,7 +73,7 @@ def write(root: Path, handover: Path, verdict: str, batch_conversion: str, famil
     paths = []
     for name in families:
         adapter = importlib.import_module(package_name(name))
-        path = handover / f"model-{adapter.MODEL_ID}@openmmlab-exporter.fields.json"
+        path = handover / f"model-{adapter.MODEL_ID}.fields.json"
         path.write_text(json.dumps(fields(adapter, root, verdict, batch_conversion), indent=2) + "\n", encoding="utf-8", newline="\n")
         paths.append(path)
     return paths
