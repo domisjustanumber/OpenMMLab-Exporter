@@ -1,6 +1,6 @@
 parity_format: 2
 exporter: OpenMMLab-Exporter
-commit: 9e48a68fd1b6a3a451c195b837813f74e7c5d879
+commit: 11dc1ab512400ae190c440ab955e18839119d20f
 script: decisions/scripts/parity_format_2.py
 upstream:
   library: mmdet

@@ -3,8 +3,8 @@
   "kind": "model",
   "name": "rtmpose-halpe26",
   "contributor": "openmmlab-exporter",
-  "source_commit": "9e48a68fd1b6a3a451c195b837813f74e7c5d879",
-  "spec_commit": "284513f321ea705b20a228169d43e38cb965f4a0",
+  "source_commit": "11dc1ab512400ae190c440ab955e18839119d20f",
+  "spec_commit": "4f87fabe8d0da68f40b97fb11821921c509fc10c",
   "sections": [
     "format.file_layout",
     "format.composition",
