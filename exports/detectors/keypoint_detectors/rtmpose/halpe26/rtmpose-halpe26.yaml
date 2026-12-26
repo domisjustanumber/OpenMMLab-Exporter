@@ -1,0 +1,521 @@
+---
+schema_version: "2.0.0-alpha.2"
+source:
+  name: openmmlab-exporter
+  version: 1.2.0-alpha.1
+model_id: rtmpose-halpe26
+display_name: RTMPose Body (Halpe 26)
+role:
+- keypoint_detector
+license:
+  model:
+    id: Apache-2.0
+    url: https://github.com/open-mmlab/mmpose/blob/v1.3.2/LICENSE
+  training_data:
+  - name: COCO-WholeBody
+    url: https://github.com/jin-s13/COCO-WholeBody
+    use: training
+    license:
+      id: CC-BY-NC-4.0 AND LicenseRef-COCO-Images
+      url: https://github.com/jin-s13/COCO-WholeBody#terms-of-use
+  - name: COCO 2017 (person keypoints)
+    url: https://cocodataset.org/
+    use: pretraining
+    license:
+      id: CC-BY-4.0 AND LicenseRef-COCO-Images
+      url: https://cocodataset.org/#termsofuse
+  - name: AI Challenger (human keypoint)
+    url: https://arxiv.org/abs/1711.06475
+    use: training
+    license:
+      id: unknown
+      unknown_reason: 'Checked 2026-11-06: challenger.ai is offline. The archived challenger.ai/terms (2018-08-11) is the
+        contestant registration agreement (竞赛选手报名协议). Its 第三条 §1 keeps all rights in the provided images and data for the
+        organiser, unless the separate dataset download agreement says otherwise. §2 asks for a fee when results depend on
+        the base data. §3 allows use of the base data only for non-commercial research or teaching. The dataset download agreement
+        (/terms/data) has no Wayback copy. The archived challenger.ai/dataset/keypoint (2019-06-23) does not hold the agreement
+        text. GitHub AIChallenger/AI_Challenger_2017 has no license. arXiv 1711.06475 has no license statement and says the
+        images were collected from Internet search engines. A web search found no copy of the download agreement.'
+  - name: CrowdPose
+    url: https://github.com/Jeff-sjtu/CrowdPose
+    use: training
+    license:
+      id: unknown
+      unknown_reason: 'Checked 2026-11-06: the GitHub Jeff-sjtu/CrowdPose README has no license section and no terms for the
+        Google Drive download. The repository has no LICENSE file on master or main. arXiv 1812.00324 has no license statement.
+        The images come from COCO, MPII and AI Challenger. Secondary sources disagree and are not used: arXiv 2606.07053 (TrioPose)
+        says "CC BY 4.0 ... non-commercial", Roboflow says CC BY 4.0, hyper.ai says "Other".'
+  - name: MPII Human Pose
+    url: https://www.mpi-inf.mpg.de/departments/computer-vision-and-machine-learning/software-and-datasets/mpii-human-pose-dataset
+    use: training
+    license:
+      id: BSD-2-Clause AND LicenseRef-MPII-Images
+      url: https://www.mpi-inf.mpg.de/departments/computer-vision-and-machine-learning/software-and-datasets/mpii-human-pose-dataset/download
+  - name: sub-JHMDB
+    url: https://is.mpg.de/code/jhmdb-joint-annotated-human-motion-data-base
+    use: training
+    license:
+      id: unknown
+      unknown_reason: 'Checked 2026-11-06: the MPI-IS page is.mpg.de/code/jhmdb-joint-annotated-human-motion-data-base (archived
+        2026-06-17; the live page is behind a bot wall) gives only ''licence_type: PS:License 1.0''. That label is a department-wide
+        website label with no published text. MPI-IS also puts it on MIT (HMR), BSD-2-Clause (Monocle) and SMPL-type non-commercial
+        items. jhmdb.is.tue.mpg.de refuses connections, and its archived pages have no license text. The videos come from
+        HMDB51. The Brown HMDB page says CC BY 4.0, and the clips come from commercial films and YouTube.'
+  - name: Halpe-FullBody
+    url: https://github.com/Fang-Haoshu/Halpe-FullBody
+    use: training
+    license:
+      id: unknown
+      unknown_reason: 'Checked 2026-11-06: the GitHub Fang-Haoshu/Halpe-FullBody README has no license, only a citation request.
+        The repository has no LICENSE file on master or main. A web search found no license. The images are HICO-DET train2015.
+        The HICO-DET site websites.umich.edu/~ywchao/hico/ shows a bot wall. The archived www-personal.umich.edu/~ywchao/hico/
+        (HTTP 200, 2016 to 2022-04-05) and the HICO-DET paper arXiv 1702.05448 have no license text. The Halpe paper arXiv
+        2211.03375 says the HICO-DET images carry an unversioned ''Creative Common license'' and that the dataset is released
+        through MVIG-SJTU/AlphaPose. AlphaPose is licensed for non-commercial use, but its LICENSE covers the software. HAKE
+        (MIT) does not hold the Halpe data.'
+  - name: PoseTrack18
+    url: https://posetrack.net/
+    use: training
+    license:
+      id: CC-BY-NC-4.0
+      url: https://creativecommons.org/licenses/by-nc/4.0/
+  - name: ImageNet-1k (ILSVRC 2012)
+    url: https://image-net.org/
+    use: pretraining
+    license:
+      id: LicenseRef-ImageNet-Terms-of-Access
+      url: https://image-net.org/download.php
+input:
+  name: input
+  dtype:
+    fp32: float32
+    fp16: float32
+  color_format: rgb
+  normalization: imagenet
+  resize:
+    method: affine_crop
+    interpolation: linear
+    crop_policy:
+      expand_ratio: 1.25
+      maintain_aspect_ratio: true
+      pad_value: 0
+batching:
+  batch: 3
+  batch_conversion:
+    profile_id: static-batch-v1
+outputs:
+- name: simcc_x
+  dtype:
+    fp32: float32
+    fp16: float32
+  semantic: simcc_x
+- name: simcc_y
+  dtype:
+    fp32: float32
+    fp16: float32
+  semantic: simcc_y
+keypoint:
+  estimator_type: top_down
+  geometry: 2d
+  landmark_schema: Halpe26
+  point_names:
+  - nose
+  - left_eye
+  - right_eye
+  - left_ear
+  - right_ear
+  - left_shoulder
+  - right_shoulder
+  - left_elbow
+  - right_elbow
+  - left_wrist
+  - right_wrist
+  - left_hip
+  - right_hip
+  - left_knee
+  - right_knee
+  - left_ankle
+  - right_ankle
+  - head
+  - neck
+  - hip
+  - left_big_toe
+  - right_big_toe
+  - left_small_toe
+  - right_small_toe
+  - left_heel
+  - right_heel
+  skeletons:
+  - name: body
+    edges:
+    - - left_ankle
+      - left_knee
+    - - left_knee
+      - left_hip
+    - - left_hip
+      - hip
+    - - right_ankle
+      - right_knee
+    - - right_knee
+      - right_hip
+    - - right_hip
+      - hip
+    - - head
+      - neck
+    - - neck
+      - hip
+    - - neck
+      - left_shoulder
+    - - left_shoulder
+      - left_elbow
+    - - left_elbow
+      - left_wrist
+    - - neck
+      - right_shoulder
+    - - right_shoulder
+      - right_elbow
+    - - right_elbow
+      - right_wrist
+    - - left_eye
+      - right_eye
+    - - nose
+      - left_eye
+    - - nose
+      - right_eye
+    - - left_eye
+      - left_ear
+    - - right_eye
+      - right_ear
+    - - left_ear
+      - left_shoulder
+    - - right_ear
+      - right_shoulder
+    - - left_ankle
+      - left_big_toe
+    - - left_ankle
+      - left_small_toe
+    - - left_ankle
+      - left_heel
+    - - right_ankle
+      - right_big_toe
+    - - right_ankle
+      - right_small_toe
+    - - right_ankle
+      - right_heel
+  decode:
+    method: simcc
+  overlay:
+    skeleton: body
+    keypoint_color:
+    - 0
+    - 183
+    - 235
+    parts:
+      body:
+        edge_color:
+        - 0
+        - 200
+        - 83
+sizes:
+  t:
+    input:
+      shape:
+      - -1
+      - 3
+      - 256
+      - 192
+      resize:
+        target_size:
+        - 256
+        - 192
+    onnx:
+      precision_artifacts:
+        fp32:
+          filename: rtmpose-halpe26-t_b3_fp32.onnx
+          sha256: "394963cdc66ba76f42f0dfa29891a3583405b3f6052f6d5ea3bc960d3a2f0e64"
+        fp16:
+          filename: rtmpose-halpe26-t_b3_fp16.onnx
+          sha256: "f61d3b54c12d3cef5301adab1eb375c8af71bf57c4096f8162c2dc4a9a66d54e"
+      output_shapes:
+      - - 3
+        - 26
+        - 384
+      - - 3
+        - 26
+        - 512
+    score_map:
+      method: logistic
+      a: 7.2304
+      b: -3.2128
+      groups:
+        body:
+          a: 7.2899
+          b: -3.2822
+        feet:
+          a: 6.7679
+          b: -2.744
+      fit:
+        dataset: Halpe-FullBody
+        split: val
+        recipe: score-map-fit-v1
+        unannotated_points:
+        - neck
+        - hip
+  s:
+    input:
+      shape:
+      - -1
+      - 3
+      - 256
+      - 192
+      resize:
+        target_size:
+        - 256
+        - 192
+    onnx:
+      precision_artifacts:
+        fp32:
+          filename: rtmpose-halpe26-s_b3_fp32.onnx
+          sha256: "d365b2aebcf1f5aef02ec804f029fce2b8b0726d0f6b66d5b316d5c2bd5b7613"
+        fp16:
+          filename: rtmpose-halpe26-s_b3_fp16.onnx
+          sha256: "c72c2016734d4c11e21108bcc57dbca5492241fbc503b47bd092ef7ae1e2d673"
+      output_shapes:
+      - - 3
+        - 26
+        - 384
+      - - 3
+        - 26
+        - 512
+    score_map:
+      method: logistic
+      a: 7.1706
+      b: -3.2933
+      groups:
+        body:
+          a: 7.1808
+          b: -3.3127
+        feet:
+          a: 7.0276
+          b: -3.1278
+      fit:
+        dataset: Halpe-FullBody
+        split: val
+        recipe: score-map-fit-v1
+        unannotated_points:
+        - neck
+        - hip
+  m-256:
+    input:
+      shape:
+      - -1
+      - 3
+      - 256
+      - 192
+      resize:
+        target_size:
+        - 256
+        - 192
+    onnx:
+      precision_artifacts:
+        fp32:
+          filename: rtmpose-halpe26-m-256_b3_fp32.onnx
+          sha256: "63e85200cdbfe260f5431784faa1d4dd960d8d4645533b8bf1a715feaea094c2"
+        fp16:
+          filename: rtmpose-halpe26-m-256_b3_fp16.onnx
+          sha256: "f581f5c7edb36568a04729e6722f392c00aa594218fd3c7cb2418e9301a6ae12"
+      output_shapes:
+      - - 3
+        - 26
+        - 384
+      - - 3
+        - 26
+        - 512
+    score_map:
+      method: logistic
+      a: 7.7512
+      b: -3.8616
+      groups:
+        body:
+          a: 7.7735
+          b: -3.8671
+      fit:
+        dataset: Halpe-FullBody
+        split: val
+        recipe: score-map-fit-v1
+        unannotated_points:
+        - neck
+        - hip
+  l-256:
+    input:
+      shape:
+      - -1
+      - 3
+      - 256
+      - 192
+      resize:
+        target_size:
+        - 256
+        - 192
+    onnx:
+      precision_artifacts:
+        fp32:
+          filename: rtmpose-halpe26-l-256_b3_fp32.onnx
+          sha256: "0d62f0917a0ed1c82d9f3ed2a74886315ca0081fab36b7bc50f0f32dc3300558"
+        fp16:
+          filename: rtmpose-halpe26-l-256_b3_fp16.onnx
+          sha256: "6f3a7fffabc343ebb72417705879136e4c15244cc56cc68c8fe2c8f06e3f4762"
+      output_shapes:
+      - - 3
+        - 26
+        - 384
+      - - 3
+        - 26
+        - 512
+    score_map:
+      method: logistic
+      a: 8.1197
+      b: -4.3826
+      groups:
+        body:
+          a: 8.2761
+          b: -4.4478
+        feet:
+          a: 7.0693
+          b: -3.8965
+      fit:
+        dataset: Halpe-FullBody
+        split: val
+        recipe: score-map-fit-v1
+        unannotated_points:
+        - neck
+        - hip
+  m-384:
+    input:
+      shape:
+      - -1
+      - 3
+      - 384
+      - 288
+      resize:
+        target_size:
+        - 384
+        - 288
+    onnx:
+      precision_artifacts:
+        fp32:
+          filename: rtmpose-halpe26-m-384_b3_fp32.onnx
+          sha256: "33629c482919687469568a21bc9acd9b510ba2509948abdba2cb9bcc7a605071"
+        fp16:
+          filename: rtmpose-halpe26-m-384_b3_fp16.onnx
+          sha256: "b3e7191aab562045ec8a22cdb0a5b21180ccd0261e83ccdd0c4b209de23ed075"
+      output_shapes:
+      - - 3
+        - 26
+        - 576
+      - - 3
+        - 26
+        - 768
+    score_map:
+      method: logistic
+      a: 8.503
+      b: -4.3363
+      groups:
+        body:
+          a: 8.5533
+          b: -4.3537
+        feet:
+          a: 8.1384
+          b: -4.1878
+      fit:
+        dataset: Halpe-FullBody
+        split: val
+        recipe: score-map-fit-v1
+        unannotated_points:
+        - neck
+        - hip
+  l-384:
+    input:
+      shape:
+      - -1
+      - 3
+      - 384
+      - 288
+      resize:
+        target_size:
+        - 384
+        - 288
+    onnx:
+      precision_artifacts:
+        fp32:
+          filename: rtmpose-halpe26-l-384_b3_fp32.onnx
+          sha256: "f7489851c3f7b03d3378362569167b656aab3d4fde982127874001a0efd69673"
+        fp16:
+          filename: rtmpose-halpe26-l-384_b3_fp16.onnx
+          sha256: "eb46a498c85edf58b0043cab1fdef2e610ce60711273a6431854d9366a7f92de"
+      output_shapes:
+      - - 3
+        - 26
+        - 576
+      - - 3
+        - 26
+        - 768
+    score_map:
+      method: logistic
+      a: 8.8985
+      b: -4.8872
+      groups:
+        feet:
+          a: 7.8847
+          b: -4.3384
+      fit:
+        dataset: Halpe-FullBody
+        split: val
+        recipe: score-map-fit-v1
+        unannotated_points:
+        - neck
+        - hip
+  x:
+    input:
+      shape:
+      - -1
+      - 3
+      - 384
+      - 288
+      resize:
+        target_size:
+        - 384
+        - 288
+    onnx:
+      precision_artifacts:
+        fp32:
+          filename: rtmpose-halpe26-x_b3_fp32.onnx
+          sha256: "e21b0908234d2c67d3bb0350af945f6c502bb96bbe934c8f17edda7eddba238c"
+        fp16:
+          filename: rtmpose-halpe26-x_b3_fp16.onnx
+          sha256: "3ceab9733aae5054443c5de522e25ce94481d01388458609b7f22d4007cfd762"
+      output_shapes:
+      - - 3
+        - 26
+        - 576
+      - - 3
+        - 26
+        - 768
+    score_map:
+      method: logistic
+      a: 8.9662
+      b: -5.1481
+      groups:
+        body:
+          a: 9.1353
+          b: -5.2337
+        feet:
+          a: 7.7621
+          b: -4.4879
+      fit:
+        dataset: Halpe-FullBody
+        split: val
+        recipe: score-map-fit-v1
+        unannotated_points:
+        - neck
+        - hip

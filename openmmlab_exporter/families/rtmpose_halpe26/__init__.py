@@ -1,9 +1,16 @@
 """Plain values of the family ``rtmpose-halpe26`` (source: ADR-4Y72)."""
 
+from openmmlab_exporter.families.rtmpose_coco17_body7 import FP16_NODE_BLOCK_LIST  # noqa: F401
+
 MODEL_ID = "rtmpose-halpe26"
 # The sidecar folder under the export root (storage layout of the spec).
 FOLDER = "detectors/keypoint_detectors/rtmpose/halpe26"
 GRAPH_CHANGES = {}
+# As in rtmpose-coco17-body7 (ADR-CQ20 item 2).
+FP16_SIZE_BLOCK_LIST = {
+    "t": ["/backbone/stage1/stage1.1/blocks/blocks.0/conv1/activate/Sigmoid"],
+    "x": ["/backbone/stage2/stage2.1/blocks/blocks.0/conv1/activate/Sigmoid"],
+}
 OUTPUTS = ["simcc_x", "simcc_y"]
 LIBRARY = {"name": "mmpose", "version": "1.3.2", "commit": "5408bc76f5b848cf925a0d1857899011d8c5b497", "tag": "v1.3.2"}
 SIZES = {

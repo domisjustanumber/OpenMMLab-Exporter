@@ -1,0 +1,433 @@
+---
+schema_version: "2.0.0-alpha.2"
+source:
+  name: openmmlab-exporter
+  version: 1.2.0-alpha.1
+model_id: rtmpose-coco17-body7
+display_name: RTMPose Body (COCO 17)
+role:
+- keypoint_detector
+license:
+  model:
+    id: Apache-2.0
+    url: https://github.com/open-mmlab/mmpose/blob/v1.3.2/LICENSE
+  training_data:
+  - name: COCO 2017 (person keypoints)
+    url: https://cocodataset.org/
+    use: training
+    license:
+      id: CC-BY-4.0 AND LicenseRef-COCO-Images
+      url: https://cocodataset.org/#termsofuse
+  - name: AI Challenger (human keypoint)
+    url: https://arxiv.org/abs/1711.06475
+    use: training
+    license:
+      id: unknown
+      unknown_reason: 'Checked 2026-11-06: challenger.ai is offline. The archived challenger.ai/terms (2018-08-11) is the
+        contestant registration agreement (竞赛选手报名协议). Its 第三条 §1 keeps all rights in the provided images and data for the
+        organiser, unless the separate dataset download agreement says otherwise. §2 asks for a fee when results depend on
+        the base data. §3 allows use of the base data only for non-commercial research or teaching. The dataset download agreement
+        (/terms/data) has no Wayback copy. The archived challenger.ai/dataset/keypoint (2019-06-23) does not hold the agreement
+        text. GitHub AIChallenger/AI_Challenger_2017 has no license. arXiv 1711.06475 has no license statement and says the
+        images were collected from Internet search engines. A web search found no copy of the download agreement.'
+  - name: CrowdPose
+    url: https://github.com/Jeff-sjtu/CrowdPose
+    use: training
+    license:
+      id: unknown
+      unknown_reason: 'Checked 2026-11-06: the GitHub Jeff-sjtu/CrowdPose README has no license section and no terms for the
+        Google Drive download. The repository has no LICENSE file on master or main. arXiv 1812.00324 has no license statement.
+        The images come from COCO, MPII and AI Challenger. Secondary sources disagree and are not used: arXiv 2606.07053 (TrioPose)
+        says "CC BY 4.0 ... non-commercial", Roboflow says CC BY 4.0, hyper.ai says "Other".'
+  - name: MPII Human Pose
+    url: https://www.mpi-inf.mpg.de/departments/computer-vision-and-machine-learning/software-and-datasets/mpii-human-pose-dataset
+    use: training
+    license:
+      id: BSD-2-Clause AND LicenseRef-MPII-Images
+      url: https://www.mpi-inf.mpg.de/departments/computer-vision-and-machine-learning/software-and-datasets/mpii-human-pose-dataset/download
+  - name: sub-JHMDB
+    url: https://is.mpg.de/code/jhmdb-joint-annotated-human-motion-data-base
+    use: training
+    license:
+      id: unknown
+      unknown_reason: 'Checked 2026-11-06: the MPI-IS page is.mpg.de/code/jhmdb-joint-annotated-human-motion-data-base (archived
+        2026-06-17; the live page is behind a bot wall) gives only ''licence_type: PS:License 1.0''. That label is a department-wide
+        website label with no published text. MPI-IS also puts it on MIT (HMR), BSD-2-Clause (Monocle) and SMPL-type non-commercial
+        items. jhmdb.is.tue.mpg.de refuses connections, and its archived pages have no license text. The videos come from
+        HMDB51. The Brown HMDB page says CC BY 4.0, and the clips come from commercial films and YouTube.'
+  - name: Halpe-FullBody
+    url: https://github.com/Fang-Haoshu/Halpe-FullBody
+    use: training
+    license:
+      id: unknown
+      unknown_reason: 'Checked 2026-11-06: the GitHub Fang-Haoshu/Halpe-FullBody README has no license, only a citation request.
+        The repository has no LICENSE file on master or main. A web search found no license. The images are HICO-DET train2015.
+        The HICO-DET site websites.umich.edu/~ywchao/hico/ shows a bot wall. The archived www-personal.umich.edu/~ywchao/hico/
+        (HTTP 200, 2016 to 2022-04-05) and the HICO-DET paper arXiv 1702.05448 have no license text. The Halpe paper arXiv
+        2211.03375 says the HICO-DET images carry an unversioned ''Creative Common license'' and that the dataset is released
+        through MVIG-SJTU/AlphaPose. AlphaPose is licensed for non-commercial use, but its LICENSE covers the software. HAKE
+        (MIT) does not hold the Halpe data.'
+  - name: PoseTrack18
+    url: https://posetrack.net/
+    use: training
+    license:
+      id: CC-BY-NC-4.0
+      url: https://creativecommons.org/licenses/by-nc/4.0/
+  - name: ImageNet-1k (ILSVRC 2012)
+    url: https://image-net.org/
+    use: pretraining
+    license:
+      id: LicenseRef-ImageNet-Terms-of-Access
+      url: https://image-net.org/download.php
+input:
+  name: input
+  dtype:
+    fp32: float32
+    fp16: float32
+  color_format: rgb
+  normalization: imagenet
+  resize:
+    method: affine_crop
+    interpolation: linear
+    crop_policy:
+      expand_ratio: 1.25
+      maintain_aspect_ratio: true
+      pad_value: 0
+batching:
+  batch: 3
+  batch_conversion:
+    profile_id: static-batch-v1
+outputs:
+- name: simcc_x
+  dtype:
+    fp32: float32
+    fp16: float32
+  semantic: simcc_x
+- name: simcc_y
+  dtype:
+    fp32: float32
+    fp16: float32
+  semantic: simcc_y
+keypoint:
+  estimator_type: top_down
+  geometry: 2d
+  landmark_schema: COCO17
+  point_names:
+  - nose
+  - left_eye
+  - right_eye
+  - left_ear
+  - right_ear
+  - left_shoulder
+  - right_shoulder
+  - left_elbow
+  - right_elbow
+  - left_wrist
+  - right_wrist
+  - left_hip
+  - right_hip
+  - left_knee
+  - right_knee
+  - left_ankle
+  - right_ankle
+  skeletons:
+  - name: body
+    edges:
+    - - left_ankle
+      - left_knee
+    - - left_knee
+      - left_hip
+    - - right_ankle
+      - right_knee
+    - - right_knee
+      - right_hip
+    - - left_hip
+      - right_hip
+    - - left_shoulder
+      - left_hip
+    - - right_shoulder
+      - right_hip
+    - - left_shoulder
+      - right_shoulder
+    - - left_shoulder
+      - left_elbow
+    - - right_shoulder
+      - right_elbow
+    - - left_elbow
+      - left_wrist
+    - - right_elbow
+      - right_wrist
+    - - left_eye
+      - right_eye
+    - - nose
+      - left_eye
+    - - nose
+      - right_eye
+    - - left_eye
+      - left_ear
+    - - right_eye
+      - right_ear
+    - - left_ear
+      - left_shoulder
+    - - right_ear
+      - right_shoulder
+  decode:
+    method: simcc
+  overlay:
+    skeleton: body
+    keypoint_color:
+    - 0
+    - 183
+    - 235
+    parts:
+      body:
+        edge_color:
+        - 0
+        - 200
+        - 83
+sizes:
+  t:
+    input:
+      shape:
+      - -1
+      - 3
+      - 256
+      - 192
+      resize:
+        target_size:
+        - 256
+        - 192
+    onnx:
+      precision_artifacts:
+        fp32:
+          filename: rtmpose-coco17-body7-t_b3_fp32.onnx
+          sha256: "abe9bd1f449b860a2145e6011e7f6cabff4f9c588275bf0deb3b12883cd0c38c"
+        fp16:
+          filename: rtmpose-coco17-body7-t_b3_fp16.onnx
+          sha256: "83e15d8b522c6cc2da71d654d5fa012cce4cd1f80bb8b41d6166d21132d52b9f"
+      output_shapes:
+      - - 3
+        - 17
+        - 384
+      - - 3
+        - 17
+        - 512
+    score_map:
+      method: logistic
+      a: 7.3339
+      b: -3.4629
+      fit:
+        dataset: COCO 2017
+        split: val
+        recipe: score-map-fit-v1
+        unannotated_points: []
+  s:
+    input:
+      shape:
+      - -1
+      - 3
+      - 256
+      - 192
+      resize:
+        target_size:
+        - 256
+        - 192
+    onnx:
+      precision_artifacts:
+        fp32:
+          filename: rtmpose-coco17-body7-s_b3_fp32.onnx
+          sha256: "a257e73107c82e468ee3ebc49fec71bb2f334faf6077fc0f623db1de544f6508"
+        fp16:
+          filename: rtmpose-coco17-body7-s_b3_fp16.onnx
+          sha256: "3289bb8bad13a3ad6a46c3b9f6ab67236fd1269e03271211d633595eb8e348fa"
+      output_shapes:
+      - - 3
+        - 17
+        - 384
+      - - 3
+        - 17
+        - 512
+    score_map:
+      method: logistic
+      a: 7.5947
+      b: -3.6447
+      fit:
+        dataset: COCO 2017
+        split: val
+        recipe: score-map-fit-v1
+        unannotated_points: []
+  m-256:
+    input:
+      shape:
+      - -1
+      - 3
+      - 256
+      - 192
+      resize:
+        target_size:
+        - 256
+        - 192
+    onnx:
+      precision_artifacts:
+        fp32:
+          filename: rtmpose-coco17-body7-m-256_b3_fp32.onnx
+          sha256: "b27110fa54d6036eb85f009aceb582a8d0ebcb7d912cbc8e78052b33e9715140"
+        fp16:
+          filename: rtmpose-coco17-body7-m-256_b3_fp16.onnx
+          sha256: "12f79706c3c18233f4963bd853923ee5e2e41ee832c55d1d180e3171e95c1828"
+      output_shapes:
+      - - 3
+        - 17
+        - 384
+      - - 3
+        - 17
+        - 512
+    score_map:
+      method: logistic
+      a: 7.9953
+      b: -3.9471
+      fit:
+        dataset: COCO 2017
+        split: val
+        recipe: score-map-fit-v1
+        unannotated_points: []
+  l-256:
+    input:
+      shape:
+      - -1
+      - 3
+      - 256
+      - 192
+      resize:
+        target_size:
+        - 256
+        - 192
+    onnx:
+      precision_artifacts:
+        fp32:
+          filename: rtmpose-coco17-body7-l-256_b3_fp32.onnx
+          sha256: "22429997f1cdd963c2cb970640ee98b8363888debc2d3b42c8f1c8c5f3ddaf4c"
+        fp16:
+          filename: rtmpose-coco17-body7-l-256_b3_fp16.onnx
+          sha256: "7fe96a5a9ba72c2915315496cc0d7257ce5dbaf7475116c3c974842de215c5cc"
+      output_shapes:
+      - - 3
+        - 17
+        - 384
+      - - 3
+        - 17
+        - 512
+    score_map:
+      method: logistic
+      a: 8.1163
+      b: -4.1795
+      fit:
+        dataset: COCO 2017
+        split: val
+        recipe: score-map-fit-v1
+        unannotated_points: []
+  m-384:
+    input:
+      shape:
+      - -1
+      - 3
+      - 384
+      - 288
+      resize:
+        target_size:
+        - 384
+        - 288
+    onnx:
+      precision_artifacts:
+        fp32:
+          filename: rtmpose-coco17-body7-m-384_b3_fp32.onnx
+          sha256: "d4abe626a84a0c2d4fa78dd372376d2785abcb288da6c9daedda2ec2c7b6391d"
+        fp16:
+          filename: rtmpose-coco17-body7-m-384_b3_fp16.onnx
+          sha256: "5a2fded8ee51579febbc2ebfa4e3bceb9af0b439755184b239f1dceaef32138c"
+      output_shapes:
+      - - 3
+        - 17
+        - 576
+      - - 3
+        - 17
+        - 768
+    score_map:
+      method: logistic
+      a: 8.5246
+      b: -4.2781
+      fit:
+        dataset: COCO 2017
+        split: val
+        recipe: score-map-fit-v1
+        unannotated_points: []
+  l-384:
+    input:
+      shape:
+      - -1
+      - 3
+      - 384
+      - 288
+      resize:
+        target_size:
+        - 384
+        - 288
+    onnx:
+      precision_artifacts:
+        fp32:
+          filename: rtmpose-coco17-body7-l-384_b3_fp32.onnx
+          sha256: "528910a797738758335ec24ef9c1c475f59bfb5ecdba1f64567d91e4ea2700cb"
+        fp16:
+          filename: rtmpose-coco17-body7-l-384_b3_fp16.onnx
+          sha256: "625c564f88935a6ec23ab10b7518fc40fd520e76377a2ca0808da2def343a016"
+      output_shapes:
+      - - 3
+        - 17
+        - 576
+      - - 3
+        - 17
+        - 768
+    score_map:
+      method: logistic
+      a: 8.9822
+      b: -4.6977
+      fit:
+        dataset: COCO 2017
+        split: val
+        recipe: score-map-fit-v1
+        unannotated_points: []
+  x:
+    input:
+      shape:
+      - -1
+      - 3
+      - 384
+      - 288
+      resize:
+        target_size:
+        - 384
+        - 288
+    onnx:
+      precision_artifacts:
+        fp32:
+          filename: rtmpose-coco17-body7-x_b3_fp32.onnx
+          sha256: "42edd44d8cd166c62e7614dc98610e1ac0077d0a48b45937ee3e92833296271d"
+        fp16:
+          filename: rtmpose-coco17-body7-x_b3_fp16.onnx
+          sha256: "4db5c4fcfacadda247d6cff6845f9ca00ca52b9250f5cb0767f6fe6e4b8f2a5b"
+      output_shapes:
+      - - 3
+        - 17
+        - 576
+      - - 3
+        - 17
+        - 768
+    score_map:
+      method: logistic
+      a: 9.0628
+      b: -5.0563
+      fit:
+        dataset: COCO 2017
+        split: val
+        recipe: score-map-fit-v1
+        unannotated_points: []

@@ -41,6 +41,8 @@ id = "model-sidecars"
 writes = "2.0.0-alpha.2"
 written_in = [
     "openmmlab_exporter/sidecar/writer.py",
+    "exports/detectors/keypoint_detectors/rtmpose/coco17/rtmpose-coco17-body7.yaml",
+    "exports/detectors/keypoint_detectors/rtmpose/halpe26/rtmpose-halpe26.yaml",
     "exports/detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133.yaml",
     "exports/detectors/object_detectors/yolox-person/yolox-person.yaml",
 ]

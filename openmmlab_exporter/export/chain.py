@@ -5,7 +5,7 @@
 The command exports each named family, or each family of ``FAMILIES``. It exports each size and
 verification batch as fp32 (in the container) and fp16 (on the host), two times: into the clean
 scratch folder, then into the export root. Each SHA-256 must be equal in the two exports. Then it
-writes `lineage.json` in the sidecar folder of each family (ADR-1MZ7). It reads no dataset.
+writes `lineage.json` in the sidecar folder of each family (ADR-CQ20). It reads no dataset.
 """
 
 from __future__ import annotations
@@ -53,9 +53,19 @@ def raw_export(family: str, size: str, batch: int, path: Path) -> None:
     ], check=True)
 
 
-def to_fp16(src: Path, dst: Path) -> None:
-    """fp16 copy of an fp32 file. The inputs and the outputs stay float32. No value_info (ADR-1MZ7)."""
-    model = float16.convert_float_to_float16(onnx.load(str(src)), **FP16_SETTINGS)
+def fp16_settings(adapter, size: str) -> dict:
+    """The converter settings of a size. The nodes of the two block lists of the adapter stay float32 (ADR-CQ20 item 2)."""
+    blocked = [*getattr(adapter, "FP16_NODE_BLOCK_LIST", ()), *getattr(adapter, "FP16_SIZE_BLOCK_LIST", {}).get(size, ())]
+    return {**FP16_SETTINGS, "node_block_list": blocked} if blocked else FP16_SETTINGS
+
+
+def to_fp16(src: Path, dst: Path, settings: dict = FP16_SETTINGS) -> None:
+    """fp16 copy of an fp32 file. The inputs and the outputs stay float32. No value_info (ADR-CQ20)."""
+    model = onnx.load(str(src))
+    # The converter ignores a name that is not in the graph.
+    if missing := set(settings.get("node_block_list", ())) - {n.name for n in model.graph.node}:
+        raise ValueError(f"{src.name}: no node has the name {sorted(missing)}")
+    model = float16.convert_float_to_float16(model, **settings)
     # static-batch-v1 fails its strict shape check on the converter's value_info (shape vectors of length B).
     model.graph.ClearField("value_info")
     onnx.save(model, str(dst))
@@ -77,7 +87,7 @@ def export_all(out: Path, families=FAMILIES) -> list[Path]:
     def run(job) -> None:
         family, size, batch, fp32, fp16 = job
         raw_export(family, size, batch, fp32)
-        to_fp16(fp32, fp16)
+        to_fp16(fp32, fp16, fp16_settings(importlib.import_module(package_name(family)), size))
 
     with ThreadPoolExecutor(CONTAINERS) as pool:
         list(pool.map(run, jobs))
@@ -106,7 +116,7 @@ def lineage_record(adapter, size: str, batch: int, precision: str, path: Path) -
         "graph_changes": [{"entry": k, "change": v} for k, v in adapter.GRAPH_CHANGES.items()],
         "fp16_conversion": (
             {"tool": "onnxconverter-common", "version": version("onnxconverter-common"),
-             "call": "float16.convert_float_to_float16", "settings": FP16_SETTINGS,
+             "call": "float16.convert_float_to_float16", "settings": fp16_settings(adapter, size),
              "after": ["remove graph.value_info"]}
             if precision == "fp16" else None
         ),

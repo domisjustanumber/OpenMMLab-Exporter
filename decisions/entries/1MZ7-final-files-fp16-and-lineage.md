@@ -1,6 +1,6 @@
 # 1MZ7 — Final files: export root, fp16 conversion, lineage and determinism
 
-**Status:** accepted, 2026-12-02 (exporter guide, phase 2a step 5; unattended session).
+**Status:** superseded by [CQ20](CQ20-final-files-and-float32-nodes-in-the-rtmpose-fp16-files.md), 2026-12-25 (user; no PR).
 
 ## Decision
 

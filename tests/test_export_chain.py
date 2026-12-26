@@ -4,6 +4,7 @@ import importlib
 
 import numpy as np
 import onnx
+import pytest
 from onnx import TensorProto, helper, numpy_helper
 
 from openmmlab_exporter.export import chain
@@ -74,7 +75,7 @@ def test_differing_names_only_the_changed_files(tmp_path) -> None:
 
 
 def test_fp16_has_no_value_info(tmp_path) -> None:
-    """static-batch-v1 rejects the converter's value_info (ADR-1MZ7), so to_fp16 removes it."""
+    """static-batch-v1 rejects the converter's value_info (ADR-CQ20), so to_fp16 removes it."""
     graph = helper.make_graph(
         [helper.make_node("Add", ["input", "w"], ["mid"]), helper.make_node("Relu", ["mid"], ["out"])], "two",
         [helper.make_tensor_value_info("input", TensorProto.FLOAT, [3, 2])],
@@ -85,3 +86,18 @@ def test_fp16_has_no_value_info(tmp_path) -> None:
     onnx.save(helper.make_model(graph, opset_imports=[helper.make_opsetid("", 18)]), str(src))
     chain.to_fp16(src, tmp_path / "two_fp16.onnx")
     assert len(onnx.load(str(tmp_path / "two_fp16.onnx")).graph.value_info) == 0
+
+
+def test_only_the_rtmpose_families_keep_nodes_in_float32(tmp_path) -> None:
+    nodes = {}
+    for family in ("rtmpose-coco17-body7", "rtmpose-halpe26", "rtmw-wholebody133", "yolox-person"):
+        adapter = importlib.import_module(package_name(family))
+        assert set(getattr(adapter, "FP16_SIZE_BLOCK_LIST", {})) <= set(adapter.SIZES)
+        nodes.update({(family, size): len(chain.fp16_settings(adapter, size).get("node_block_list", ())) for size in adapter.SIZES})
+    assert {key for key, count in nodes.items() if count == 7} == {
+        ("rtmpose-coco17-body7", "t"), ("rtmpose-halpe26", "t"), ("rtmpose-halpe26", "x")}
+    assert all(count in (6, 7) if family.startswith("rtmpose") else count == 0 for (family, _), count in nodes.items())
+    src = tmp_path / "a_fp32.onnx"
+    _tiny_model(src)
+    with pytest.raises(ValueError, match="ReduceSum"):  # the converter itself ignores an unknown name
+        chain.to_fp16(src, tmp_path / "a_fp16.onnx", chain.fp16_settings(importlib.import_module(package_name("rtmpose-halpe26")), "t"))

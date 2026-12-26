@@ -13,7 +13,22 @@ LANDMARK_SCHEMA = "Halpe26"
 # neck and hip have no label in halpe_val_v1.json (ADR-3BPD).
 SCORE_FIT = {"dataset": "Halpe-FullBody", "split": "val", "recipe": "score-map-fit-v1",
              "unannotated_points": ["neck", "hip"]}
-SCORE_MAPS = {}
+SCORE_MAPS = {
+    "t": {"method": "logistic", "a": 7.2304, "b": -3.2128,
+          "groups": {"body": {"a": 7.2899, "b": -3.2822}, "feet": {"a": 6.7679, "b": -2.744}}},
+    "s": {"method": "logistic", "a": 7.1706, "b": -3.2933,
+          "groups": {"body": {"a": 7.1808, "b": -3.3127}, "feet": {"a": 7.0276, "b": -3.1278}}},
+    "m-256": {"method": "logistic", "a": 7.7512, "b": -3.8616,
+              "groups": {"body": {"a": 7.7735, "b": -3.8671}}},
+    "l-256": {"method": "logistic", "a": 8.1197, "b": -4.3826,
+              "groups": {"body": {"a": 8.2761, "b": -4.4478}, "feet": {"a": 7.0693, "b": -3.8965}}},
+    "m-384": {"method": "logistic", "a": 8.503, "b": -4.3363,
+              "groups": {"body": {"a": 8.5533, "b": -4.3537}, "feet": {"a": 8.1384, "b": -4.1878}}},
+    "l-384": {"method": "logistic", "a": 8.8985, "b": -4.8872,
+              "groups": {"feet": {"a": 7.8847, "b": -4.3384}}},
+    "x": {"method": "logistic", "a": 8.9662, "b": -5.1481,
+          "groups": {"body": {"a": 9.1353, "b": -5.2337}, "feet": {"a": 7.7621, "b": -4.4879}}},
+}
 POINT_NAMES = [*rtmw.POINT_NAMES[:17], "head", "neck", "hip", "left_big_toe", "right_big_toe",
                "left_small_toe", "right_small_toe", "left_heel", "right_heel"]
 LINKS = [("left_ankle", "left_knee"), ("left_knee", "left_hip"), ("left_hip", "hip"),
