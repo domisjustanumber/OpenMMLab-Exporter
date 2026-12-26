@@ -1,6 +1,6 @@
 # TA7S — skellytracker from GitHub, the commits with the GPU limits of an fp16 file, and the declared format version
 
-**Status:** accepted, 2026-12-25 (user, through the coordinating skellytracker session).
+**Status:** superseded by [WBY3](WBY3-final-pair-with-the-deciding-eps-of-an-fp16-file.md), 2026-12-26 (user, through the coordinating skellytracker session; no PR).
 
 This entry supersedes [ADR-30H0](30H0-final-commits-of-the-more-models-pass.md) in full. Only the commits of
 items 1 and 5 change. The other items are the kept rules of 30H0.
