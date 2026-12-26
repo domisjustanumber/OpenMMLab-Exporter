@@ -46,3 +46,12 @@ written_in = [
     "exports/detectors/keypoint_detectors/rtmw/wholebody133/rtmw-wholebody133.yaml",
     "exports/detectors/object_detectors/yolox-person/yolox-person.yaml",
 ]
+
+[[tool.skellyspecs.format]]
+id = "tracker-pipelines"
+writes = "2.0.0-alpha.3"
+written_in = [
+    "openmmlab_exporter/pipelines.py",
+    "exports/pipelines/yolox-rtmpose-coco17.pipeline.yaml",
+    "exports/pipelines/yolox-rtmpose-halpe26.pipeline.yaml",
+]
