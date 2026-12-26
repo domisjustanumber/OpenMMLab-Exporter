@@ -27,13 +27,13 @@ testpaths = ["tools/tests", "tests"]
 pythonpath = ["."]
 
 [tool.uv.sources]
-skellytracker = { git = "https://github.com/domisjustanumber/skellytracker", rev = "e204e79634c0d425eaf224f480667b21955d4b88" }
+skellytracker = { git = "https://github.com/domisjustanumber/skellytracker", rev = "6b0d709c91228293570096d5dd057f36780fe4b0" }
 
 # The declared format version (implementer-guide.md of skellyspecs). tests/test_skellyspecs.py checks it.
 # No suite: skellytracker is the host, and it runs the conformance suites.
 [tool.skellyspecs]
 repository = "https://github.com/domisjustanumber/skellyspecs"
-commit = "681c97355c31161292aee368de66e92bbebe38a7"
+commit = "284513f321ea705b20a228169d43e38cb965f4a0"
 suite = []
 
 [[tool.skellyspecs.format]]

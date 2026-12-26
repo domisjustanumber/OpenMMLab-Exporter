@@ -21,8 +21,8 @@ These entries are `accepted`.
 |---|----------|--------|
 | [0001](entries/0001-decision-log-agents-md-and-private-data.md) | Decision log and its rules; `AGENTS.md` files hold the instructions; `plans/` is local; no private data | accepted |
 | [02KE](entries/02KE-pipelines-of-the-rtmpose-families.md) | One pipeline for each RTMPose family in `exports/pipelines/`, written by code from the built-in; size m; `expand_ratio` 1.33 and 1.21 | accepted |
+| [TA7S](entries/TA7S-commits-with-the-gpu-limits-of-an-fp16-file.md) | skellytracker from GitHub at a commit of `dom/more-models`; exact pins; package name; folders; declared format `2.0.0-alpha.2`; clones for the tools | accepted |
 | [VV49](entries/VV49-kit-commit-certify-skips-and-frozen-doc-checks.md) | Kit commit of `kit.toml` and the answers to the kit questions; skipped units with certify; secret scan on each PR; frozen sync in the doc checks | accepted |
-| [30H0](entries/30H0-final-commits-of-the-more-models-pass.md) | skellytracker from GitHub at a commit of `dom/more-models`; exact pins; package name; folders; declared format `2.0.0-alpha.2`; clones for the tools | accepted |
 | [Z73T](entries/Z73T-export-environment.md) | Export environment: `docker/Dockerfile` (old OpenMMLab stack), local tag `df-<sha12>`, weights mounted from ignored `weights/`; EP packs `cuda` and `trt-rtx` | accepted |
 | [3BPD](entries/3BPD-halpe-val-for-the-halpe26-score-map.md) | The Halpe26 score maps use Halpe val and the Halpe sigmas; neck and hip have no label and are not in the fit | accepted |
 | [4Y72](entries/4Y72-checkpoints-of-the-more-models-sizes.md) | The 21 checkpoints of the more-models sizes with their SHA-256; strict load in the container | accepted |

@@ -1,6 +1,6 @@
 # 30H0 — skellytracker from GitHub, the final commits of the more-models pass, and the declared format version
 
-**Status:** accepted, 2026-12-25 (user, through the coordinating skellytracker session).
+**Status:** superseded by [TA7S](TA7S-commits-with-the-gpu-limits-of-an-fp16-file.md), 2026-12-25 (user, through the coordinating skellytracker session; no PR).
 
 This entry supersedes [ADR-01WN](01WN-fourth-commits-of-the-more-models-pass.md) in full. Only the commits of
 items 1 and 5 change. The other items are the kept rules of 01WN.
