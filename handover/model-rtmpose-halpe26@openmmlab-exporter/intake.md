@@ -1,7 +1,7 @@
 # Model intake: rtmpose-halpe26
 
 This intake follows the template `model-sidecars/templates/model-intake.md` of skellyspecs
-`4f87fabe8d0da68f40b97fb11821921c509fc10c`. The instruction text of the template is not copied.
+`1afdfa1ec4c22b30463aa90953e4821aa6da359e`. The instruction text of the template is not copied.
 Each table and each pre-filled row of the template is here, in the template order.
 
 **Notation of this intake.** Each upstream citation is a GitHub permalink at the full SHA of the
@@ -44,11 +44,11 @@ Each exporter citation is a permalink at the exporter commit `7dab7f6dbee063f4ca
 | Model (`model_id`) | `rtmpose-halpe26` |
 | Sizes | `t`, `s`, `m-256`, `l-256` (input 256 x 192), `m-384`, `l-384`, `x` (input 384 x 288) |
 | Exporter repo | OpenMMLab-Exporter (`https://github.com/domisjustanumber/OpenMMLab-Exporter`), branch `dom/more-models` |
-| Exporter commit | `11dc1ab512400ae190c440ab955e18839119d20f`: the check scripts of the final runs. The code of the family, the sidecar and the ONNX files did not change after `7dab7f6dbee063f4ca1c1f8f41a150ed5b855382`, the commit of the permalinks. A later commit adds the results (OpenMMLab-Exporter ADR-7R5N) and the payload; the field `source_commit` of the fields file names the commit of this row. |
+| Exporter commit | `8e5ad17a0fb7d08522ccf041682b7b01d2dd06f3`: the check scripts of the final runs. The code of the family, the sidecar and the ONNX files did not change after `7dab7f6dbee063f4ca1c1f8f41a150ed5b855382`, the commit of the permalinks. A later commit adds the results (OpenMMLab-Exporter ADR-GSM8) and the payload; the field `source_commit` of the fields file names the commit of this row. |
 | Upstream library and version | mmpose 1.3.2, with mmcv 2.1.0 and mmengine 0.10.3, in the export image `df-626f75c0e9cd` (torch 2.0.0, OpenCV 4.5.4, Python 3.8) |
 | Upstream config (file path, and upstream commit or release) | mmpose at `5408bc76f5b848cf925a0d1857899011d8c5b497` (`v1.3.2`): the table **Configs and checkpoints** |
-| skellyspecs commit of the spec text that you read | `4f87fabe8d0da68f40b97fb11821921c509fc10c` |
-| skellytracker commit of the package that you ran | `1334066d000f6c22568e33c18c813225d69cf7a6` (a git source with this commit in `pyproject.toml`; OpenMMLab-Exporter ADR-WBY3) |
+| skellyspecs commit of the spec text that you read | `1afdfa1ec4c22b30463aa90953e4821aa6da359e` |
+| skellytracker commit of the package that you ran | `54c3891f7a9e5d68b45d9a1d595d5124aaedbe51` (a git source with this commit in `pyproject.toml`; OpenMMLab-Exporter ADR-G9SM) |
 | Spec version that you read | `2.0.0`, the open target. The sidecar format version is `2.0.0-alpha.2` |
 | Date | 2026-12-25 |
 
@@ -213,7 +213,7 @@ producers of the outputs and the op counts. The batch-conversion check read the 
 | K7 | Packed keypoints | No detection output. | `post.keypoint.bottom_up` | `not used` | `exact` | none |
 | K8 | Keypoint score: its source, and its activation | `get_simcc_maximum(..., apply_softmax=False)` ([L41-L44](https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/mmpose/codecs/utils/post_processing.py#L41-L44)), called with no softmax ([L174](https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/mmpose/codecs/simcc_label.py#L174)): `np.argmax` of each axis ([L90-L91](https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/mmpose/codecs/utils/post_processing.py#L90-L91)), the smaller raw peak ([L96](https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/mmpose/codecs/utils/post_processing.py#L96)), location `-1` for a score `<= 0` ([L99](https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/mmpose/codecs/utils/post_processing.py#L99)). Graph read: the outputs come straight from a `MatMul`. | `post.keypoint.decode.simcc` | `decode: {method: simcc}`; the score rule of Behaviour | `exact` | none |
 | K10 | Overlay (optional) | A value that the exporter chooses (`keypoint_block` of [`rtmpose.py`](https://github.com/domisjustanumber/OpenMMLab-Exporter/blob/7dab7f6dbee063f4ca1c1f8f41a150ed5b855382/openmmlab_exporter/families/rtmpose.py)): the RTMW body colours. | `post.keypoint.overlay` | skeleton `body`, `keypoint_color: [0, 183, 235]`, one part `body` with `edge_color: [0, 200, 83]` and no `edges` | `exact` | none |
-| K11 | Landmark schema | `Halpe26`. The convention is `dataset_name='halpe26'` of the meta ([L2](https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/configs/_base_/datasets/halpe26.py#L2)). The registry of skellytracker `1334066d` has `Halpe26.yaml`, whose point names equal row K2. | `post.keypoint.schema`, `post.keypoint.landmark_schema`, `post.keypoint.canonical_mapping` | `landmark_schema: Halpe26` | `exact` | none. The canonical mapping has the definitions of `COCO_WholeBody` for the same points. The mapping does not use the model points `head`, `neck` and `hip`: the upstream maps the top of the head of AI Challenger, CrowdPose, MPII and PoseTrack18 to `head`, and a mean of the ears is another place. The keypoint port keeps the three points, and the canonical form does not. |
+| K11 | Landmark schema | `Halpe26`. The convention is `dataset_name='halpe26'` of the meta ([L2](https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/configs/_base_/datasets/halpe26.py#L2)). The registry of skellytracker `54c3891f` has `Halpe26.yaml`, whose point names equal row K2. | `post.keypoint.schema`, `post.keypoint.landmark_schema`, `post.keypoint.canonical_mapping` | `landmark_schema: Halpe26` | `exact` | none. The canonical mapping has the definitions of `COCO_WholeBody` for the same points. The mapping does not use the model points `head`, `neck` and `hip`: the upstream maps the top of the head of AI Challenger, CrowdPose, MPII and PoseTrack18 to `head`, and a mean of the ears is another place. The keypoint port keeps the three points, and the canonical form does not. |
 | K12 | Score map | The fit procedure `score-map-fit-v1` for each of the seven sizes. The labelled set is Halpe val, `halpe_val_v1.json` (SHA-256 `334f780522edfe36f752ab2b8a0d26e47d3f24f63e93d1f34233cd70108f5503`), a decision of the user (OpenMMLab-Exporter ADR-3BPD). The configs use it only for the test. It has no validity flag. It has no label for `neck` and `hip`: `v` is 0 in each of the 11004 records. The sigmas are the first 26 of `halpecocotools` ([L245](https://github.com/HaoyiZhu/HalpeCOCOAPI/blob/228f425466dc6b0700c86601f8e075c45bdd1ad4/PythonAPI/halpecocotools/cocoeval.py#L245)), the tool of the Halpe authors; mmpose has other values for `head`, `neck`, `hip` and the feet. The run uses 5855 persons, GT boxes and no flip test, on the b3 files (OpenMMLab-Exporter ADR-0JVJ). Check-split ECE of the final map, fp32 and fp16: `t` 0.0257 and 0.0258; `s` 0.0324 and 0.0325; `m-256` 0.0339 and 0.0338; `l-256` 0.0251 and 0.0248; `m-384` 0.033 and 0.0335; `l-384` 0.019 and 0.019; `x` 0.0195 and 0.0197. fp16 check (step 9) on each deciding EP, with ONNX Runtime 1.30.0; the limit of the 99th percentile of `\|p_fp16 - p_fp32\|` (p99) is 0.02, and the limit of the ECE difference is 0.005. `cuda`: `pass` for each size; the ECE values are the values above, and p99 is `t` 0.013; `s` 0.0178; `m-256` 0.0111; `l-256` 0.013; `m-384` 0.0175; `l-384` 0.0158; `x` 0.0095. `trt-rtx`: `pass` for each size; ECE fp32 and fp16, then p99: `t` 0.0257 and 0.0252, 0.0155; `s` 0.0323 and 0.0325, 0.0193; `m-256` 0.034 and 0.0339, 0.0132; `l-256` 0.025 and 0.0244, 0.0122; `m-384` 0.0334 and 0.0334, 0.0167; `l-384` 0.019 and 0.0186, 0.0159; `x` 0.0194 and 0.0198, 0.0109. `coreml`: `to run`. It runs only on macOS, and no Mac was available. Record on `directml`, which is not a deciding EP (NVIDIA GeForce RTX 3070, driver 610.88, ONNX Runtime 1.30.0, DirectML 1.15.4); it is valid for that GPU only; ECE fp32 and fp16, then p99: `t` 0.0256 and 0.0249, 0.0164; `s` 0.0325 and 0.0325, 0.0232 (above the limit); `m-256` 0.034 and 0.0336, 0.0228 (above the limit); `l-256` 0.025 and 0.0243, 0.0162; `m-384` 0.0332 and 0.0327, 0.0291 (above the limit); `l-384` 0.0192 and 0.0182, 0.0203 (above the limit); `x` 0.0194 and 0.0191, 0.0152. The `trt-rtx` and `directml` runs are OpenMMLab-Exporter ADR-G0WY. Script: [`topdown_score_map_fit.py`](https://github.com/domisjustanumber/OpenMMLab-Exporter/blob/7dab7f6dbee063f4ca1c1f8f41a150ed5b855382/decisions/scripts/topdown_score_map_fit.py). | `post.keypoint.score_map` | `sizes.t.score_map: {method: logistic, a: 7.2304, b: -3.2128, groups: {body: {a: 7.2899, b: -3.2822}, feet: {a: 6.7679, b: -2.744}}}`; `sizes.s.score_map: {method: logistic, a: 7.1706, b: -3.2933, groups: {body: {a: 7.1808, b: -3.3127}, feet: {a: 7.0276, b: -3.1278}}}`; `sizes.m-256.score_map: {method: logistic, a: 7.7512, b: -3.8616, groups: {body: {a: 7.7735, b: -3.8671}}}`; `sizes.l-256.score_map: {method: logistic, a: 8.1197, b: -4.3826, groups: {body: {a: 8.2761, b: -4.4478}, feet: {a: 7.0693, b: -3.8965}}}`; `sizes.m-384.score_map: {method: logistic, a: 8.503, b: -4.3363, groups: {body: {a: 8.5533, b: -4.3537}, feet: {a: 8.1384, b: -4.1878}}}`; `sizes.l-384.score_map: {method: logistic, a: 8.8985, b: -4.8872, groups: {feet: {a: 7.8847, b: -4.3384}}}`; `sizes.x.score_map: {method: logistic, a: 8.9662, b: -5.1481, groups: {body: {a: 9.1353, b: -5.2337}, feet: {a: 7.7621, b: -4.4879}}}`; each with `fit: {dataset: Halpe-FullBody, split: val, recipe: score-map-fit-v1, unannotated_points: [neck, hip]}` | `exact` | none |
 | K13 | Keypoint clamp to the source image | The upstream does not clamp a keypoint after the unprojection ([L150-L156](https://github.com/open-mmlab/mmpose/blob/5408bc76f5b848cf925a0d1857899011d8c5b497/mmpose/models/pose_estimators/topdown.py#L150-L156)). | `post.keypoint.schema` | `not used` | `exact` | none |
 | K14 | Crop score of a top-down model | Graph read: the outputs are `simcc_x` and `simcc_y`. No crop score. | `post.keypoint.schema` | `not used` | `exact` | none |
@@ -244,7 +244,7 @@ All sizes share one list. The list is the union of the datasets of each size.
 | Y3 | Each size contains only the size fields | `writer.py` `build` with `score_maps`. | `common.sizes_and_artifacts` | `input.shape`, `input.resize.target_size`, `onnx`, `score_map` | `exact` | none |
 | Y4 | No `null` values | `writer.py` writes no `null`. | `format.composition` | no `null` | `exact` | none |
 | Y5 | `$ref` paths | The writer writes no `$ref` and no `base`. | `format.composition` | no `$ref` | `exact` | none |
-| Y6 | Each key is a spec key | `load_sidecar` and `check_sidecar` of skellytracker `1334066d` on the written sidecar: no failure. | `format.composition` | spec keys only | `exact` | none |
+| Y6 | Each key is a spec key | `load_sidecar` and `check_sidecar` of skellytracker `54c3891f` on the written sidecar: no failure. | `format.composition` | spec keys only | `exact` | none |
 | Y7 | `source`, `sha256`, UTF-8 without BOM, LF | `writer.py`: `SOURCE`, the SHA-256 of each file, UTF-8, LF; then `sidecar_refs.py --write` and `--check`. | `common.identity`, `format.composition`, `common.sizes_and_artifacts` | `source.name: openmmlab-exporter`; `source.version: 1.2.0-alpha.1`; the SHA-256 of each b3 file | `exact` | none |
 
 ### Path in the storage layout
@@ -280,11 +280,11 @@ All sizes share one list. The list is the union of the datasets of each size.
 
 `load_sidecar` of `skellytracker/core/model_spec/loader.py` loads the sidecar with
 `schema_version: "2.0.0-alpha.2"`, and `check_sidecar` of `skellytracker/core/model_spec/rules.py` gives no
-failure (skellytracker `1334066d`, 2026-12-26; row Header). "Package" below means these two checks.
+failure (skellytracker `54c3891f`, 2026-12-27; row Header). "Package" below means these two checks.
 
 | Group | Rule ID | Result | How checked |
 |---|---|---|---|
-| Identity and composition | `V-format.versioning-1`, `V-format.composition-1` to `V-format.composition-6`, `V-common.identity-1`, `V-common.identity-7`, `V-common.identity-8` | pass | package; `sidecar_refs.py --check` of skellyspecs `4f87fabe` |
+| Identity and composition | `V-format.versioning-1`, `V-format.composition-1` to `V-format.composition-6`, `V-common.identity-1`, `V-common.identity-7`, `V-common.identity-8` | pass | package; `sidecar_refs.py --check` of skellyspecs `1afdfa1e` |
 | Identity and composition | `V-format.versioning-2` | `n/a until a final release loads the target` | the workflow rule |
 | License | `V-common.license-1` to `V-common.license-7` | pass | by hand, rows LC1 to LC6 |
 | Sizes and artifacts | `V-common.sizes_and_artifacts-3`, `-8`, `-10`, `-12`, `V-common.batch_conversion-1` to `-3` | pass | package; `intake_gate.py batch` |
@@ -299,13 +299,13 @@ failure (skellytracker `1334066d`, 2026-12-26; row Header). "Package" below mean
 
 | Check | Script or command (path and commit) | Result |
 |---|---|---|
-| Sidecar writer tests | `uv run pytest tests/test_sidecar_writer.py` at `11dc1ab` | pass |
+| Sidecar writer tests | `uv run pytest tests/test_sidecar_writer.py` at `8e5ad17` | pass |
 | Reference hashes | `sidecar_refs.py --write` and `--check` (run by the writer) | pass |
 | Package load and inference | `create_detector("rtmpose-halpe26@openmmlab-exporter==1.2.0-alpha.1", user_root="exports")` in the parity run, for each size | pass |
 
 ## Parity proof
 
-The ONNX host is the skellytracker package (commit `1334066d`; row Header). The exporter has no host
+The ONNX host is the skellytracker package (commit `54c3891f`; row Header). The exporter has no host
 implementation, and this bundle has no `vector-runs.yaml` (skellyspecs ADR-GNN5).
 
 **Host implementation of each section.**
@@ -314,14 +314,14 @@ implementation, and this bundle has no `vector-runs.yaml` (skellyspecs ADR-GNN5)
 |---|---|---|---|
 | each section of the manifest | none: the skellytracker package (`create_detector`, `preprocess_image`, `roi_from_box`) | no vectors (no exporter host code) | none exists in the exporter |
 
-**Parity result.** The final run is OpenMMLab-Exporter ADR-7R5N. The earlier results, with the same values, are OpenMMLab-Exporter ADR-BF7B, OpenMMLab-Exporter ADR-0JVJ. The run covers each size and each precision, and `parity/` holds one
+**Parity result.** The final run is OpenMMLab-Exporter ADR-GSM8. The earlier results, with the same values, are OpenMMLab-Exporter ADR-7R5N, OpenMMLab-Exporter ADR-BF7B, OpenMMLab-Exporter ADR-0JVJ. The run covers each size and each precision, and `parity/` holds one
 array file for each. The largest file has 159798 bytes.
 
 | Item | Value |
 |---|---|
 | Gates, set before the run, their source, and pass gate or control | Crop geometry: the crop of the package warp matrix, warped by the OpenCV of the export image, equals the upstream crop (difference 0) for each person (pass gate; Parity step 4, a cause outside both sides for the build difference, which the run records). Keypoints: `{bins: 1, outlier_fraction: 0.15}`, the median over the persons, with whole bins (pass gate; parity.md, skellyspecs ADR-DF79). `raw_limit`: 0.01 for each SimCC output (parity.md default). |
 | Test images, and the branch that each image runs | The persons of the standard parity set (`stop_gap: true`) by the list rule (Parity step 2): 53 persons, with boxes at each image edge (border pixels), tall boxes and 12 wide boxes (box `w * T_h > h * T_w`). |
-| Branches that no real image reaches | A SimCC score `<= 0` (a missing keypoint), a tie and a NaN: the package tests of skellytracker `1334066d`. |
+| Branches that no real image reaches | A SimCC score `<= 0` (a missing keypoint), a tie and a NaN: the package tests of skellytracker `54c3891f`. |
 | Upstream reference | mmpose 1.3.2, the config of each size (row Header), the `val_pipeline` and `model.predict` with `flip_test=False` on the CPU, [`parity_upstream.py`](https://github.com/domisjustanumber/OpenMMLab-Exporter/blob/7dab7f6dbee063f4ca1c1f8f41a150ed5b855382/decisions/scripts/parity_upstream.py) `infer` |
 | Chain reference | none: the upstream library gets the image and gives the output of this model |
 | Chain run | not applicable |
@@ -334,7 +334,7 @@ array file for each. The largest file has 159798 bytes.
 | Final outputs of another role | not used |
 | Result | `pass` (each size, fp32 and fp16) |
 | Script path in the exporter repo | [`decisions/scripts/parity_format_2.py`](https://github.com/domisjustanumber/OpenMMLab-Exporter/blob/7dab7f6dbee063f4ca1c1f8f41a150ed5b855382/decisions/scripts/parity_format_2.py), which runs [`parity_topdown.py`](https://github.com/domisjustanumber/OpenMMLab-Exporter/blob/7dab7f6dbee063f4ca1c1f8f41a150ed5b855382/decisions/scripts/parity_topdown.py) with [`parity_reference.py`](https://github.com/domisjustanumber/OpenMMLab-Exporter/blob/7dab7f6dbee063f4ca1c1f8f41a150ed5b855382/decisions/scripts/parity_reference.py) for each size |
-| Exporter commit of the script | `11dc1ab512400ae190c440ab955e18839119d20f` (the scripts refuse to run when they differ from `HEAD`) |
+| Exporter commit of the script | `8e5ad17a0fb7d08522ccf041682b7b01d2dd06f3` (the scripts refuse to run when they differ from `HEAD`) |
 | Command | `PYTHONPATH=. uv run python decisions/scripts/parity_format_2.py rtmpose-halpe26 exports ../_datasets/coco_data/coco_val2017/coco <work> handover` (one run, 2026-12-25, ONNX Runtime 1.30.0, CPU EP, seed 0) |
 
 ## Batch conversion check
@@ -348,7 +348,7 @@ array file for each. The largest file has 159798 bytes.
 | Failed tuples | none |
 | Published batch form | b3 |
 | Dynamic check (V6) | `not used` (no `dynamic` file) |
-| Command, skellytracker commit, and the onnx and onnxruntime versions | `uv run --project <skellytracker> --no-sync python -B <skellytracker>/skellytracker/tests/repo_tools/intake_gate.py batch --fields <fields file> --out handover/model-rtmpose-halpe26@openmmlab-exporter/batch`; a clean clone of skellytracker at `1334066d000f6c22568e33c18c813225d69cf7a6`; onnx 1.22.0, onnxruntime 1.30.0; 42 tuples |
+| Command, skellytracker commit, and the onnx and onnxruntime versions | `uv run --project <skellytracker> --no-sync python -B <skellytracker>/skellytracker/tests/repo_tools/intake_gate.py batch --fields <fields file> --out handover/model-rtmpose-halpe26@openmmlab-exporter/batch`; a clean clone of skellytracker at `54c3891f7a9e5d68b45d9a1d595d5124aaedbe51`; onnx 1.22.0, onnxruntime 1.30.0; 42 tuples |
 
 **Opset and GPU placement.**
 

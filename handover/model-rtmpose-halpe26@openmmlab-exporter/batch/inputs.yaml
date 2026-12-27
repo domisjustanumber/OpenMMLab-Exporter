@@ -1,7 +1,7 @@
 script:
   repository: https://github.com/domisjustanumber/OpenMMLab-Exporter
   path: openmmlab_exporter/sidecar/inputs.py
-  commit: 11dc1ab512400ae190c440ab955e18839119d20f
+  commit: 8e5ad17a0fb7d08522ccf041682b7b01d2dd06f3
 sha256:
   t.npy: 77c385f8c4a859159dbe271caf7390826e852c2ce460701b96d4bef29a5e94bc
   s.npy: 77c385f8c4a859159dbe271caf7390826e852c2ce460701b96d4bef29a5e94bc

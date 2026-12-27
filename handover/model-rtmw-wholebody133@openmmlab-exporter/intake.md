@@ -1,7 +1,7 @@
 # Model intake: rtmw-wholebody133
 
 This intake follows the template `model-sidecars/templates/model-intake.md` of skellyspecs
-`4f87fabe8d0da68f40b97fb11821921c509fc10c`. The instruction text of the template is not copied.
+`1afdfa1ec4c22b30463aa90953e4821aa6da359e`. The instruction text of the template is not copied.
 Each table and each pre-filled row of the template is here, in the template order.
 
 **Notation of this intake.** Each upstream citation is a GitHub permalink at the full SHA of the
@@ -63,11 +63,11 @@ Each exporter citation is a permalink at the exporter commit `54940cc8991d3e7b7f
 | Model (`model_id`) | `rtmw-wholebody133` |
 | Sizes | `m`, `l-256`, `x-256` (input 256 x 192); `l-384`, `x-384` (input 384 x 288) |
 | Exporter repo | OpenMMLab-Exporter (`https://github.com/domisjustanumber/OpenMMLab-Exporter`), branch `dom/more-models` |
-| Exporter commit (`git rev-parse HEAD` in the exporter repo, or `none (no git repo)`) | `11dc1ab512400ae190c440ab955e18839119d20f`: the check scripts of the final runs. In the code of the family, only comments changed after `54940cc8991d3e7b7f43f84accdd1a511e4a8870`, the commit of the permalinks. The sidecar and the ONNX files did not change. A later commit adds the results (OpenMMLab-Exporter ADR-7R5N) and the payload; the field `source_commit` of the fields file names the commit of this row. |
+| Exporter commit (`git rev-parse HEAD` in the exporter repo, or `none (no git repo)`) | `8e5ad17a0fb7d08522ccf041682b7b01d2dd06f3`: the check scripts of the final runs. In the code of the family, only comments changed after `54940cc8991d3e7b7f43f84accdd1a511e4a8870`, the commit of the permalinks. The sidecar and the ONNX files did not change. A later commit adds the results (OpenMMLab-Exporter ADR-GSM8) and the payload; the field `source_commit` of the fields file names the commit of this row. |
 | Upstream library and version | mmpose 1.3.2, with mmcv 2.1.0 and mmengine 0.10.3, in the export image `df-626f75c0e9cd` (torch 2.0.0, OpenCV 4.5.4, Python 3.8) |
 | Upstream config (file path, and upstream commit or release) | mmpose at `5408bc76f5b848cf925a0d1857899011d8c5b497` (`v1.3.2`). `m`: `configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-m_8xb1024-270e_cocktail14-256x192.py`, checkpoint `rtmw-dw-l-m_simcc-cocktail14_270e-256x192-20231122.pth`, SHA-256 `6c481e4f9d3bed228984cf274289378151332ac7932812ad16de77749ae2cfaf`; `l-256`: `configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-l_8xb1024-270e_cocktail14-256x192.py`, checkpoint `rtmw-dw-x-l_simcc-cocktail14_270e-256x192-20231122.pth`, SHA-256 `ae6459e54e52e7d43d82531728165379cac4d05803944a8af3e69dec0b6af792`; `l-384`: `configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-l_8xb320-270e_cocktail14-384x288.py`, checkpoint `rtmw-dw-x-l_simcc-cocktail14_270e-384x288-20231122.pth`, SHA-256 `afa589fa16bf8b9bab0807c806538a43bead39ed0151b79f41adcf551e3bcfb0`; `x-256`: `configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-x_8xb704-270e_cocktail14-256x192.py`, checkpoint `rtmw-x_simcc-cocktail14_pt-ucoco_270e-256x192-13a2546d_20231208.pth`, SHA-256 `13a2546d597895f58f98c77d701af936e0f808593b8f217517faba20abcc945a`; `x-384`: `configs/wholebody_2d_keypoint/rtmpose/cocktail14/rtmw-x_8xb320-270e_cocktail14-384x288.py`, checkpoint `rtmw-x_simcc-cocktail14_pt-ucoco_270e-384x288-f840f204_20231122.pth`, SHA-256 `f840f2044fe46cb3821b7cea86be83e1f6cba406ccd28f5475ac010412dcda95` (OpenMMLab-Exporter ADR-4Y72, ADR-00EC). |
-| skellyspecs commit of the spec text that you read | `4f87fabe8d0da68f40b97fb11821921c509fc10c` |
-| skellytracker commit of the package that you ran | `1334066d000f6c22568e33c18c813225d69cf7a6` (a git source with this commit in `pyproject.toml`; OpenMMLab-Exporter ADR-WBY3) |
+| skellyspecs commit of the spec text that you read | `1afdfa1ec4c22b30463aa90953e4821aa6da359e` |
+| skellytracker commit of the package that you ran | `54c3891f7a9e5d68b45d9a1d595d5124aaedbe51` (a git source with this commit in `pyproject.toml`; OpenMMLab-Exporter ADR-G9SM) |
 | Spec version that you read | `2.0.0`, the open target. The sidecar format version is `2.0.0-alpha.2` |
 | Date | 2026-12-25 |
 
@@ -238,7 +238,7 @@ pages again. The user accepted this for the rebuild on 2026-12-08 (OpenMMLab-Exp
 | Y3 | Each size contains only the size fields | `writer.py` `build` with `score_maps`. | `common.sizes_and_artifacts` | `input.shape`, `input.resize.target_size`, `onnx`, `score_map` | `exact` | none |
 | Y4 | No `null` values | `writer.py` writes no `null`. | `format.composition` | no `null` | `exact` | none |
 | Y5 | `$ref` paths | The sidecar has no `$ref` and no `base`. | `format.composition` | no `$ref` | `exact` | none |
-| Y6 | Each key is a spec key | `load_sidecar` of skellytracker `1334066d` loads the sidecar with the five sizes, and `check_sidecar` gives no failure. | `format.composition` | spec keys only | `exact` | none |
+| Y6 | Each key is a spec key | `load_sidecar` of skellytracker `54c3891f` loads the sidecar with the five sizes, and `check_sidecar` gives no failure. | `format.composition` | spec keys only | `exact` | none |
 | Y7 | `source`, `sha256`, UTF-8 without BOM, LF | `writer.py`: `SOURCE`, the SHA-256 of each file, UTF-8, LF; then `sidecar_refs.py --write` and `--check`. | `common.identity`, `format.composition`, `common.sizes_and_artifacts` | `source: {name: openmmlab-exporter, version: 1.2.0-alpha.1}`; `sha256` on each `filename` | `exact` | none |
 
 ### Path in the storage layout
@@ -274,11 +274,11 @@ pages again. The user accepted this for the rebuild on 2026-12-08 (OpenMMLab-Exp
 
 `load_sidecar` of `skellytracker/core/model_spec/loader.py` loads the sidecar with
 `schema_version: "2.0.0-alpha.2"`, and `check_sidecar` of `skellytracker/core/model_spec/rules.py` gives no
-failure (skellytracker `1334066d`, 2026-12-26; row Header). "Package" below means these two checks.
+failure (skellytracker `54c3891f`, 2026-12-27; row Header). "Package" below means these two checks.
 
 | Group | Rule ID | Result | How checked |
 |---|---|---|---|
-| Identity and composition | `V-format.versioning-1`, `V-format.composition-1` to `V-format.composition-6`, `V-common.identity-1`, `V-common.identity-7`, `V-common.identity-8` | pass | package; `sidecar_refs.py --check` of skellyspecs `4f87fabe` |
+| Identity and composition | `V-format.versioning-1`, `V-format.composition-1` to `V-format.composition-6`, `V-common.identity-1`, `V-common.identity-7`, `V-common.identity-8` | pass | package; `sidecar_refs.py --check` of skellyspecs `1afdfa1e` |
 | Identity and composition | `V-format.versioning-2` | `n/a until a final release loads the target` | the workflow rule |
 | License | `V-common.license-1` to `V-common.license-7` | pass | by hand, rows LC1 to LC6 |
 | Sizes and artifacts | `V-common.sizes_and_artifacts-3`, `-8`, `-10`, `-12`, `V-common.batch_conversion-1` to `-3` | pass | package; `intake_gate.py batch` |
@@ -293,13 +293,13 @@ failure (skellytracker `1334066d`, 2026-12-26; row Header). "Package" below mean
 
 | Check | Script or command (path and commit) | Result |
 |---|---|---|
-| Sidecar writer tests | `uv run pytest tests/test_sidecar_writer.py` at `11dc1ab` | pass |
+| Sidecar writer tests | `uv run pytest tests/test_sidecar_writer.py` at `8e5ad17` | pass |
 | Reference hashes | `sidecar_refs.py --write` and `--check` (run by the writer) | pass |
 | Package load and inference | `create_detector("rtmw-wholebody133@openmmlab-exporter==1.2.0-alpha.1", user_root="exports")` in the parity run, for each size | pass |
 
 ## Parity proof
 
-The ONNX host is the skellytracker package (commit `1334066d`; row Header). The exporter has no host
+The ONNX host is the skellytracker package (commit `54c3891f`; row Header). The exporter has no host
 implementation, and this bundle has no `vector-runs.yaml` (skellyspecs ADR-GNN5).
 
 **Host implementation of each section.**
@@ -308,14 +308,14 @@ implementation, and this bundle has no `vector-runs.yaml` (skellyspecs ADR-GNN5)
 |---|---|---|---|
 | each section of the manifest | none: the skellytracker package (`create_detector`, `preprocess_image`, `roi_from_box`) | no vectors (no exporter host code) | none exists in the exporter |
 
-**Parity result.** The final run is OpenMMLab-Exporter ADR-7R5N. The earlier results, with the same values, are OpenMMLab-Exporter ADR-BF7B, OpenMMLab-Exporter ADR-XWZ1 and ADR-XP23. The run covers each size and each
+**Parity result.** The final run is OpenMMLab-Exporter ADR-GSM8. The earlier results, with the same values, are OpenMMLab-Exporter ADR-7R5N, OpenMMLab-Exporter ADR-BF7B, OpenMMLab-Exporter ADR-XWZ1 and ADR-XP23. The run covers each size and each
 precision, and `parity/` holds one array file for each. The largest file has 270658 bytes.
 
 | Item | Value |
 |---|---|
 | Gates, set before the run, their source, and pass gate or control | Crop geometry: the crop of the package warp matrix, warped by the OpenCV of the export image, equals the upstream crop (difference 0) for each person (pass gate; Parity step 4, a cause outside both sides for the build difference, which the run records). Keypoints: `{bins: 1, outlier_fraction: 0.15}`, the median over the persons, with whole bins (pass gate; parity.md, skellyspecs ADR-DF79). `raw_limit`: 0.01 for each SimCC output (parity.md default). |
 | Test images, and the branch that each image runs | The persons of the standard parity set (`stop_gap: true`) by the list rule (Parity step 2): 53 persons, with boxes at each image edge (border pixels), tall boxes and 12 wide boxes (box `w * T_h > h * T_w`). |
-| Branches that no real image reaches | A SimCC score `<= 0` (a missing keypoint), a tie and a NaN: the package tests of skellytracker `1334066d`. |
+| Branches that no real image reaches | A SimCC score `<= 0` (a missing keypoint), a tie and a NaN: the package tests of skellytracker `54c3891f`. |
 | Upstream reference | mmpose 1.3.2, the config of each size (row Header), the `val_pipeline` and `model.predict` with `flip_test=False` on the CPU, [`parity_upstream.py`](https://github.com/domisjustanumber/OpenMMLab-Exporter/blob/54940cc8991d3e7b7f43f84accdd1a511e4a8870/decisions/scripts/parity_upstream.py) `infer` |
 | Chain reference | none: the upstream library gets the image and gives the output of this model |
 | Chain run | not applicable |
@@ -328,7 +328,7 @@ precision, and `parity/` holds one array file for each. The largest file has 270
 | Final outputs of another role | not used |
 | Result | `pass` (each size, fp32 and fp16) |
 | Script path in the exporter repo | [`decisions/scripts/parity_format_2.py`](https://github.com/domisjustanumber/OpenMMLab-Exporter/blob/54940cc8991d3e7b7f43f84accdd1a511e4a8870/decisions/scripts/parity_format_2.py), which runs [`parity_topdown.py`](https://github.com/domisjustanumber/OpenMMLab-Exporter/blob/54940cc8991d3e7b7f43f84accdd1a511e4a8870/decisions/scripts/parity_topdown.py) with [`parity_reference.py`](https://github.com/domisjustanumber/OpenMMLab-Exporter/blob/54940cc8991d3e7b7f43f84accdd1a511e4a8870/decisions/scripts/parity_reference.py) for each size |
-| Exporter commit of the script | `11dc1ab512400ae190c440ab955e18839119d20f` (the scripts refuse to run when they differ from `HEAD`) |
+| Exporter commit of the script | `8e5ad17a0fb7d08522ccf041682b7b01d2dd06f3` (the scripts refuse to run when they differ from `HEAD`) |
 | Command | `PYTHONPATH=. uv run python decisions/scripts/parity_format_2.py rtmw-wholebody133 exports ../_datasets/coco_data/coco_val2017/coco <work> handover` (one run, 2026-12-25, ONNX Runtime 1.30.0, CPU EP, seed 0) |
 
 ## Batch conversion check
@@ -342,7 +342,7 @@ precision, and `parity/` holds one array file for each. The largest file has 270
 | Failed tuples | none |
 | Published batch form | b3 |
 | Dynamic check (V6) | `not used` (no `dynamic` file) |
-| Command, skellytracker commit, and the onnx and onnxruntime versions | `uv run --project <skellytracker> --no-sync python -B <skellytracker>/skellytracker/tests/repo_tools/intake_gate.py batch --fields <fields file> --out handover/model-rtmw-wholebody133@openmmlab-exporter/batch`; a clean clone of skellytracker at `1334066d000f6c22568e33c18c813225d69cf7a6`; onnx 1.22.0, onnxruntime 1.30.0; 30 tuples |
+| Command, skellytracker commit, and the onnx and onnxruntime versions | `uv run --project <skellytracker> --no-sync python -B <skellytracker>/skellytracker/tests/repo_tools/intake_gate.py batch --fields <fields file> --out handover/model-rtmw-wholebody133@openmmlab-exporter/batch`; a clean clone of skellytracker at `54c3891f7a9e5d68b45d9a1d595d5124aaedbe51`; onnx 1.22.0, onnxruntime 1.30.0; 30 tuples |
 
 **Opset and GPU placement.**
 
