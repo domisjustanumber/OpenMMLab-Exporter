@@ -1,6 +1,6 @@
 # WBY3 — skellytracker from GitHub, the commits with the deciding EPs of an fp16 file, and the declared format version
 
-**Status:** accepted, 2026-12-26 (user, through the coordinating skellytracker session).
+**Status:** superseded by [G9SM](G9SM-final-pair-with-the-accepted-review-answers.md), 2026-12-27 (user, through the coordinating skellytracker session; no PR).
 
 This entry supersedes [ADR-TA7S](TA7S-commits-with-the-gpu-limits-of-an-fp16-file.md) in full. Only the commits of
 items 1 and 5 change. The other items are the kept rules of TA7S.

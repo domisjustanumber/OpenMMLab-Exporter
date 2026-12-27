@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-# The checkouts at the two commits of the pass (ADR-WBY3).
+# The checkouts at the two commits of the pass (ADR-G9SM).
 CHECKOUTS = Path("../freemocap-project/worktrees/more-models")
 # A clone at the pinned commit: the shared checkout above moves during the pass.
 SPECS = Path("temp/pins/skellyspecs")
