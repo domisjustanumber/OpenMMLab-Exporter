@@ -3,9 +3,10 @@
     uv run python -m openmmlab_exporter.export.chain <export root> <clean scratch folder> [<family> ...]
 
 The command exports each named family, or each family of ``FAMILIES``. It exports each size and
-verification batch as fp32 (in the container) and fp16 (on the host), two times: into the clean
-scratch folder, then into the export root. Each SHA-256 must be equal in the two exports. Then it
-writes `lineage.json` in the sidecar folder of each family (ADR-CQ20). It reads no dataset.
+verification batch as fp32 (in the container) and fp16 (on the host), two times, into two folders of
+the clean scratch folder. Each SHA-256 must be equal in the two exports. Only then it moves the files of
+the second export into the export root, with `lineage.json` of each family (ADR-5D61). A failure before
+that leaves the export root as it was. The command reads no dataset.
 """
 
 from __future__ import annotations
@@ -38,13 +39,13 @@ def raw_export(family: str, size: str, batch: int, path: Path) -> None:
 
 
 def fp16_settings(adapter, size: str) -> dict:
-    """The converter settings of a size. The nodes of the two block lists of the adapter stay float32 (ADR-CQ20 item 2)."""
+    """The converter settings of a size. The nodes of the two block lists of the adapter stay float32 (ADR-5D61 item 2)."""
     blocked = [*adapter.FP16_NODE_BLOCK_LIST, *adapter.FP16_SIZE_BLOCK_LIST.get(size, ())]
     return {**FP16_SETTINGS, "node_block_list": blocked} if blocked else FP16_SETTINGS
 
 
 def to_fp16(src: Path, dst: Path, settings: dict = FP16_SETTINGS) -> None:
-    """fp16 copy of an fp32 file. The inputs and the outputs stay float32. No value_info (ADR-CQ20)."""
+    """fp16 copy of an fp32 file. The inputs and the outputs stay float32. No value_info (ADR-5D61)."""
     model = onnx.load(str(src))
     # The converter ignores a name that is not in the graph.
     if missing := set(settings.get("node_block_list", ())) - {n.name for n in model.graph.node}:
@@ -112,7 +113,7 @@ def lineage_record(adapter, size: str, batch: int, precision: str, path: Path) -
 
 
 def write_lineage(root: Path, families=FAMILIES) -> None:
-    """Write ``lineage.json`` in the sidecar folder of each family under the export root."""
+    """Write ``lineage.json`` in the sidecar folder of each family under ``root``."""
     for family in families:
         adapter = fam.adapter(family)
         folder = root / adapter.FOLDER
@@ -131,10 +132,16 @@ def differing(first: list[Path], second: list[Path]) -> list[str]:
 def main(root: Path, scratch: Path, families=FAMILIES) -> None:
     if scratch.exists():
         sys.exit(f"the scratch folder must not exist: {scratch}")
-    first, second = export_all(scratch, families), export_all(root, families)
+    checked = scratch / "second"
+    first, second = export_all(scratch / "first", families), export_all(checked, families)
     if bad := differing(first, second):
-        sys.exit(f"determinism check failed: {bad}")
-    write_lineage(root, families)
+        sys.exit(f"determinism check failed, and {root} did not change: {bad}")
+    write_lineage(checked, families)
+    # The lineage of a family goes last, so it never names a file that is not there.
+    for path in [*second, *(checked / fam.adapter(f).FOLDER / "lineage.json" for f in families)]:
+        target = root / path.relative_to(checked)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        path.replace(target)
     print(f"{len(second)} files, two equal exports; lineage written")
 
 

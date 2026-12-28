@@ -1,6 +1,8 @@
 """Check the host part of the export chain: the file names, the container command, the fp16 file and the lineage."""
 
+import json
 import sys
+from types import SimpleNamespace
 
 import numpy as np
 import onnx
@@ -60,7 +62,7 @@ def test_differing_names_only_the_changed_files(tmp_path) -> None:
 
 
 def test_fp16_has_no_value_info(tmp_path) -> None:
-    """static-batch-v1 rejects the converter's value_info (ADR-CQ20), so to_fp16 removes it."""
+    """static-batch-v1 rejects the converter's value_info (ADR-5D61), so to_fp16 removes it."""
     graph = helper.make_graph(
         [helper.make_node("Add", ["input", "w"], ["mid"]), helper.make_node("Relu", ["mid"], ["out"])], "two",
         [helper.make_tensor_value_info("input", TensorProto.FLOAT, [3, 2])],
@@ -105,3 +107,40 @@ def test_a_batch_that_the_lineage_does_not_have_is_refused(tmp_path) -> None:
         lineage.with_published(tmp_path, 4)
     lineage.save(tmp_path, lineage.with_published(tmp_path, 3))
     assert [r["published"] for r in lineage.decided(tmp_path)] == [False, True]
+
+
+@pytest.fixture
+def export_root(tmp_path, monkeypatch):
+    """An export root with the files of an old export, and a container that writes a small model. ``changed`` changes one file of the second export."""
+    folder = tmp_path / "exports" / adapter("yolox-person").FOLDER
+    folder.mkdir(parents=True)
+    for name in ("yolox-person-m_b3_fp32.onnx", "lineage.json", "yolox-person.yaml"):
+        (folder / name).write_bytes(b"old")
+    setup = SimpleNamespace(folder=folder, changed=False, scratch=tmp_path / "scratch")
+
+    def raw_export(family, size, batch, path) -> None:
+        assert setup.scratch in path.parents
+        _tiny_model(path)
+        if setup.changed and (size, batch) == ("m", 3) and "second" in path.parts:
+            model = onnx.load(str(path))
+            model.producer_name = "another run"
+            onnx.save(model, str(path))
+
+    monkeypatch.setattr(chain, "raw_export", raw_export)
+    return setup
+
+
+def test_two_exports_that_differ_leave_the_export_root_untouched(export_root) -> None:
+    before = {p.name: p.read_bytes() for p in export_root.folder.iterdir()}
+    export_root.changed = True
+    with pytest.raises(SystemExit, match="yolox-person-m_b3_fp32.onnx"):
+        chain.main(export_root.folder.parents[2], export_root.scratch, ["yolox-person"])
+    assert {p.name: p.read_bytes() for p in export_root.folder.iterdir()} == before
+
+
+def test_two_equal_exports_replace_the_files_and_the_lineage(export_root) -> None:
+    chain.main(export_root.folder.parents[2], export_root.scratch, ["yolox-person"])
+    records = json.loads((export_root.folder / "lineage.json").read_text(encoding="utf-8"))["files"]
+    assert len(records) == len(adapter("yolox-person").SIZES) * 8 and all(r["published"] is None for r in records)
+    assert all(chain.sha256(export_root.folder / r["file"]) == r["sha256"] for r in records)
+    assert (export_root.folder / "yolox-person.yaml").read_bytes() == b"old"

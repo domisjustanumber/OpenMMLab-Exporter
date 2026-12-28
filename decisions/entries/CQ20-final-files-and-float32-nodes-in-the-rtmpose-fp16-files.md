@@ -1,6 +1,6 @@
 # CQ20 — Final files, and float32 nodes in the fp16 files of the RTMPose families
 
-**Status:** accepted, 2026-12-25 (user: "Yes, fix RTMPose in every size, leave YOLOX unchanged",
+**Status:** superseded by [5D61](5D61-the-export-root-changes-only-after-two-equal-exports.md), 2026-12-28 (the coordinating session; no PR). Was: accepted, 2026-12-25 (user: "Yes, fix RTMPose in every size, leave YOLOX unchanged",
 and "Yes, fix those three and leave the other 11 unchanged").
 
 This entry supersedes [ADR-1MZ7](1MZ7-final-files-fp16-and-lineage.md) in full. Items 2 and 4 change. The other items are the kept rules of 1MZ7.

@@ -7,7 +7,7 @@ MODEL_ID = "rtmpose-coco17-body7"
 # The sidecar folder under the export root (storage layout of the spec).
 FOLDER = "detectors/keypoint_detectors/rtmpose/coco17"
 GRAPH_CHANGES = {}
-# On the CUDA EP, the fp16 error of this node moves the confidence more than score-map-fit-v1 allows (ADR-CQ20 item 2).
+# On the CUDA EP, the fp16 error of this node moves the confidence more than score-map-fit-v1 allows (ADR-5D61 item 2).
 FP16_SIZE_BLOCK_LIST = {"t": ["/backbone/stage1/stage1.1/blocks/blocks.0/conv1/activate/Sigmoid"]}
 OUTPUTS = ["simcc_x", "simcc_y"]
 LIBRARY = CONFIG_LIBRARY = MMPOSE

@@ -7,7 +7,7 @@ MODEL_ID = "rtmpose-halpe26"
 # The sidecar folder under the export root (storage layout of the spec).
 FOLDER = "detectors/keypoint_detectors/rtmpose/halpe26"
 GRAPH_CHANGES = {}
-# As in rtmpose-coco17-body7 (ADR-CQ20 item 2).
+# As in rtmpose-coco17-body7 (ADR-5D61 item 2).
 FP16_SIZE_BLOCK_LIST = {
     "t": ["/backbone/stage1/stage1.1/blocks/blocks.0/conv1/activate/Sigmoid"],
     "x": ["/backbone/stage2/stage2.1/blocks/blocks.0/conv1/activate/Sigmoid"],

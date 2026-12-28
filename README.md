@@ -51,7 +51,8 @@ packages. The other steps run on your system.
    [ADR-00EC](decisions/entries/00EC-scope-of-the-more-models-pass.md),
    [ADR-T1VK](decisions/entries/T1VK-source-of-yolox-person.md) and
    [ADR-4Y72](decisions/entries/4Y72-checkpoints-of-the-more-models-sizes.md) give their sources.
-3. Export the ONNX files. The scratch folder must not exist:
+3. Export the ONNX files. The command makes them two times in the scratch folder, and moves them into `exports/` only
+   when the two exports are equal. The scratch folder must not exist:
 
    ```
    uv run python -m openmmlab_exporter.export.chain exports temp/export-scratch

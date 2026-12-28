@@ -3,7 +3,7 @@
 from . import topdown
 from .datasets import license_block
 
-# The two ScaleNorm layers sum squares, and the sum passes the fp16 limit in most sizes (ADR-CQ20 item 2).
+# The two ScaleNorm layers sum squares, and the sum passes the fp16 limit in most sizes (ADR-5D61 item 2).
 FP16_NODE_BLOCK_LIST = [f"/head/{layer}/{op}" for layer in ("mlp/mlp.0", "gau/ln") for op in ("Pow", "ReduceSum", "Pow_1")]
 
 

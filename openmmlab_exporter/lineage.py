@@ -1,4 +1,4 @@
-"""Read and write ``lineage.json``, the record of each ONNX file in a sidecar folder (ADR-CQ20 item 4)."""
+"""Read and write ``lineage.json``, the record of each ONNX file in a sidecar folder (ADR-5D61 item 4)."""
 
 from __future__ import annotations
 
