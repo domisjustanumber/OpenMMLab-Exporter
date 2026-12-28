@@ -73,6 +73,27 @@ Do not edit a sidecar or a pipeline by hand. The sidecar writer needs a clone of
 [skellyspecs](https://github.com/domisjustanumber/skellyspecs) at `temp/pins/skellyspecs`. Check out the commit
 that `[tool.skellyspecs]` of [`pyproject.toml`](pyproject.toml) gives.
 
+## Check a model before the hand-over
+
+skellytracker takes a model with a hand-over payload: the proof that the ONNX files give the results of the
+original library. These commands make the parts of the payload that this repository owns. `<coco>` is a folder
+with COCO val2017 (`images/val2017` and `annotations`). Commit your changes first, because the payload names
+the commit of the code. The docstring of each module gives its limits and all its arguments.
+
+| Command (`uv run python -m openmmlab_exporter.…`) | What it does |
+|---|---|
+| `sidecar.inputs exports <coco> handover` | Writes the test inputs of the batch check |
+| `parity.run <family> exports <coco> <work folder> handover` | Compares each size with the original library in the container |
+| `checks.fp16 overflow <family> exports <coco>` | Finds a value that is too large for an fp16 file |
+| `checks.fp16 gpu <family> exports <coco> cuda,trt-rtx 601` | Compares fp16 with fp32 on a GPU, and counts the inputs that fp16 loses |
+| `checks.score_map fit <family> exports <images> <labels> cuda` | Fits the score maps of the keypoint models |
+| `checks.score_map check <family> exports <images> <labels> cuda` | Compares the published score maps on fp16 and fp32 |
+| `checks.graph exports <family> <size>` | Compares the graph of each size with one size |
+| `sidecar.fields exports handover <verdict> <batch verdict>` | Writes the fields files of the payload |
+
+The scripts in [`decisions/scripts/`](decisions/scripts) made the evidence of the decided entries. They do not
+change, and no step runs them.
+
 ## Licence
 
 This repository has the licence [AGPL-3.0-or-later](LICENSE), the same as skellytracker. If you distribute a
