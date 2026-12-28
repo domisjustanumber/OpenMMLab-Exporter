@@ -10,10 +10,6 @@ writes `lineage.json` in the sidecar folder of each family (ADR-CQ20). It reads 
 
 from __future__ import annotations
 
-import hashlib
-import importlib
-import json
-import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from importlib.metadata import version
@@ -22,40 +18,28 @@ from pathlib import Path
 import onnx
 from onnxconverter_common import float16
 
-from openmmlab_exporter.families import FAMILIES, package_name
+from openmmlab_exporter import families as fam
+from openmmlab_exporter import lineage
+from openmmlab_exporter.export import container
+from openmmlab_exporter.export.container import CONTAINERS, image_ref
+from openmmlab_exporter.families import FAMILIES
+from openmmlab_exporter.repo import sha256
 
-REPO = Path(__file__).resolve().parents[2]
-DOCKERFILE = REPO / "docker" / "Dockerfile"
 BATCHES = (1, 2, 3, 6)
 FP16_SETTINGS = {"keep_io_types": True}
-CONTAINERS = 3  # the export containers that run at the same time
 
 
 def file_name(model_id: str, size: str, batch: int, precision: str) -> str:
     return f"{model_id}-{size}_b{batch}_{precision}.onnx"
 
 
-def sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def image_ref() -> str:
-    """The local image of the export environment (ADR-Z73T)."""
-    return f"openmmlab-exporter-v2:df-{sha256(DOCKERFILE)[:12]}"
-
-
 def raw_export(family: str, size: str, batch: int, path: Path) -> None:
-    relative = path.resolve().relative_to(REPO).as_posix()
-    subprocess.run([
-        "docker", "run", "--rm", "--shm-size", "2g", "-e", "PYTHONPATH=/repo",
-        "-v", f"{REPO}:/repo", "-v", f"{REPO / 'weights'}:/weights:ro", image_ref(),
-        "python3", "-m", "openmmlab_exporter.export.raw", family, size, str(batch), f"/repo/{relative}",
-    ], check=True)
+    container.run("openmmlab_exporter.export.raw", family, size, batch, path)
 
 
 def fp16_settings(adapter, size: str) -> dict:
     """The converter settings of a size. The nodes of the two block lists of the adapter stay float32 (ADR-CQ20 item 2)."""
-    blocked = [*getattr(adapter, "FP16_NODE_BLOCK_LIST", ()), *getattr(adapter, "FP16_SIZE_BLOCK_LIST", {}).get(size, ())]
+    blocked = [*adapter.FP16_NODE_BLOCK_LIST, *adapter.FP16_SIZE_BLOCK_LIST.get(size, ())]
     return {**FP16_SETTINGS, "node_block_list": blocked} if blocked else FP16_SETTINGS
 
 
@@ -75,23 +59,23 @@ def export_all(out: Path, families=FAMILIES) -> list[Path]:
     """Export every file into ``out/<sidecar folder>/`` and return the paths."""
     jobs = []
     for family in families:
-        adapter = importlib.import_module(package_name(family))
+        adapter = fam.adapter(family)
         folder = out / adapter.FOLDER
         folder.mkdir(parents=True, exist_ok=True)
         for size in adapter.SIZES:
             for batch in BATCHES:
                 fp32 = folder / file_name(adapter.MODEL_ID, size, batch, "fp32")
                 fp16 = folder / file_name(adapter.MODEL_ID, size, batch, "fp16")
-                jobs.append((family, size, batch, fp32, fp16))
+                jobs.append((family, size, batch, fp32, fp16, fp16_settings(adapter, size)))
 
     def run(job) -> None:
-        family, size, batch, fp32, fp16 = job
+        family, size, batch, fp32, fp16, settings = job
         raw_export(family, size, batch, fp32)
-        to_fp16(fp32, fp16, fp16_settings(importlib.import_module(package_name(family)), size))
+        to_fp16(fp32, fp16, settings)
 
     with ThreadPoolExecutor(CONTAINERS) as pool:
         list(pool.map(run, jobs))
-    return [path for job in jobs for path in job[3:]]
+    return [path for job in jobs for path in job[3:5]]
 
 
 def lineage_record(adapter, size: str, batch: int, precision: str, path: Path) -> dict:
@@ -105,9 +89,9 @@ def lineage_record(adapter, size: str, batch: int, precision: str, path: Path) -
         "batch": batch,
         "file": path.name,
         "library": adapter.LIBRARY,
-        "config_library": getattr(adapter, "CONFIG_LIBRARY", adapter.LIBRARY),
+        "config_library": adapter.CONFIG_LIBRARY,
         "config": values["config"],
-        "checkpoint_url": values["url"],
+        "checkpoint_url": adapter.WEIGHTS_URL + values["checkpoint"],
         "checkpoint_sha256": values["sha256"],
         "export_tool": {"name": model.producer_name, "version": model.producer_version},
         "export_image": image_ref(),
@@ -130,15 +114,13 @@ def lineage_record(adapter, size: str, batch: int, precision: str, path: Path) -
 def write_lineage(root: Path, families=FAMILIES) -> None:
     """Write ``lineage.json`` in the sidecar folder of each family under the export root."""
     for family in families:
-        adapter = importlib.import_module(package_name(family))
+        adapter = fam.adapter(family)
         folder = root / adapter.FOLDER
-        records = [
+        lineage.save(folder, [
             lineage_record(adapter, size, batch, precision,
                            folder / file_name(adapter.MODEL_ID, size, batch, precision))
             for size in adapter.SIZES for batch in BATCHES for precision in ("fp32", "fp16")
-        ]
-        text = json.dumps({"files": records}, indent=2) + "\n"
-        (folder / "lineage.json").write_text(text, encoding="utf-8", newline="\n")
+        ])
 
 
 def differing(first: list[Path], second: list[Path]) -> list[str]:

@@ -1,28 +1,18 @@
-"""Check the host part of the export chain: the file names, the adapters and the fp16 file."""
-
-import importlib
+"""Check the host part of the export chain: the file names, the container command, the fp16 file and the lineage."""
 
 import numpy as np
 import onnx
 import pytest
 from onnx import TensorProto, helper, numpy_helper
 
-from openmmlab_exporter.export import chain
-from openmmlab_exporter.families import FAMILIES, package_name
+from openmmlab_exporter import lineage
+from openmmlab_exporter.export import chain, container
+from openmmlab_exporter.families import FAMILIES, adapter
+from openmmlab_exporter.repo import REPO
 
 
 def test_file_name_follows_the_spec_form() -> None:
     assert chain.file_name("yolox-person", "m", 3, "fp16") == "yolox-person-m_b3_fp16.onnx"
-
-
-def test_each_adapter_has_its_plain_values() -> None:
-    for family in FAMILIES:
-        adapter = importlib.import_module(package_name(family))
-        assert adapter.MODEL_ID == family
-        assert adapter.OUTPUTS
-        for values in adapter.SIZES.values():
-            assert values["url"].endswith(values["checkpoint"])
-            assert len(values["sha256"]) == 64
 
 
 def _tiny_model(path) -> None:
@@ -47,20 +37,13 @@ def test_fp16_keeps_float32_io_and_is_deterministic(tmp_path) -> None:
     assert chain.sha256(tmp_path / "a_fp16.onnx") == chain.sha256(tmp_path / "b_fp16.onnx")
 
 
-def test_each_adapter_names_its_sidecar_folder_and_graph_changes() -> None:
-    for family in FAMILIES:
-        adapter = importlib.import_module(package_name(family))
-        assert adapter.FOLDER.startswith("detectors/")
-        assert all(len(entry) == 4 for entry in adapter.GRAPH_CHANGES)
-
-
 def test_lineage_record_reads_the_file_and_marks_fp16(tmp_path) -> None:
-    adapter = importlib.import_module(package_name("yolox-person"))
+    values = adapter("yolox-person")
     src = tmp_path / "a_fp32.onnx"
     _tiny_model(src)
     chain.to_fp16(src, tmp_path / "a_fp16.onnx")
-    fp32 = chain.lineage_record(adapter, "m", 3, "fp32", src)
-    fp16 = chain.lineage_record(adapter, "m", 3, "fp16", tmp_path / "a_fp16.onnx")
+    fp32 = chain.lineage_record(values, "m", 3, "fp32", src)
+    fp16 = chain.lineage_record(values, "m", 3, "fp16", tmp_path / "a_fp16.onnx")
     assert (fp32["opset"], fp32["batch"], fp32["fp16_conversion"]) == (18, 3, None)
     assert fp32["sha256"] == chain.sha256(src) and fp32["size_bytes"] == src.stat().st_size
     assert [c["entry"] for c in fp32["graph_changes"]] == ["NE8G", "CD9M"]
@@ -90,14 +73,34 @@ def test_fp16_has_no_value_info(tmp_path) -> None:
 
 def test_only_the_rtmpose_families_keep_nodes_in_float32(tmp_path) -> None:
     nodes = {}
-    for family in ("rtmpose-coco17-body7", "rtmpose-halpe26", "rtmw-wholebody133", "yolox-person"):
-        adapter = importlib.import_module(package_name(family))
-        assert set(getattr(adapter, "FP16_SIZE_BLOCK_LIST", {})) <= set(adapter.SIZES)
-        nodes.update({(family, size): len(chain.fp16_settings(adapter, size).get("node_block_list", ())) for size in adapter.SIZES})
+    for family in FAMILIES:
+        values = adapter(family)
+        nodes.update({(family, size): len(chain.fp16_settings(values, size).get("node_block_list", ())) for size in values.SIZES})
     assert {key for key, count in nodes.items() if count == 7} == {
         ("rtmpose-coco17-body7", "t"), ("rtmpose-halpe26", "t"), ("rtmpose-halpe26", "x")}
     assert all(count in (6, 7) if family.startswith("rtmpose") else count == 0 for (family, _), count in nodes.items())
     src = tmp_path / "a_fp32.onnx"
     _tiny_model(src)
     with pytest.raises(ValueError, match="ReduceSum"):  # the converter itself ignores an unknown name
-        chain.to_fp16(src, tmp_path / "a_fp16.onnx", chain.fp16_settings(importlib.import_module(package_name("rtmpose-halpe26")), "t"))
+        chain.to_fp16(src, tmp_path / "a_fp16.onnx", chain.fp16_settings(adapter("rtmpose-halpe26"), "t"))
+
+
+def test_the_container_gets_paths_in_the_repository(monkeypatch) -> None:
+    calls = []
+    monkeypatch.setattr(container.subprocess, "run", lambda command, check: calls.append(command))
+    chain.raw_export("yolox-person", "m", 3, REPO / "temp" / "a.onnx")
+    assert calls[0][-7:] == ["python3", "-m", "openmmlab_exporter.export.raw", "yolox-person", "m", "3", "/repo/temp/a.onnx"]
+    with pytest.raises(ValueError):
+        container.run("a.module", REPO.parent / "outside")
+
+
+def test_a_batch_that_the_lineage_does_not_have_changes_nothing(tmp_path) -> None:
+    lineage.save(tmp_path, [{"batch": 1, "published": None}, {"batch": 3, "published": None}])
+    with pytest.raises(ValueError, match="published null"):
+        lineage.decided(tmp_path)
+    before = (tmp_path / "lineage.json").read_bytes()
+    with pytest.raises(ValueError, match="batch 4"):
+        lineage.mark_published(tmp_path, 4)
+    assert (tmp_path / "lineage.json").read_bytes() == before
+    lineage.mark_published(tmp_path, 3)
+    assert [r["published"] for r in lineage.decided(tmp_path)] == [False, True]

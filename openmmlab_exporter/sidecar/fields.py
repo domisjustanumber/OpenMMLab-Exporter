@@ -9,51 +9,32 @@ an ``external`` item starts at the skellytracker root of the checkout.
 
 from __future__ import annotations
 
-import importlib
-import json
 import os
-import subprocess
 import sys
 from pathlib import Path
 
-from openmmlab_exporter.families import FAMILIES, package_name
-from openmmlab_exporter.sidecar import HOST, SPECS
+from openmmlab_exporter import lineage
+from openmmlab_exporter.families import FAMILIES, adapter, sidecar_values
+from openmmlab_exporter.repo import REPO, head, specs, write_json
 
+# The skellytracker checkout that gets the bundles. The path of each external file starts there.
+HOST = REPO / "../freemocap-project/worktrees/more-models/skellytracker"
 COMMON = ["format.file_layout", "format.composition", "format.versioning", "common.identity",
           "common.sizes_and_artifacts", "common.batching", "common.batch_conversion", "common.input",
           "common.outputs", "common.license"]
-TOP_DOWN_SIMCC = COMMON + ["pre.resize.affine_crop", "pre.resize.interpolation", "pre.normalize",
-                           "post.keypoint.schema", "post.keypoint.landmark_schema",
-                           "post.keypoint.canonical_mapping", "post.keypoint.decode.simcc",
-                           "post.keypoint.score_map", "post.unprojection"]
-SECTIONS = {
-    "yolox-person": COMMON + ["pre.resize.letterbox", "pre.resize.interpolation", "pre.normalize",
-                              "post.object.outputs", "post.object.decode", "post.object.selection.nms",
-                              "post.unprojection"],
-    "rtmw-wholebody133": TOP_DOWN_SIMCC,
-    "rtmpose-coco17-body7": TOP_DOWN_SIMCC,
-    "rtmpose-halpe26": TOP_DOWN_SIMCC,
-}
 
 
-def head(repo: Path) -> str:
-    return subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
-
-
-def fields(adapter, root: Path, verdict: str, batch_conversion: str) -> dict:
-    folder = root / adapter.FOLDER
-    repo = Path(os.path.relpath(".", HOST)).as_posix()
-    records = json.loads((folder / "lineage.json").read_text(encoding="utf-8"))["files"]
-    if any(r["published"] is None for r in records):
-        raise ValueError(f"{folder}: a lineage record has published null")
+def fields(values, sections: list[str], root: Path, verdict: str, batch_conversion: str) -> dict:
+    """The fields of one family. ``sections`` are the sections of the spec after ``COMMON``."""
+    folder = root / values.FOLDER
     return {
         "bundle_format": 1,
         "kind": "model",
-        "name": adapter.MODEL_ID,
+        "name": values.MODEL_ID,
         "contributor": "openmmlab-exporter",
-        "source_commit": head(Path(".")),
-        "spec_commit": head(SPECS),
-        "sections": SECTIONS[adapter.MODEL_ID],
+        "source_commit": head(),
+        "spec_commit": head(specs()),
+        "sections": COMMON + sections,
         "related": [],
         "verdict": verdict,
         "batch_conversion": batch_conversion,
@@ -62,9 +43,9 @@ def fields(adapter, root: Path, verdict: str, batch_conversion: str) -> dict:
         "batch_forced_reason": None,
         "no_static_reason": None,
         "external": [
-            {"path": f"{repo}/{(folder / r['file']).as_posix()}", "role": "artifact",
+            {"path": Path(os.path.relpath(folder / r["file"], HOST)).as_posix(), "role": "artifact",
              "size": r["size"], "batch": r["batch"], "precision": r["precision"], "published": r["published"]}
-            for r in records
+            for r in lineage.decided(folder)
         ],
     }
 
@@ -72,9 +53,9 @@ def fields(adapter, root: Path, verdict: str, batch_conversion: str) -> dict:
 def write(root: Path, handover: Path, verdict: str, batch_conversion: str, families=FAMILIES) -> list[Path]:
     paths = []
     for name in families:
-        adapter = importlib.import_module(package_name(name))
-        path = handover / f"model-{adapter.MODEL_ID}.fields.json"
-        path.write_text(json.dumps(fields(adapter, root, verdict, batch_conversion), indent=2) + "\n", encoding="utf-8", newline="\n")
+        values = adapter(name)
+        path = handover / f"model-{values.MODEL_ID}.fields.json"
+        write_json(path, fields(values, sidecar_values(name).SECTIONS, root, verdict, batch_conversion))
         paths.append(path)
     return paths
 

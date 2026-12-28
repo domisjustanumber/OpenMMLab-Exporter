@@ -6,7 +6,6 @@ of COCO val2017 (``<coco>/images/val2017``, ``<coco>/annotations``). No image go
 
 from __future__ import annotations
 
-import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -15,9 +14,9 @@ import cv2
 import numpy as np
 import yaml
 
-from openmmlab_exporter.sidecar import SPECS
+from openmmlab_exporter.repo import sha256, specs
 
-LIST = SPECS / "model-sidecars/model-addition-workflow/parity-images.yaml"
+LIST = "model-sidecars/model-addition-workflow/parity-images.yaml"
 
 
 @dataclass(frozen=True)
@@ -40,7 +39,7 @@ def parity_images(coco: Path) -> list[ParityImage]:
     ``iscrowd`` 0 and a box width and height above 1, in the order of the annotation ID
     (Parity, step 2). The key of a person is ``<image key>_<annotation id>``.
     """
-    listed = yaml.safe_load(LIST.read_text(encoding="utf-8"))
+    listed = yaml.safe_load((specs() / LIST).read_text(encoding="utf-8"))
     annotations = json.loads((coco / "annotations" / listed["annotations"]).read_text(encoding="utf-8"))
     person = next(c["id"] for c in annotations["categories"] if c["name"] == "person")
     by_image: dict[int, list] = {}
@@ -51,7 +50,7 @@ def parity_images(coco: Path) -> list[ParityImage]:
     images = []
     for item in listed["images"]:
         path = coco / "images" / "val2017" / f"{item['id']:012d}.jpg"
-        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        digest = sha256(path)
         if digest != item["sha256"]:
             raise ValueError(f"{path.name}: SHA-256 {digest} is not the listed {item['sha256']}")
         persons = [(f"{item['key']}_{aid}", box) for aid, box in by_image.get(item["id"], [])]

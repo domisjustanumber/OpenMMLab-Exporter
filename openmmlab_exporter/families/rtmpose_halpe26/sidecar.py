@@ -5,11 +5,10 @@
 """
 
 from openmmlab_exporter.families import rtmpose
-from openmmlab_exporter.families.rtmpose import INPUT, OUTPUT_SEMANTICS, ROLE  # noqa: F401
 from openmmlab_exporter.families.rtmw_wholebody133 import sidecar as rtmw
+from openmmlab_exporter.families.topdown import INPUT, OUTPUT_SEMANTICS, ROLE, SECTIONS  # noqa: F401
 
 DISPLAY_NAME = "RTMPose Body (Halpe 26)"
-LANDMARK_SCHEMA = "Halpe26"
 # neck and hip have no label in halpe_val_v1.json (ADR-3BPD).
 SCORE_FIT = {"dataset": "Halpe-FullBody", "split": "val", "recipe": "score-map-fit-v1",
              "unannotated_points": ["neck", "hip"]}
@@ -41,8 +40,5 @@ LINKS = [("left_ankle", "left_knee"), ("left_knee", "left_hip"), ("left_hip", "h
          ("left_ankle", "left_heel"), ("right_ankle", "right_big_toe"), ("right_ankle", "right_small_toe"),
          ("right_ankle", "right_heel")]
 # Each start checkpoint is a body7 checkpoint of the COCO person keypoints.
-LICENSE = rtmpose.license_block(rtmpose.COCO_WHOLEBODY, rtmpose.COCO_PRETRAINING)
-
-
-def keypoint_block() -> dict:
-    return rtmpose.keypoint_block(LANDMARK_SCHEMA, POINT_NAMES, LINKS)
+LICENSE = rtmpose.body7_license("COCO-WholeBody", "COCO 2017 (person keypoints)", pretraining=("COCO 2017 (person keypoints)",))
+BLOCKS = rtmpose.body_blocks("Halpe26", POINT_NAMES, LINKS)

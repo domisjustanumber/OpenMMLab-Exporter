@@ -1,40 +1,22 @@
-"""The sidecar fields that the two RTMPose body families share. The intake gives the upstream evidence of each value."""
+"""The values that the two RTMPose body families share. The export container imports this module, so it must stay valid Python 3.8."""
 
-from openmmlab_exporter.families.rtmw_wholebody133 import sidecar as rtmw
+from . import topdown
+from .datasets import license_block
 
-ROLE = ["keypoint_detector"]
-# The same test pipeline and data preprocessor as RTMW: GetBBoxCenterScale, TopdownAffine, ImageNet mean/std, bgr_to_rgb.
-INPUT = rtmw.INPUT
-OUTPUT_SEMANTICS = rtmw.OUTPUT_SEMANTICS
-
-_RTMW_DATA = {d["name"]: d for d in rtmw.LICENSE["training_data"]}
-COCO_PRETRAINING = _RTMW_DATA["COCO 2017 (person keypoints)"]
+# The two ScaleNorm layers sum squares, and the sum passes the fp16 limit in most sizes (ADR-CQ20 item 2).
+FP16_NODE_BLOCK_LIST = [f"/head/{layer}/{op}" for layer in ("mlp/mlp.0", "gau/ln") for op in ("Pow", "ReduceSum", "Pow_1")]
 
 
-def license_block(*coco: dict) -> dict:
-    """The license block of the "body7" checkpoints: ``coco`` has the COCO records, the other six datasets are the same.
+def body7_license(*coco: str, pretraining: tuple = ()) -> dict:
+    """The license block of the "body7" checkpoints: ``coco`` names the COCO records, the other six datasets are the same.
 
-    The license pages were read on 2026-11-06 for RTMW (ADR-EJF8 item 8). The backbone started from a body7
-    CSPNeXt checkpoint, and that one from ImageNet-1k.
+    The backbone started from a body7 CSPNeXt checkpoint, and that one from ImageNet-1k.
     """
-    names = ("AI Challenger (human keypoint)", "CrowdPose", "MPII Human Pose", "sub-JHMDB", "Halpe-FullBody", "PoseTrack18")
-    return {"model": rtmw.LICENSE["model"],
-            "training_data": [*coco, *(_RTMW_DATA[n] for n in names), _RTMW_DATA["ImageNet-1k (ILSVRC 2012)"]]}
+    imagenet = "ImageNet-1k (ILSVRC 2012)"
+    return license_block(*coco, "AI Challenger (human keypoint)", "CrowdPose", "MPII Human Pose", "sub-JHMDB",
+                         "Halpe-FullBody", "PoseTrack18", imagenet, pretraining=(*pretraining, imagenet))
 
 
-COCO_KEYPOINTS = {**COCO_PRETRAINING, "use": "training"}
-COCO_WHOLEBODY = _RTMW_DATA["COCO-WholeBody"]
-
-
-def keypoint_block(landmark_schema: str, point_names: list, links: list) -> dict:
-    """The ``keypoint`` block: top-down SimCC, the upstream links, and the RTMW body colors (ADR-EJF8 item 5)."""
-    return {
-        "estimator_type": "top_down",
-        "geometry": "2d",
-        "landmark_schema": landmark_schema,
-        "point_names": list(point_names),
-        "skeletons": [{"name": "body", "edges": [list(e) for e in links]}],
-        "decode": {"method": "simcc"},
-        "overlay": {"skeleton": "body", "keypoint_color": rtmw.KEYPOINT_COLOR,
-                    "parts": {"body": {"edge_color": rtmw.OVERLAY_PARTS[0][2]}}},
-    }
+def body_blocks(landmark_schema: str, point_names: list, links: list) -> dict:
+    """The ``keypoint`` block with the one skeleton ``body``, in the body color of RTMW."""
+    return topdown.keypoint_blocks(landmark_schema, point_names, "body", links, {"body": {"edge_color": topdown.BODY_COLOR}})

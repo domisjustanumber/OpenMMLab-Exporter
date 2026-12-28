@@ -1,4 +1,3 @@
-# Append these lines to the .gitignore of the new repo. Do not rename this file to .gitignore.
 # kit:ignores
 # Local working notes (decision 0001)
 plans/
@@ -13,9 +12,6 @@ plans/
 *.key
 .private-terms
 # /kit
-
-# Exporter lines (exporter guide, phase 1, step 5). Append them after the kit lines of .gitignore.
-# The kit lines already hold plans/, .claude/* and the secret files.
 
 # Exported files. The ONNX files never go into git or into a bundle.
 *.onnx
