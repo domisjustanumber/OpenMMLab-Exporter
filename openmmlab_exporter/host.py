@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 
 import numpy as np
@@ -13,6 +14,9 @@ from skellytracker.core.model_spec.loader import load_sidecar
 
 from openmmlab_exporter.families import adapter, sidecar_path
 from openmmlab_exporter.sidecar.writer import SOURCE
+
+# The pixels of cv2.warpAffine (OpenCV 5.1.0) depend on its number of threads, and a call gets fewer threads when another call runs.
+_OPENCV = threading.Lock()
 
 
 class HostModel:
@@ -29,7 +33,8 @@ class HostModel:
 
     def preprocess(self, size: str, items: list) -> tuple[np.ndarray, list]:
         """The fp32 input tensors of the ``(frame, roi)`` items, and the geometry of each. ``roi`` is None for a detector."""
-        tensors, geometries = zip(*(preprocess_image(frame, self.sidecar, size, "fp32", roi) for frame, roi in items), strict=True)
+        with _OPENCV:
+            tensors, geometries = zip(*(preprocess_image(frame, self.sidecar, size, "fp32", roi) for frame, roi in items), strict=True)
         return np.stack(tensors), list(geometries)
 
     def detector(self, size: str, precision: str, ep: str):

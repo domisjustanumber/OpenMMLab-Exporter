@@ -1,5 +1,7 @@
 """Check the host part of the export chain: the file names, the container command, the fp16 file and the lineage."""
 
+import sys
+
 import numpy as np
 import onnx
 import pytest
@@ -86,10 +88,11 @@ def test_only_the_rtmpose_families_keep_nodes_in_float32(tmp_path) -> None:
 
 
 def test_the_container_gets_paths_in_the_repository(monkeypatch) -> None:
-    calls = []
-    monkeypatch.setattr(container.subprocess, "run", lambda command, check: calls.append(command))
+    calls, streams = [], []
+    monkeypatch.setattr(container.subprocess, "run", lambda command, check, stdout: calls.append(command) or streams.append(stdout))
     chain.raw_export("yolox-person", "m", 3, REPO / "temp" / "a.onnx")
     assert calls[0][-7:] == ["python3", "-m", "openmmlab_exporter.export.raw", "yolox-person", "m", "3", "/repo/temp/a.onnx"]
+    assert streams == [sys.stderr]
     with pytest.raises(ValueError):
         container.run("a.module", REPO.parent / "outside")
 

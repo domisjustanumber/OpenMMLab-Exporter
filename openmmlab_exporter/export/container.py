@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import subprocess
+import sys
 from pathlib import Path
 
 from openmmlab_exporter.repo import REPO, sha256
@@ -22,4 +23,4 @@ def run(module: str, *args) -> None:
     subprocess.run([
         "docker", "run", "--rm", "--shm-size", "2g", "-e", "PYTHONPATH=/repo",
         "-v", f"{REPO}:/repo", "-v", f"{REPO / 'weights'}:/weights:ro", image_ref(), "python3", "-m", module, *inside,
-    ], check=True)
+    ], check=True, stdout=sys.stderr)  # the banner of the image must not go into the JSON that a caller prints

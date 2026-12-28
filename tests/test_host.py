@@ -1,5 +1,7 @@
 """The run of a published file in batches, the pairs of two row lists, and the commits that an output names."""
 
+import time
+from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 
 import numpy as np
@@ -7,7 +9,7 @@ import onnx
 import pytest
 from onnx import TensorProto, helper
 
-from openmmlab_exporter import repo
+from openmmlab_exporter import host, repo
 from openmmlab_exporter.host import HostModel, pair_rows
 from openmmlab_exporter.sidecar.inputs import items_b
 
@@ -20,6 +22,23 @@ def test_a_run_pads_the_last_batch_and_cuts_the_padding(tmp_path) -> None:
     for count in (3, 4):
         tensors = np.arange(count * 2, dtype=np.float32).reshape(count, 2)
         assert np.array_equal(HostModel.run(model, "m", "fp32", "cpu", tensors)[0]["y"], -tensors)
+
+
+def test_two_threads_never_preprocess_at_the_same_time(monkeypatch) -> None:
+    """The crop of OpenCV depends on the threads that it gets, so a parallel call changes the input of a reference file."""
+    active, most = [], []
+
+    def preprocess(*_):
+        active.append(1)
+        most.append(len(active))
+        time.sleep(0.002)
+        active.pop()
+        return np.zeros(1), None
+
+    monkeypatch.setattr(host, "preprocess_image", preprocess)
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(lambda _: HostModel.preprocess(SimpleNamespace(sidecar=None), "m", [(None, None)] * 3), range(8)))
+    assert len(most) == 24 and max(most) == 1
 
 
 def test_pair_rows_takes_the_largest_iou_first_and_each_row_one_time() -> None:
