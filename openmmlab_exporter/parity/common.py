@@ -38,6 +38,11 @@ def array_sha(array: np.ndarray) -> str:
     return hashlib.sha256(np.ascontiguousarray(array).tobytes()).hexdigest()
 
 
+def finite(*outputs: dict[str, np.ndarray]) -> bool:
+    """Each value of each output is finite. A row filter or an argmax can hide a NaN from the other gates."""
+    return all(bool(np.isfinite(v).all()) for out in outputs for v in out.values())
+
+
 def parity_frames(coco: Path) -> tuple[list[ParityImage], dict[str, np.ndarray], list[dict]]:
     """The dataset images, the frame of each dataset and made image by key, and the image entries of ``parity.yaml``."""
     images = parity_images(coco)

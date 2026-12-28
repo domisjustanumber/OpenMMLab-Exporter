@@ -6,13 +6,16 @@ The ONNX host is the skellytracker package on the CPU EP, with the export root a
 upstream side runs in the export container on the same host frames: the standard parity set and the made
 images (MADE). The gates are those of ADR-0XHV. The command writes
 ``<handover>/model-<model_id>@openmmlab-exporter/parity/``, with one array file for each size and
-precision, and prints the report as JSON. It exits with 1 when a size does not pass a gate. It refuses to
+precision, and prints the report as JSON. The new folder replaces the old one only when each size passes. When
+a size does not pass a gate, the command exits with 1, the result is in ``<work folder>/parity/``, and the
+folder of the payload does not change. It refuses to
 run when the package differs from HEAD, because ``parity.yaml`` names the commit of the code that ran.
 """
 
 from __future__ import annotations
 
 import json
+import shutil
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -40,8 +43,9 @@ def main(family: str, root: Path, coco: Path, work: Path, handover: Path) -> boo
 
     with ThreadPoolExecutor(container.CONTAINERS) as pool:
         prepared = dict(zip(model.adapter.SIZES, pool.map(lambda size: side.prepare(model, size, images, frames, work), model.adapter.SIZES), strict=True))
-    out = bundle_folder(handover, family) / "parity"
-    out.mkdir(parents=True, exist_ok=True)
+    out = work / "parity"
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir()
     files, report, passed = [], {}, True
     for size, state in prepared.items():
         for precision in ("fp32", "fp16"):
@@ -61,6 +65,10 @@ def main(family: str, root: Path, coco: Path, work: Path, handover: Path) -> boo
         "images": [e for e in entries if e["key"] in used or any(k.startswith(e["key"] + "_") for k in used)],
         "files": files,
     }, width=200))
+    if passed:
+        payload = bundle_folder(handover, family) / "parity"
+        shutil.rmtree(payload, ignore_errors=True)
+        shutil.copytree(out, payload)
     print(json.dumps({"passed": passed, "commit": commit, "onnxruntime": ort.__version__, **report}, indent=1))
     return passed
 

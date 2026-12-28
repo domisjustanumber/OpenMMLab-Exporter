@@ -2,12 +2,12 @@
 
     uv run python -m openmmlab_exporter.sidecar.writer <export root> <published batch> [<family> ...]
 
-The command first sets ``published`` in each ``lineage.json``: true for the files of the published
-batch, false for the other verification batches. The batch-conversion verdict decides the batch:
-``converts`` gives 3. The family fields come from ``families/<family>/sidecar.py``, with the score
-map of each size of a SimCC family (``SCORE_MAPS``, ADR-SW09). The input name and dtypes and the
-output names, dtypes and shapes come from the published ONNX files. Then ``sidecar_refs.py
---write`` and ``--check`` fill and check the hashes.
+``published`` in ``lineage.json`` is true for the files of the published batch, and false for the
+other verification batches. The batch-conversion verdict decides the batch: ``converts`` gives 3.
+The family fields come from ``families/<family>/sidecar.py``, with the score map of each size of a
+SimCC family (``SCORE_MAPS``, ADR-SW09). The input name and dtypes and the output names, dtypes and
+shapes come from the published ONNX files. Then ``sidecar_refs.py --write`` and ``--check`` fill and
+check the hashes. The sidecar and the lineage change only when the check passes.
 """
 
 from __future__ import annotations
@@ -46,9 +46,9 @@ def _signature(graphs: dict) -> tuple[str, dict, dict]:
     return name, {p: dtype for p, (_, dtype, _) in found.items()}, {o: {p: d[o] for p, (_, _, d) in found.items()} for o in outputs}
 
 
-def build(values, family, folder: Path) -> dict:
+def build(values, family, folder: Path, records: list[dict]) -> dict:
     """The sidecar mapping of one family, before the hashes: ``values`` of the adapter, ``family`` of its ``sidecar`` module."""
-    records = [r for r in lineage.decided(folder) if r["published"]]
+    records = [r for r in records if r["published"]]
     (batch,) = {r["batch"] for r in records}
     if family.SCORE_MAPS and family.SCORE_MAPS.keys() != values.SIZES.keys():
         raise ValueError(f"{values.MODEL_ID}: SCORE_MAPS needs each size, and no other")
@@ -90,10 +90,16 @@ def write(root: Path, batch: int, families=FAMILIES) -> list[Path]:
     for name in families:
         values = adapter(name)
         path = sidecar_path(root, values)
-        lineage.mark_published(path.parent, batch)
-        write_text(path, "---\n" + yaml_text(build(values, sidecar_values(name), path.parent), width=120))
-        for flag in ("--write", "--check"):
-            subprocess.run([sys.executable, str(refs_tool), flag, str(path)], check=True)
+        records, new = lineage.with_published(path.parent, batch), path.with_suffix(".new.yaml")
+        # The check runs before the replace, so a failure keeps the last good sidecar and its lineage.
+        try:
+            write_text(new, "---\n" + yaml_text(build(values, sidecar_values(name), path.parent, records), width=120))
+            for flag in ("--write", "--check"):
+                subprocess.run([sys.executable, str(refs_tool), flag, str(new)], check=True)
+            new.replace(path)
+        finally:
+            new.unlink(missing_ok=True)
+        lineage.save(path.parent, records)
         paths.append(path)
     return paths
 

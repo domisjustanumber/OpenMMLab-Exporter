@@ -10,7 +10,7 @@ import numpy as np
 from skellytracker.core.detectors.processing.pre.resize_affine_crop import roi_from_box
 
 from openmmlab_exporter.host import HostModel
-from openmmlab_exporter.parity.common import Comparison, upstream
+from openmmlab_exporter.parity.common import Comparison, finite, upstream
 
 AXES = ("simcc_x", "simcc_y")
 RAW_LIMIT = dict.fromkeys(AXES, 0.01)
@@ -84,6 +84,7 @@ def compare(model: HostModel, size: str, precision: str, state: State, frames: d
         arrays[f"sample_index_{axis}"], arrays[f"sample_value_{axis}"] = index, raw[axis].ravel()[index].astype(np.float32)
     median = float(np.median([person["outlier_fraction"] for person in persons.values()]))
     crops_equal = all(person["matrix_effect_levels"] == 0 for person in persons.values())
-    error = max(float(np.abs(exported[axis][i] - up[f"{k}/raw_{axis}"]).max()) for axis in AXES for i, k in enumerate(state.keys))
-    return Comparison(arrays, RAW_LIMIT, FINAL_LIMIT, crops_equal and median <= FINAL_LIMIT["outlier_fraction"],
-                      {"median_outlier_fraction": median, "crops_equal": crops_equal, "export_error_simcc": error, "persons": persons})
+    error = float(np.max([np.abs(exported[axis][i] - up[f"{k}/raw_{axis}"]).max() for axis in AXES for i, k in enumerate(state.keys)]))
+    all_finite = finite(raw, exported, up)
+    return Comparison(arrays, RAW_LIMIT, FINAL_LIMIT, all_finite and crops_equal and median <= FINAL_LIMIT["outlier_fraction"],
+                      {"finite": all_finite, "median_outlier_fraction": median, "crops_equal": crops_equal, "export_error_simcc": error, "persons": persons})

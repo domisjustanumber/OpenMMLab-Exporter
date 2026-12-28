@@ -14,6 +14,7 @@ SHA-256 of each file (skellyspecs ADR-492R). The script refuses to run when the 
 
 from __future__ import annotations
 
+import shutil
 import sys
 from pathlib import Path
 
@@ -49,11 +50,13 @@ def write(root: Path, coco: Path, handover: Path, families=FAMILIES) -> list[Pat
     for name in families:
         model = HostModel(root, name)
         out = bundle_folder(handover, name) / "batch" / "inputs"
-        out.mkdir(parents=True, exist_ok=True)
         items, hashes = items_b(images, model.top_down), {}
-        for size in model.adapter.SIZES:
+        tensors = {size: model.preprocess(size, items)[0] for size in model.adapter.SIZES}
+        shutil.rmtree(out, ignore_errors=True)
+        out.mkdir(parents=True)
+        for size, tensor in tensors.items():
             path = out / f"{size}.npy"
-            np.save(path, model.preprocess(size, items)[0])
+            np.save(path, tensor)
             hashes[path.name] = sha256(path)
             paths.append(path)
         manifest = {"script": {**SCRIPT, "commit": commit}, "sha256": hashes}

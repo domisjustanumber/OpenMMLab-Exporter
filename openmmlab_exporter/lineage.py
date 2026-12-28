@@ -24,9 +24,9 @@ def decided(folder: Path) -> list[dict]:
     return records
 
 
-def mark_published(folder: Path, batch: int) -> None:
-    """Set ``published`` of each record: true for ``batch``, false for the other verification batches."""
+def with_published(folder: Path, batch: int) -> list[dict]:
+    """The records with ``published`` true for ``batch``, and false for the other verification batches. It writes no file."""
     records = _load(folder)
     if batch not in {r["batch"] for r in records}:
         raise ValueError(f"{folder}: no lineage record has the batch {batch}")
-    save(folder, [{**r, "published": r["batch"] == batch} for r in records])
+    return [{**r, "published": r["batch"] == batch} for r in records]

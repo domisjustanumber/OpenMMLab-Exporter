@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from openmmlab_exporter.host import HostModel, pair_rows
-from openmmlab_exporter.parity.common import Comparison, upstream
+from openmmlab_exporter.parity.common import Comparison, finite, upstream
 
 RAW_LIMIT = {"fp32": {"boxes": 0.05, "scores": 0.0001}, "fp16": {"boxes": 1.0, "scores": 0.002}}
 TOP_ROWS, MORE_ROWS = 100, 200  # the raw rows of an image in the reference file: the best ones, and a random choice of the others
@@ -64,14 +64,14 @@ def compare(model: HostModel, size: str, precision: str, state: State, frames: d
         candidate = up[f"{k}/raw_scores"] > decode.nms.score_threshold
         for name in raw_error:
             gap = np.abs(state.exported[precision][name][i] - up[f"{k}/raw_{name}"])
-            raw_error[name] = max(raw_error[name], float(gap[candidate].max(initial=0)))
+            raw_error[name] = float(np.maximum(raw_error[name], gap[candidate].max(initial=0)))  # max() of Python drops a NaN
         boxes, scores, _ = differences(final(f"{precision}/{k}"), upstream_rows[k])
         to_model = np.array([geometry.values["n_w"] / geometry.src_w, geometry.values["n_h"] / geometry.src_h] * 2)
-        limit = {"box": max(limit["box"], float((boxes * to_model).max(initial=0))), "score": max(limit["score"], float(scores.max(initial=0)))}
+        limit = {"box": float(np.maximum(limit["box"], (boxes * to_model).max(initial=0))), "score": float(np.maximum(limit["score"], scores.max(initial=0)))}
 
     raw, _ = model.run(size, precision, "cpu", state.tensors)
     detector = model.detector(size, precision, "cpu")
-    arrays, report, passed = {}, {}, True
+    arrays, report, passed = {}, {}, finite(raw, state.exported[precision], up)
     for i, (k, tensor, geometry) in enumerate(zip(keys, state.tensors, state.geometries, strict=True)):
         order = np.argsort(-raw["scores"][i], kind="stable")
         rest = order[TOP_ROWS:]
@@ -94,4 +94,4 @@ def compare(model: HostModel, size: str, precision: str, state: State, frames: d
                      "max_box_diff_src_px": float(box_gap.max(initial=0)), "box_tolerance_src_px": box_tolerance,
                      "max_score_diff": float(score_gap.max(initial=0)), "unpaired_scores": alone}
     detector.close()
-    return Comparison(arrays, RAW_LIMIT[precision], limit, passed, {"raw_export_error": raw_error, "images": report})
+    return Comparison(arrays, RAW_LIMIT[precision], limit, passed, {"finite": finite(raw, state.exported[precision], up), "raw_export_error": raw_error, "images": report})

@@ -97,13 +97,11 @@ def test_the_container_gets_paths_in_the_repository(monkeypatch) -> None:
         container.run("a.module", REPO.parent / "outside")
 
 
-def test_a_batch_that_the_lineage_does_not_have_changes_nothing(tmp_path) -> None:
+def test_a_batch_that_the_lineage_does_not_have_is_refused(tmp_path) -> None:
     lineage.save(tmp_path, [{"batch": 1, "published": None}, {"batch": 3, "published": None}])
     with pytest.raises(ValueError, match="published null"):
         lineage.decided(tmp_path)
-    before = (tmp_path / "lineage.json").read_bytes()
     with pytest.raises(ValueError, match="batch 4"):
-        lineage.mark_published(tmp_path, 4)
-    assert (tmp_path / "lineage.json").read_bytes() == before
-    lineage.mark_published(tmp_path, 3)
+        lineage.with_published(tmp_path, 4)
+    lineage.save(tmp_path, lineage.with_published(tmp_path, 3))
     assert [r["published"] for r in lineage.decided(tmp_path)] == [False, True]

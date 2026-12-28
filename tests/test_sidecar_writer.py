@@ -1,6 +1,7 @@
 """Check the sidecar writer and the fields file (ADR-EJF8) on a tiny family with two batches."""
 
 import json
+import subprocess
 from types import SimpleNamespace
 
 import onnx
@@ -36,16 +37,10 @@ def _family_folder(tmp_path, scores_of_fp16=TensorProto.FLOAT):
     return folder
 
 
-def test_writer_refuses_a_lineage_with_published_null(tmp_path) -> None:
-    folder = _family_folder(tmp_path)
-    with pytest.raises(ValueError, match="published null"):
-        writer.build(ADAPTER, FAMILY, folder)
-
-
 def test_writer_lists_only_the_published_batch_with_its_conversion(tmp_path) -> None:
     folder = _family_folder(tmp_path)
-    lineage.mark_published(folder, 3)
-    sidecar = writer.build(ADAPTER, FAMILY, folder)
+    records = lineage.with_published(folder, 3)
+    sidecar = writer.build(ADAPTER, FAMILY, folder, records)
     assert sidecar["batching"] == {"batch": 3, "batch_conversion": {"profile_id": "static-batch-v1"}}
     size = sidecar["sizes"]["m"]
     assert size["input"] == {"shape": [-1, 3, 8, 4], "resize": {"target_size": [8, 4]}}
@@ -55,8 +50,8 @@ def test_writer_lists_only_the_published_batch_with_its_conversion(tmp_path) -> 
     assert "score_map" not in size
     text = yaml_text(sidecar, width=120)
     assert text.startswith('schema_version: "2.0.0-alpha.2"\n')
-    lineage.mark_published(folder, 1)
-    assert "batch_conversion" not in writer.build(ADAPTER, FAMILY, folder)["batching"]
+    records = lineage.with_published(folder, 1)
+    assert "batch_conversion" not in writer.build(ADAPTER, FAMILY, folder, records)["batching"]
 
 
 def test_each_size_writes_its_own_list_of_unannotated_points() -> None:
@@ -66,8 +61,8 @@ def test_each_size_writes_its_own_list_of_unannotated_points() -> None:
 
 def test_the_dtype_of_each_precision_is_its_own_and_each_size_must_agree(tmp_path) -> None:
     folder = _family_folder(tmp_path, scores_of_fp16=TensorProto.FLOAT16)
-    lineage.mark_published(folder, 3)
-    assert writer.build(ADAPTER, FAMILY, folder)["outputs"][1]["dtype"] == {"fp32": "float32", "fp16": "float16"}
+    records = lineage.with_published(folder, 3)
+    assert writer.build(ADAPTER, FAMILY, folder, records)["outputs"][1]["dtype"] == {"fp32": "float32", "fp16": "float16"}
     graph = onnx.load(str(folder / "tiny-m_b3_fp16.onnx")).graph
     other = onnx.load(str(folder / "tiny-m_b3_fp32.onnx")).graph
     with pytest.raises(ValueError, match="l fp16"):
@@ -76,9 +71,9 @@ def test_the_dtype_of_each_precision_is_its_own_and_each_size_must_agree(tmp_pat
 
 def test_a_size_with_no_score_map_stops_the_writer(tmp_path) -> None:
     folder = _family_folder(tmp_path)
-    lineage.mark_published(folder, 3)
+    records = lineage.with_published(folder, 3)
     with pytest.raises(ValueError, match="SCORE_MAPS"):
-        writer.build(ADAPTER, SimpleNamespace(**{**vars(FAMILY), "SCORE_MAPS": {"s": {}}}), folder)
+        writer.build(ADAPTER, SimpleNamespace(**{**vars(FAMILY), "SCORE_MAPS": {"s": {}}}), folder, records)
 
 
 def test_a_batch_that_cannot_be_published_stops_before_the_first_file(tmp_path) -> None:
@@ -93,3 +88,26 @@ def test_the_tracked_fields_file_is_the_output_of_the_code(name: str, monkeypatc
     monkeypatch.setattr(fields, "specs", lambda: None)
     data = fields.fields(adapter(name), sidecar_values(name).SECTIONS, REPO / "exports", "describes", "converts")
     assert data == {**tracked, "source_commit": "a commit", "spec_commit": "a commit"}
+
+
+def test_a_sidecar_that_fails_its_check_keeps_the_last_good_one(tmp_path, monkeypatch) -> None:
+    folder = _family_folder(tmp_path)
+    old = (folder / "lineage.json").read_bytes()
+    (folder / "tiny.yaml").write_text("the last good sidecar", encoding="utf-8")
+    monkeypatch.setattr(writer, "adapter", lambda name: ADAPTER)
+    monkeypatch.setattr(writer, "sidecar_values", lambda name: FAMILY)
+    monkeypatch.setattr(writer, "sidecar_path", lambda root, values: folder / "tiny.yaml")
+    monkeypatch.setattr(writer, "specs", lambda: tmp_path)
+
+    def run(command, check):
+        if "--check" in command:
+            raise subprocess.CalledProcessError(1, command)
+
+    monkeypatch.setattr(writer.subprocess, "run", run)
+    with pytest.raises(subprocess.CalledProcessError):
+        writer.write(tmp_path, 3, ["tiny"])
+    assert (folder / "tiny.yaml").read_text(encoding="utf-8") == "the last good sidecar"
+    assert (folder / "lineage.json").read_bytes() == old and not list(folder.glob("*.new.yaml"))
+    monkeypatch.setattr(writer.subprocess, "run", lambda command, check: None)
+    writer.write(tmp_path, 3, ["tiny"])
+    assert "model_id: tiny" in (folder / "tiny.yaml").read_text(encoding="utf-8") and lineage.decided(folder)

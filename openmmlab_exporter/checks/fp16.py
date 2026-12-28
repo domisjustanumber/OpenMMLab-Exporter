@@ -92,7 +92,7 @@ def largest(model: onnx.ModelProto, tensors: np.ndarray, wanted: set[str]) -> di
     for i in range(0, len(tensors), 3):
         batch = tensors[np.arange(i, i + 3) % len(tensors)]
         for name, value in zip(outputs, session.run(outputs, {feed: batch}), strict=True):
-            top[name] = max(top.get(name, 0.0), float(np.abs(value).max(initial=0)))
+            top[name] = float(np.maximum(top.get(name, 0.0), np.abs(value).max(initial=0)))  # max() of Python drops a NaN
     return top
 
 
@@ -100,7 +100,7 @@ def overflow(model: HostModel, size: str, tensors: np.ndarray) -> dict:
     full, half = (onnx.load(model.file(size, precision)) for precision in ("fp32", "fp16"))
     pairs = twins(full, half)
     top = largest(full, tensors, {t for t in pairs.values() if t})
-    name = max(top, key=top.get)
+    name = max(top, key=lambda t: np.nan_to_num(top[t], nan=np.inf))
     no_twin = [n for n, t in pairs.items() if t is None]
     return {"checked": len(pairs), "no_twin": no_twin, "largest": round(top[name], 1), "tensor": name, "passes": top[name] <= OVERFLOW_LIMIT}
 

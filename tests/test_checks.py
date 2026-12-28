@@ -58,15 +58,20 @@ def _graph(nodes, one=TensorProto.FLOAT):
 ADD, BIG, ROOT = (helper.make_node(op, i, [o], o) for op, i, o in (("Add", ["x", "one"], "a"), ("Mul", ["a", "a"], "b"), ("Sqrt", ["b"], "y")))
 
 
-def _overflow(tmp_path, half) -> dict:
+def _overflow(tmp_path, half, value=199.0) -> dict:
     files = {"fp32": tmp_path / "a_fp32.onnx", "fp16": tmp_path / "a_fp16.onnx"}
     onnx.save(_graph([ADD, BIG, ROOT]), files["fp32"]), onnx.save(half, files["fp16"])
-    return fp16.overflow(SimpleNamespace(file=lambda size, precision: files[precision]), "m", np.full((4, 2), 199, np.float32))
+    return fp16.overflow(SimpleNamespace(file=lambda size, precision: files[precision]), "m", np.full((4, 2), value, np.float32))
 
 
 def test_a_large_value_fails_when_its_tensor_is_float16(tmp_path) -> None:
     found = _overflow(tmp_path, float16.convert_float_to_float16(_graph([ADD, BIG, ROOT]), keep_io_types=True))
     assert found["largest"] == 40000 and not found["passes"] and not found["no_twin"]
+
+
+def test_a_nan_fails_the_overflow_check(tmp_path) -> None:
+    found = _overflow(tmp_path, float16.convert_float_to_float16(_graph([ADD, BIG, ROOT]), keep_io_types=True), np.nan)
+    assert np.isnan(found["largest"]) and not found["passes"]
 
 
 def test_a_large_value_passes_when_its_tensor_stays_float32(tmp_path) -> None:
