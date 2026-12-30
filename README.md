@@ -95,6 +95,12 @@ the commit of the code. The docstring of each module gives its limits and all it
 The scripts in [`decisions/scripts/`](decisions/scripts) made the evidence of the decided entries. They do not
 change, and no step runs them.
 
+## Convert your own model for FreeMoCap
+
+[`plugin/`](plugin) is a plugin for FreeMoCap. It converts a `.pth` file of RTMPose, RTMW or YOLOX that you
+trained with MMPose 1 or MMDetection 3. It is not ready for use: see the
+[open work](decisions/open-work.md).
+
 ## Licence
 
 This repository has the licence [AGPL-3.0-or-later](LICENSE), the same as skellytracker. If you distribute a

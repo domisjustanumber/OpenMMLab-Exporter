@@ -34,6 +34,7 @@ These entries are `accepted`.
 | [EJF8](entries/EJF8-sidecar-writer-and-a-fields-file-name-with-no-at-sign.md) | Sidecar writer, format 2.0.0-alpha.2, `source.version` 1.2.0-alpha.1; b3 published; input B as hashes; payload; keypoint block; licences; fit record | accepted |
 | [BHM2](entries/BHM2-the-user-accepts-two-calculation-differences.md) | Accepted near-misses: row D11 (float32 against float64) of the four families, and row D4a (NMS) of `yolox-person` | accepted |
 | [SJ87](entries/SJ87-the-repeated-checks-are-in-the-package.md) | The checks of each hand-over are in the package; a NaN fails; only a passed result replaces the last one; one preprocessing at a time | accepted |
+| [QJM4](entries/QJM4-the-converter-plugin.md) | `plugin/` converts RTMPose, RTMW and YOLOX checkpoints of a user for FreeMoCap: own environment, no code of the file runs, copied score map | accepted |
 
 ### Proposed
 

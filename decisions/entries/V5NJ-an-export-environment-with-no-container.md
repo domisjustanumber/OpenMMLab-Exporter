@@ -1,6 +1,6 @@
 # V5NJ — A plain Python 3.11 environment on Windows gives the same ONNX files as the export container
 
-**Status:** evidence, 2026-12-30 (the user approved the trial and its downloads; no PR).
+**Status:** evidence; used by [QJM4](QJM4-the-converter-plugin.md), 2026-12-30 (no PR).
 
 ## Decision
 

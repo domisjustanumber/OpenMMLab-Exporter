@@ -25,4 +25,3 @@ accepted entry uses, or that a later measurement replaces, is in [historical.md]
 | [A3GM](entries/A3GM-directml-on-an-intel-gpu-and-the-speed-of-fp32-on-directml.md) | `directml` on an Intel UHD 770: RTMW `x-384` fp16 loses the same persons, and fp32 is wrong after the first person of a batch; fp32 and fp16 speed | evidence |
 | [7R5N](entries/7R5N-lost-inputs-batch-check-and-parity-at-the-final-pair.md) | The fp16 files of the four families lose no input on `cuda` and `trt-rtx`; batch check and parity at the commits of WBY3 | evidence |
 | [GSM8](entries/GSM8-batch-check-and-parity-with-the-accepted-review-answers.md) | Batch check and parity of the four families at the commits of G9SM: the same values and array files as in 7R5N | evidence |
-| [V5NJ](entries/V5NJ-an-export-environment-with-no-container.md) | The four families: a plain Python 3.11 environment on Windows, with no container, gives the same fp32 files as the container | evidence |

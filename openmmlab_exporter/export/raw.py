@@ -6,21 +6,13 @@
 import importlib
 import sys
 
-import torch
-
 from openmmlab_exporter.families import adapter, package_name
-
-# The newest opset of torch 2.0.0 and onnx 1.13.1. ONNX Runtime 1.30.0 reads it.
-OPSET = 18
+from plugin.openmmlab_plugin.networks import write_onnx
 
 
 def export(family, size, batch, path):
     net, (height, width) = importlib.import_module(package_name(family) + ".model").build(size)
-    x = torch.zeros(batch, 3, height, width)
-    torch.onnx.export(
-        net, x, path, opset_version=OPSET, input_names=["input"], output_names=adapter(family).OUTPUTS,
-        do_constant_folding=True,
-    )
+    write_onnx(net, height, width, batch, path, adapter(family).OUTPUTS)
 
 
 if __name__ == "__main__":
