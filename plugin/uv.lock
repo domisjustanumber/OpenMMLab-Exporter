@@ -13,7 +13,10 @@ supported-markers = [
 ]
 
 [manifest]
-overrides = [{ name = "chumpy", marker = "python_full_version < '3'" }]
+overrides = [
+    { name = "chumpy", marker = "python_full_version < '3'" },
+    { name = "protobuf", specifier = "==3.20.3" },
+]
 
 [[package]]
 name = "addict"
@@ -118,6 +121,15 @@ wheels = [
 ]
 
 [[package]]
+name = "flatbuffers"
+version = "26.12.11"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/16/5e/b88b67bff5f878109d34db3b2c01054aea23d1934524e618ea57e546ff13/flatbuffers-26.12.11.tar.gz", hash = "sha256:9b2ec241bf7e98b82efd06f422308af4a47e5dbe920997caa4debc7318d532ca", size = 25925, upload-time = "2026-12-12T03:56:22.95Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e6/7f/bcc7654037a71c703a330be75a85a76b0b548c8d0edbfe092a662d268724/flatbuffers-26.12.11-py3-none-any.whl", hash = "sha256:d66fbef33012bcb895eed8254f91ced8c3d5ef4ed6019ae3fe96195edd53e6b3", size = 30962, upload-time = "2026-12-12T03:56:21.984Z" },
+]
+
+[[package]]
 name = "fonttools"
 version = "4.69.1"
 source = { registry = "https://pypi.org/simple" }
@@ -144,6 +156,7 @@ dependencies = [
     { name = "mmpose" },
     { name = "numpy" },
     { name = "onnx" },
+    { name = "onnxruntime" },
     { name = "opencv-python" },
     { name = "pydantic" },
     { name = "pyyaml" },
@@ -166,6 +179,7 @@ requires-dist = [
     { name = "mmpose", specifier = "==1.3.2" },
     { name = "numpy", specifier = "==1.26.4" },
     { name = "onnx", specifier = "==1.13.1" },
+    { name = "onnxruntime", specifier = "==1.30.0" },
     { name = "opencv-python", specifier = "==4.11.0.86" },
     { name = "pydantic", specifier = "==2.14.4" },
     { name = "pyyaml", specifier = "==6.0.5" },
@@ -610,6 +624,22 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/88/57/0d698e4152cc2be51ae328b5dfe4b6e11c3a880a13419ee52abaa04e528e/onnx-1.13.1-cp311-cp311-macosx_10_12_universal2.whl", hash = "sha256:b939dd1a32b728cd5c461b2fedfa53e0d0d2b400d5b714858205adb6f9dea722", size = 14070184, upload-time = "2023-02-22T18:35:22.027Z" },
     { url = "https://files.pythonhosted.org/packages/c1/85/7f9672e3f58516dea28a851278bcc71dd13904df041baec76178ce235f62/onnx-1.13.1-cp311-cp311-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:fb7951ed7c13383223bc57c4aacd2c07f3b35c8e6b3959c0e56b19f4bf22d193", size = 13453912, upload-time = "2023-02-22T18:36:16.035Z" },
     { url = "https://files.pythonhosted.org/packages/94/8e/51df1e36a5c33393cc3f43a1d87888fcf0954a47ae43dc2628cfbe7f4af1/onnx-1.13.1-cp311-cp311-win_amd64.whl", hash = "sha256:9af2b1cf28c6fc9ded4292fa844a5687619be231375db9b8e4029c2c66a06299", size = 12168612, upload-time = "2023-02-22T18:36:56.246Z" },
+]
+
+[[package]]
+name = "onnxruntime"
+version = "1.30.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "flatbuffers" },
+    { name = "numpy" },
+    { name = "packaging" },
+    { name = "protobuf" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/73/b6/e2fa6dfc8c3cd19639d452c3120fb0e02f5176b4e24ecabb24b5362be725/onnxruntime-1.30.0-cp311-cp311-macosx_14_0_arm64.whl", hash = "sha256:f36c87ec504f4f328e968ee322e4ba9682abe66280b3425625afcbed5333fed7", size = 21533037, upload-time = "2026-09-10T16:31:03.582Z" },
+    { url = "https://files.pythonhosted.org/packages/4f/2e/4c96278a99140d0307ccda6fd51e6e9d1ca7c9f6fdd1fa96ff375acfc713/onnxruntime-1.30.0-cp311-cp311-manylinux_2_28_x86_64.whl", hash = "sha256:fd54b314ea385bcecac69ab431f020ba503e3878dad4ebb645fec5a24b041242", size = 23561046, upload-time = "2026-09-10T16:31:11.494Z" },
+    { url = "https://files.pythonhosted.org/packages/66/68/b8aaade8c1883f569228f4b57201cce922bb7d4af6f977d619520a733430/onnxruntime-1.30.0-cp311-cp311-win_amd64.whl", hash = "sha256:0edd0145a6e3fce8a1276491dc784d615e3c58bcb952c9b4e5c876d5c6a12ad7", size = 14309136, upload-time = "2026-09-10T16:31:14.181Z" },
 ]
 
 [[package]]

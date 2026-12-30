@@ -75,7 +75,8 @@ Fix the failures of one root cause in one PR.
 - The exporter environment runs Python 3.13.18. An export environment with an older Python is
   only a container that the decision log records. Pin each dependency with `==`.
 - Do not add `onnxruntime`, `onnxruntime-windowsml`, `onnxruntime-gpu` or `onnxruntime-directml`.
-  skellytracker brings ONNX Runtime.
+  skellytracker brings ONNX Runtime. Exception by a user ruling: the FreeMoCap plugin in `plugin/` has its own
+  environment, with `onnxruntime` ([ADR-58GP](decisions/entries/58GP-onnx-runtime-in-the-plugin.md)).
 - skellytracker is the ONNX host. Until its 2.0.0 pre-release, take it from GitHub at a
   full commit SHA. Then pin the pre-release. Do not write host code for a spec section.
 - Read `skellyspecs` and skellytracker on GitHub. Change them only with a PR, as
