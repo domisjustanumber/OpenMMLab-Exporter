@@ -62,6 +62,8 @@ def test_a_checkpoint_with_another_hash_stops_the_export(tmp_path, monkeypatch) 
     monkeypatch.setattr(chain, "REPO", tmp_path)
     monkeypatch.setattr(chain.fam, "adapter", lambda name: SimpleNamespace(SIZES=sizes))
     assert chain.wrong_checkpoints(["f"]) == ["bad.pth"]
+    with pytest.raises(SystemExit, match="bad.pth"):
+        chain.main(tmp_path / "exports", tmp_path / "scratch", ["f"])
 
 
 def test_differing_names_only_the_changed_files(tmp_path) -> None:
@@ -136,6 +138,7 @@ def export_root(tmp_path, monkeypatch):
             onnx.save(model, str(path))
 
     monkeypatch.setattr(chain, "raw_export", raw_export)
+    monkeypatch.setattr(chain, "wrong_checkpoints", lambda families: [])  # weights/ is not in git
     return setup
 
 
