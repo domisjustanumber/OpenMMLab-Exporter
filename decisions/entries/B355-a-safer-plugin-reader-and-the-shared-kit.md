@@ -41,6 +41,11 @@ This entry is for version 0.1.1 of the plugin. It adds to [ADR-QJM4](QJM4-the-co
 - `tests/plugin_env.py` has a made file for each fault of items 1 to 4, and none runs code or writes a file.
 - On Windows, 9 imports passed in the test host with the checks of skellytracker, and it gave no advice. The fp32 files of
   5 of them are equal to the files of version 0.1.0. The largest difference was 0.0013 % of the largest value.
+- [`plugin_files_gpu.py`](../scripts/plugin_files_gpu.py) compared 9 fp32 files and their 9 fp16 files, of 6 imports, with the
+  fp32 file on the CPU EP. It ran one time, on 2026-12-31, on an NVIDIA GeForce RTX 3070 with ONNX Runtime 1.30.0, in a form
+  with fixed paths. The input was one batch of random numbers. In all 54 comparisons, no value differed by more than 5 % of
+  the largest value. The largest difference, for fp32 and fp16: 2.6 % and 3.9 % on `trt-rtx`, 1.4 % and 2.4 % on `cuda`,
+  0.0011 % and 4.2 % on `directml`.
 - The coordinating session converted a model with version 0.1.0 on Linux, in a container with no GPU (reported, not repeated here).
 
 ## Open work

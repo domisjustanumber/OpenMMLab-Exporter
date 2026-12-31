@@ -35,6 +35,9 @@ any issues it finds"; no PR).
 
 No published file changes. The tests in `tests/` have a made case for each item from 1 to 6.
 
+The parity run of `yolox-person` ran one time with item 1, on 2026-12-31, on the 6 sizes and 17 images. All
+passed. The largest raw difference of an fp32 file was 0.00089 for boxes and 0.000023 for scores.
+
 Item 7 ran one time, on 2026-12-31, on the 25 b3 fp32 files, on `trt-rtx`, `cuda` and `directml` of an NVIDIA GeForce RTX 3070 with
 ONNX Runtime 1.30.0: `uv run python -m openmmlab_exporter.checks.fp16 fp32 <family> exports <coco> trt-rtx,cuda,directml 100`.
 Each of the 75 comparisons passed, with 117 images for a detector and 153 persons for a point model. No node ran on the CPU EP, and no
