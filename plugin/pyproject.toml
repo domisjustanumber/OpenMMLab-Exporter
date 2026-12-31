@@ -8,7 +8,7 @@ description = "Converts RTMPose, RTMW and YOLOX checkpoints of the user for Free
 license = "AGPL-3.0-or-later"
 requires-python = "==3.11.*"
 dependencies = [
-    "freemocap-plugin",
+    "freemocap-plugin-kit",
     "mmcv==2.1.0",
     "mmdet==3.3.0",
     "mmengine==0.10.7",
@@ -54,7 +54,7 @@ url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
 [tool.uv.sources]
-freemocap-plugin = { path = "freemocap_plugin-0.1.0.dev0-py3-none-any.whl" }
+freemocap-plugin-kit = { path = "freemocap_plugin_kit-0.1.0.dev0-py3-none-any.whl" }
 torch = { index = "pytorch-cpu", marker = "sys_platform != 'darwin'" }
 torchvision = { index = "pytorch-cpu", marker = "sys_platform != 'darwin'" }
 # The index of mmcv has no hashes, so `uv.lock` gets the hash of each file from a direct link.

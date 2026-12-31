@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Literal, Optional
 
-from freemocap_plugin import PluginError, connect
+from freemocap_plugin_kit import PluginError, connect
 from pydantic import BaseModel, Field, FilePath, field_validator
 
 from openmmlab_plugin import describe

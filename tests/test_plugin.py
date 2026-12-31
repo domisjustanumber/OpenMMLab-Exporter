@@ -5,6 +5,7 @@ import io
 import os
 import pickle
 import tomllib
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,7 @@ from openmmlab_exporter import plugin_facts
 from openmmlab_exporter.repo import REPO, sha256
 from plugin.openmmlab_plugin import checkpoint as reader
 from plugin.openmmlab_plugin import describe
+from tools.pack_plugin import pack
 
 PLUGIN = REPO / "plugin"
 
@@ -117,7 +119,7 @@ def test_the_network_code_is_python_3_8() -> None:
 
 def test_the_plugin_installs_with_no_git_and_no_build() -> None:
     project = tomllib.loads((PLUGIN / "pyproject.toml").read_text(encoding="utf-8"))
-    assert all("==" in d for d in project["project"]["dependencies"] if d != "freemocap-plugin")
+    assert all("==" in d for d in project["project"]["dependencies"] if d != "freemocap-plugin-kit")
     assert project["tool"]["uv"]["no-build"] and not project["tool"]["uv"]["package"]
     packages = tomllib.loads((PLUGIN / "uv.lock").read_text(encoding="utf-8"))["package"]
     for package in packages:
@@ -127,3 +129,11 @@ def test_the_plugin_installs_with_no_git_and_no_build() -> None:
             for wheel in package["wheels"]:
                 if "filename" in wheel:  # a wheel file in this folder: uv does not update its hash when the file changes
                     assert wheel["hash"] == f"sha256:{sha256(PLUGIN / wheel['filename'])}", wheel["filename"]
+
+
+def test_the_zip_is_the_same_each_time_and_holds_only_the_plugin(tmp_path) -> None:
+    first, second = pack(tmp_path / "a"), pack(tmp_path / "b")
+    assert first.read_bytes() == second.read_bytes()
+    names = set(zipfile.ZipFile(first).namelist())
+    assert {"pyproject.toml", "uv.lock", "LICENSE", "openmmlab_plugin/__main__.py"} < names
+    assert {n.partition("/")[0] for n in names if "/" in n} == {"openmmlab_plugin"}

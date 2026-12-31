@@ -147,7 +147,7 @@ name = "freemocap-openmmlab-plugin"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
-    { name = "freemocap-plugin" },
+    { name = "freemocap-plugin-kit" },
     { name = "mmcv", version = "2.1.0", source = { url = "https://download.openmmlab.com/mmcv/dist/cpu/torch2.0.0/mmcv-2.1.0-cp311-cp311-macosx_10_9_universal2.whl" }, marker = "sys_platform != 'linux' and sys_platform != 'win32'" },
     { name = "mmcv", version = "2.1.0", source = { url = "https://download.openmmlab.com/mmcv/dist/cpu/torch2.0.0/mmcv-2.1.0-cp311-cp311-manylinux1_x86_64.whl" }, marker = "sys_platform == 'linux'" },
     { name = "mmcv", version = "2.1.0", source = { url = "https://download.openmmlab.com/mmcv/dist/cpu/torch2.0.0/mmcv-2.1.0-cp311-cp311-win_amd64.whl" }, marker = "sys_platform == 'win32'" },
@@ -169,7 +169,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "freemocap-plugin", path = "freemocap_plugin-0.1.0.dev0-py3-none-any.whl" },
+    { name = "freemocap-plugin-kit", path = "freemocap_plugin_kit-0.1.0.dev0-py3-none-any.whl" },
     { name = "mmcv", marker = "sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32'", specifier = "==2.1.0" },
     { name = "mmcv", marker = "sys_platform == 'darwin'", url = "https://download.openmmlab.com/mmcv/dist/cpu/torch2.0.0/mmcv-2.1.0-cp311-cp311-macosx_10_9_universal2.whl" },
     { name = "mmcv", marker = "sys_platform == 'linux'", url = "https://download.openmmlab.com/mmcv/dist/cpu/torch2.0.0/mmcv-2.1.0-cp311-cp311-manylinux1_x86_64.whl" },
@@ -191,11 +191,11 @@ requires-dist = [
 ]
 
 [[package]]
-name = "freemocap-plugin"
+name = "freemocap-plugin-kit"
 version = "0.1.0.dev0"
-source = { path = "freemocap_plugin-0.1.0.dev0-py3-none-any.whl" }
+source = { path = "freemocap_plugin_kit-0.1.0.dev0-py3-none-any.whl" }
 wheels = [
-    { filename = "freemocap_plugin-0.1.0.dev0-py3-none-any.whl", hash = "sha256:71a36acfe2bad0aadcff04a3f640e5bd8bb19273aba2f5c1556b810224ca4f18" },
+    { filename = "freemocap_plugin_kit-0.1.0.dev0-py3-none-any.whl", hash = "sha256:73dfae5145f2be8ca3cc684c64edeeddbf94382851ea0822923ed0a03c9c1a1e" },
 ]
 
 [package.metadata]
