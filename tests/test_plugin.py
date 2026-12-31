@@ -134,6 +134,9 @@ def test_the_names_of_the_checkpoint() -> None:
         describe.with_names(_checkpoint(), ["a b", "a_b", "c"])
     with pytest.raises(ValueError, match="needs 3 names"):
         describe.with_names(_checkpoint(), ["a", "b"])
+    detector = reader.DetectorCheckpoint({}, {}, ("dog", "dog"), 2, 416, 416, "bgr", None, None, 114, (0.6, 0.02))
+    with pytest.raises(ValueError, match="More than one class"):
+        describe.with_names(detector, detector.names)
 
 
 def test_a_custom_model_gets_files_that_skellytracker_loads(tmp_path) -> None:
@@ -209,7 +212,7 @@ def checkpoints(tmp_path_factory) -> Path:
 
 
 def _problems(work: Path) -> list[str]:
-    # shortcut: the test host calls parts of skellytracker that the pinned commit does not have. Delete this when the pin has `user_pipelines_folder`.
+    # shortcut: the pinned skellytracker does not know the pipeline output `keypoints`. Delete this when the pin moves.
     for sidecar in work.glob("openmmlab/*/*.yaml"):
         load_sidecar(sidecar, work, work)
     return []

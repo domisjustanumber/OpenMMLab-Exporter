@@ -9,7 +9,7 @@ This entry is for version 0.1.1 of the plugin. It adds to [ADR-QJM4](QJM4-the-co
 ## Decision
 
 1. **Only the parts of the network.** `checkpoint.py` keeps only the keys of `PARTS` from the model of a config. It drops each
-   other key, for example `metainfo`. A picture step in a test pipeline that FreeMoCap does not do stops the import.
+   other key, for example `metainfo`. It drops `init_cfg` from each part. A picture step in a test pipeline that FreeMoCap does not do stops the import.
 2. **No change of an allowed function.** The reader puts each allowed Python function in an object that a pickle cannot
    change. The zip reader of torch, not the one of Python, finds a TorchScript file.
 3. **The limit of the fp32 file.** The largest difference of an output is at most 1e-4 of (its largest value + 0.01).
@@ -18,7 +18,7 @@ This entry is for version 0.1.1 of the plugin. It adds to [ADR-QJM4](QJM4-the-co
    the file when a number in the network is above 32752. It deletes the file when more than 1 % of the values of an
    output differ by more than 5 % of the largest value. The import continues with the fp32 file, and the user gets a notice.
 5. **A wrong answer.** An answer that the user can correct shows the screen again with the reason. It does not end the import.
-6. **The shared kit.** `freemocap-plugin-kit` 0.1.0.dev1 gives the names, the licences, the places of the files, the pipeline of a
+6. **The shared kit.** `freemocap-plugin-kit` 0.1.0.dev3 gives the names, the licences, the places of the files, the pipeline of a
    detector and the zip. `tools/pack_plugin.py` is deleted.
 7. **Linux.** `systems` has `linux-x86_64`.
 8. **Tests.** `tests/plugin_env.py` runs in the environment of the plugin. `tests/test_plugin.py` starts it, and starts the plugin in

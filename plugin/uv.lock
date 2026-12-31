@@ -169,7 +169,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "freemocap-plugin-kit", path = "freemocap_plugin_kit-0.1.0.dev1-py3-none-any.whl" },
+    { name = "freemocap-plugin-kit", path = "freemocap_plugin_kit-0.1.0.dev3-py3-none-any.whl" },
     { name = "mmcv", marker = "sys_platform != 'darwin' and sys_platform != 'linux' and sys_platform != 'win32'", specifier = "==2.1.0" },
     { name = "mmcv", marker = "sys_platform == 'darwin'", url = "https://download.openmmlab.com/mmcv/dist/cpu/torch2.0.0/mmcv-2.1.0-cp311-cp311-macosx_10_9_universal2.whl" },
     { name = "mmcv", marker = "sys_platform == 'linux'", url = "https://download.openmmlab.com/mmcv/dist/cpu/torch2.0.0/mmcv-2.1.0-cp311-cp311-manylinux1_x86_64.whl" },
@@ -192,10 +192,10 @@ requires-dist = [
 
 [[package]]
 name = "freemocap-plugin-kit"
-version = "0.1.0.dev1"
-source = { path = "freemocap_plugin_kit-0.1.0.dev1-py3-none-any.whl" }
+version = "0.1.0.dev3"
+source = { path = "freemocap_plugin_kit-0.1.0.dev3-py3-none-any.whl" }
 wheels = [
-    { filename = "freemocap_plugin_kit-0.1.0.dev1-py3-none-any.whl", hash = "sha256:ab95755b8a0ff073d941824d82de845fda94a51075027ebdd41c36c513440e4a" },
+    { filename = "freemocap_plugin_kit-0.1.0.dev3-py3-none-any.whl", hash = "sha256:b0c1e6ad8f6a0c195e795c27ccd9972769035f743777a877b608c14094d213a9" },
 ]
 
 [package.metadata]

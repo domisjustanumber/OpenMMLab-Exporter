@@ -29,7 +29,8 @@ def with_names(checkpoint: Checkpoint, names: Iterable[Any]) -> Checkpoint:
     names = [str(n).strip() for n in names]
     if len(names) != checkpoint.count or not all(names):
         raise ValueError(f"The model needs {checkpoint.count} names.")
-    return replace(checkpoint, names=tuple(converter.point_names(names) if isinstance(checkpoint, PoseCheckpoint) else names))
+    checked = converter.point_names if isinstance(checkpoint, PoseCheckpoint) else converter.class_names
+    return replace(checkpoint, names=tuple(checked(names)))
 
 
 def human_schema(checkpoint: PoseCheckpoint) -> str | None:

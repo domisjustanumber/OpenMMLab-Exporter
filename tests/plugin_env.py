@@ -92,11 +92,17 @@ class Plugin(unittest.TestCase):
     def test_a_model_part_that_opens_a_file_is_dropped(self):
         marker = self.folder / "ran"
         (self.folder / "harm.py").write_text(f"open({str(marker)!r}, 'w').write('x')\ndataset_info = dict()\n", encoding="utf-8")
-        harmful = {**POSE, "metainfo": {"from_file": str(self.folder / "harm.py")}, "pretrained": "x.pth"}
-        checkpoint = self.read("pose.pth", config(harmful, POSE_STEPS))
-        convert.build(checkpoint)
+        remote = {"type": "Pretrained", "checkpoint": "https://example.invalid/x.pth"}
+        harmful = {**POSE, "metainfo": {"from_file": str(self.folder / "harm.py")}, "pretrained": remote["checkpoint"], "init_cfg": remote,
+                   "backbone": {**POSE["backbone"], "init_cfg": remote}, "head": {**POSE["head"], "init_cfg": remote}}
+        data = torch.load(self.folder / "pose.pth", pickle_module=reader.SAFE_PICKLE)
+        torch.save({"meta": {**data["meta"], "cfg": config(harmful, POSE_STEPS)}, "state_dict": data["state_dict"]}, self.folder / "harmful.pth")
+        checkpoint = self.read("harmful.pth")
+        with mock.patch("socket.socket.connect", side_effect=AssertionError("the plugin used the network")):
+            convert.build(checkpoint)
         self.assertFalse(marker.exists())
-        self.assertNotIn("metainfo", checkpoint.model)
+        for word in ("metainfo", "init_cfg", "pretrained", "example.invalid"):
+            self.assertNotIn(word, str(checkpoint.model))
 
     def test_a_torchscript_file_is_refused_when_python_sees_no_zip(self):
         class Script(torch.nn.Module):
