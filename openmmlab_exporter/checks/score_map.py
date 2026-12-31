@@ -175,13 +175,14 @@ def fit_size(full: Run, fit_split: np.ndarray, groups: dict[str, slice]) -> tupl
 
 
 def step_9(full: Run, half: Run, fit_split: np.ndarray, pairs: dict, groups: dict[str, slice]) -> dict:
-    """The fp16 file against the fp32 file, with the same pairs."""
+    """The fp16 file against the fp32 file, with the same pairs. A point is lost when only its fp16 score is not finite: no limit sees it."""
     p32, p16 = (mapped(r.raw, pairs, groups) for r in (full, half))
     ece32, ece16 = (ece(p[m], r.target[m]) for p, r in ((p32, full), (p16, half)) for m in [r.in_set & ~fit_split[:, None]])
     both = full.in_set & half.in_set
     p99 = float(np.percentile(np.abs(p16[both] - p32[both]), 99))
-    return {"points": int(both.sum()), "ece_fp32": round(ece32, 4), "ece_fp16": round(ece16, 4), "p99": round(p99, 4),
-            "passes": bool(abs(ece16 - ece32) <= STEP_9_ECE and p99 <= STEP_9_P99)}
+    lost = int((full.in_set & ~np.isfinite(half.raw)).sum())
+    return {"points": int(both.sum()), "lost": lost, "ece_fp32": round(ece32, 4), "ece_fp16": round(ece16, 4), "p99": round(p99, 4),
+            "passes": bool(abs(ece16 - ece32) <= STEP_9_ECE and p99 <= STEP_9_P99 and lost == 0)}
 
 
 def published_pairs(score_map) -> dict:

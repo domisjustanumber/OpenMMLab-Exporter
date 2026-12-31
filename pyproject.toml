@@ -3,7 +3,8 @@
 # - skellytracker comes from GitHub, at one full commit SHA, until its 2.0.0 pre-release is published.
 # - A package that skellytracker also uses takes its version in the uv.lock of that commit.
 # - No onnxruntime, onnxruntime-windowsml, onnxruntime-gpu or onnxruntime-directml: skellytracker
-#   brings ONNX Runtime. tests/test_pyproject.py checks these rules.
+#   brings ONNX Runtime.
+# tests/test_pyproject.py checks these rules, but not the versions of the uv.lock of skellytracker.
 
 [project]
 name = "openmmlab-exporter"

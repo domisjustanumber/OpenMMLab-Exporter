@@ -27,7 +27,7 @@ from openmmlab_exporter.export import container
 from openmmlab_exporter.host import HostModel
 from openmmlab_exporter.parity import detector, topdown
 from openmmlab_exporter.parity.common import array_sha, parity_frames
-from openmmlab_exporter.repo import head_of_clean_code, sha256, write_text, yaml_text
+from openmmlab_exporter.repo import head_of_clean_code, replace_folder, sha256, write_text, yaml_text
 from openmmlab_exporter.sidecar.inputs import bundle_folder
 
 SEED = 0
@@ -67,8 +67,10 @@ def main(family: str, root: Path, coco: Path, work: Path, handover: Path) -> boo
     }, width=200))
     if passed:
         payload = bundle_folder(handover, family) / "parity"
-        shutil.rmtree(payload, ignore_errors=True)
-        shutil.copytree(out, payload)
+        new = payload.with_name("parity.new")
+        shutil.rmtree(new, ignore_errors=True)
+        shutil.copytree(out, new)
+        replace_folder(new, payload)
     print(json.dumps({"passed": passed, "commit": commit, "onnxruntime": ort.__version__, **report}, indent=1))
     return passed
 

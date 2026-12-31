@@ -52,8 +52,20 @@ def test_an_output_names_only_a_commit_that_holds_the_code(monkeypatch) -> None:
     monkeypatch.setattr(repo, "_git", lambda folder, *args: " M openmmlab_exporter/host.py" if args[0] == "status" else "a commit")
     with pytest.raises(SystemExit, match="host.py"):
         repo.head_of_clean_code()
+    asked = []
+    monkeypatch.setattr(repo, "_git", lambda folder, *args: asked.extend(args) or "")
+    repo.head_of_clean_code()
+    assert {"openmmlab_exporter", "plugin/openmmlab_plugin", "docker"} <= set(asked) and all((repo.REPO / path).is_dir() for path in repo.CODE)
     monkeypatch.setattr(repo, "_git", lambda folder, *args: "" if args[0] == "status" else "a commit")
     assert repo.head_of_clean_code() == "a commit"
+
+
+def test_a_new_folder_replaces_the_old_one(tmp_path) -> None:
+    new, target = tmp_path / "new", tmp_path / "target"
+    for folder, name in ((new, "b"), (target, "a")):
+        folder.mkdir(), (folder / name).write_text(name)
+    repo.replace_folder(new, target)
+    assert [p.name for p in tmp_path.iterdir()] == ["target"] and [p.name for p in target.iterdir()] == ["b"]
 
 
 def test_the_skellyspecs_clone_must_be_at_the_pin(monkeypatch) -> None:

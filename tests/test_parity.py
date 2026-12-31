@@ -55,21 +55,24 @@ def test_a_point_that_one_side_gives_is_an_outlier() -> None:
     assert topdown.outliers(np.array([0.0, np.nan, np.nan]), given, missing).tolist() == [False, True, False]
 
 
-def _detector(rows, theirs=((0, 0, 10, 10),), their_scores=(0.9,), error=0.001, nan=False):
-    """The result of ``compare`` when the package gives ``rows`` of (box, score), and the export moves each score by ``error``."""
+def _detector(rows, theirs=((0, 0, 10, 10),), their_scores=(0.9,), error=0.001, nan=False, shift=0.0, precision="fp32"):
+    """The result of ``compare`` when the package gives ``rows`` of (box, score), and the export moves each score by ``error``.
+
+    ``shift`` moves each raw box of the ONNX file, and the final boxes of the two sides agree with it.
+    """
     decode = SimpleNamespace(min_score=0.7, nms=SimpleNamespace(score_threshold=0.01))
-    raw = {"boxes": np.zeros((1, 4, 4), np.float32), "scores": np.zeros((1, 4), np.float32)}
-    exported = {**raw, "scores": np.full((1, 4), np.nan, np.float32)} if nan else raw
+    raw = {"boxes": np.zeros((1, 4, 4), np.float32), "scores": np.full((1, 4), 0.5, np.float32)}
+    exported = {"boxes": raw["boxes"] + np.float32(shift), "scores": np.full((1, 4), np.nan, np.float32) if nan else raw["scores"]}
     boxes, scores = np.array([r[0] for r in rows], float).reshape(-1, 4), np.array([r[1] for r in rows], float)
     model = SimpleNamespace(sidecar=SimpleNamespace(object=SimpleNamespace(decode=decode)), run=lambda *_: (raw, 0),
                             detector=lambda *_: SimpleNamespace(detect=lambda *_: [SimpleNamespace(boxes=boxes, scores=scores)], close=lambda: None))
     theirs, their_scores, tensor = np.array(theirs, np.float32), np.array(their_scores, np.float32), np.zeros((1, 3, 8, 8), np.float32)
     up = {"k/tensor": tensor[0], "k/raw_boxes": raw["boxes"][0], "k/raw_scores": raw["scores"][0], "k/final_boxes": theirs,
           "k/final_scores": their_scores, "k/final_labels": np.zeros(len(theirs), int),
-          "fp32/k/final_boxes": theirs, "fp32/k/final_scores": their_scores + np.float32(error)}
+          f"{precision}/k/final_boxes": theirs + np.float32(shift), f"{precision}/k/final_scores": their_scores + np.float32(error)}
     geometry = SimpleNamespace(values={"n_w": 8, "n_h": 8}, src_w=8, src_h=8)
-    state = detector.State(["k"], tensor, [geometry], up, {"fp32": exported})
-    return detector.compare(model, "m", "fp32", state, {"k": None}, np.random.default_rng(0))
+    state = detector.State(["k"], tensor, [geometry], up, {precision: exported})
+    return detector.compare(model, "m", precision, state, {"k": None}, np.random.default_rng(0))
 
 
 def test_a_row_of_one_side_passes_only_when_its_score_is_near_a_threshold() -> None:
@@ -81,6 +84,14 @@ def test_a_row_of_one_side_passes_only_when_its_score_is_near_a_threshold() -> N
     # The upstream row near the threshold has no pair. It must not become the pair of the other box.
     near = ((0, 0, 10, 10), (50, 50, 60, 60)), (0.9, 0.7005)
     assert _detector([same], *near).passed
+
+
+def test_a_wrong_export_fails_although_the_package_agrees_with_it() -> None:
+    """The final limit is the export error, so only the raw limit finds an ONNX file with wrong boxes."""
+    moved = [((3, 3, 13, 13), 0.9)]
+    found = _detector(moved, shift=3.0)
+    assert found.report["raw_export_error"]["boxes"] == 3 and all(i["passed"] for i in found.report["images"].values()) and not found.passed
+    assert _detector(moved, shift=3.0, precision="fp16").passed  # checks.fp16 compares the fp16 file with the fp32 file
 
 
 def test_a_moved_box_fails() -> None:

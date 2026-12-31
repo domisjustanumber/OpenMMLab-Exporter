@@ -55,6 +55,15 @@ def test_lineage_record_reads_the_file_and_marks_fp16(tmp_path) -> None:
     assert fp16["fp16_conversion"]["settings"] == {"keep_io_types": True}
 
 
+def test_a_checkpoint_with_another_hash_stops_the_export(tmp_path, monkeypatch) -> None:
+    good = tmp_path / "weights/good.pth"
+    good.parent.mkdir(), good.write_bytes(b"1"), (good.parent / "bad.pth").write_bytes(b"2")
+    sizes = {s: {"checkpoint": f"{s}.pth", "sha256": chain.sha256(good)} for s in ("good", "bad")}
+    monkeypatch.setattr(chain, "REPO", tmp_path)
+    monkeypatch.setattr(chain.fam, "adapter", lambda name: SimpleNamespace(SIZES=sizes))
+    assert chain.wrong_checkpoints(["f"]) == ["bad.pth"]
+
+
 def test_differing_names_only_the_changed_files(tmp_path) -> None:
     a, b, c = (tmp_path / n for n in ("a", "b", "c"))
     a.write_bytes(b"1"), b.write_bytes(b"1"), c.write_bytes(b"2")

@@ -26,9 +26,7 @@ def test_python_is_exact() -> None:
 def test_each_dependency_has_an_exact_pin() -> None:
     sources = PYPROJECT["tool"]["uv"]["sources"]
     for dep in _all_dependencies():
-        name = dep.split("==")[0]
-        assert "==" in dep or name in sources, dep
-        assert not any(op in dep for op in (">", "<", "~", "!")), dep
+        assert dep in sources or re.fullmatch(r"[A-Za-z0-9._-]+==[0-9]+(\.[0-9a-z]+)*", dep), dep  # `==2.*` is not exact
 
 
 def test_skellytracker_is_pinned_to_a_full_commit() -> None:

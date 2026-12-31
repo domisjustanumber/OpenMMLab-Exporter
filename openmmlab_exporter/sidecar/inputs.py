@@ -24,7 +24,7 @@ from skellytracker.core.detectors.processing.pre.resize_affine_crop import roi_f
 
 from openmmlab_exporter.families import FAMILIES
 from openmmlab_exporter.host import HostModel
-from openmmlab_exporter.repo import head_of_clean_code, sha256, write_text
+from openmmlab_exporter.repo import head_of_clean_code, replace_folder, sha256, write_text
 from openmmlab_exporter.sidecar.images import parity_images
 
 COUNT = 6
@@ -52,13 +52,14 @@ def write(root: Path, coco: Path, handover: Path, families=FAMILIES) -> list[Pat
         out = bundle_folder(handover, name) / "batch" / "inputs"
         items, hashes = items_b(images, model.top_down), {}
         tensors = {size: model.preprocess(size, items)[0] for size in model.adapter.SIZES}
-        shutil.rmtree(out, ignore_errors=True)
-        out.mkdir(parents=True)
+        new = out.with_name("inputs.new")
+        shutil.rmtree(new, ignore_errors=True)
+        new.mkdir(parents=True)
         for size, tensor in tensors.items():
-            path = out / f"{size}.npy"
-            np.save(path, tensor)
-            hashes[path.name] = sha256(path)
-            paths.append(path)
+            np.save(new / f"{size}.npy", tensor)
+            hashes[f"{size}.npy"] = sha256(new / f"{size}.npy")
+            paths.append(out / f"{size}.npy")
+        replace_folder(new, out)
         manifest = {"script": {**SCRIPT, "commit": commit}, "sha256": hashes}
         write_text(out.parent / "inputs.yaml", yaml.safe_dump(manifest, sort_keys=False, width=200))
     return paths

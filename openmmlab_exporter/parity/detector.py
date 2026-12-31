@@ -45,33 +45,45 @@ def differences(ours: tuple, theirs: tuple) -> tuple[np.ndarray, np.ndarray, lis
     return np.abs(ours[0][a] - theirs[0][b]), np.abs(ours[1][a].astype(np.float64) - theirs[1][b].astype(np.float64)), [float(s) for s in alone]
 
 
-def compare(model: HostModel, size: str, precision: str, state: State, frames: dict, rng) -> Comparison:
-    decode, up, keys = model.sidecar.object.decode, state.up, state.keys
-    min_score = np.float32(decode.min_score)
+def export_error(model: HostModel, precision: str, state: State, upstream_rows: dict) -> tuple[dict[str, float], dict[str, float]]:
+    """The ONNX file against the upstream model, on the upstream tensors.
 
-    def final(prefix: str, label: str | None = None) -> tuple[np.ndarray, np.ndarray]:
-        """The upstream rows above ``min_score``. The other labels of the upstream model are not in the export."""
-        keep = up[f"{prefix}/final_scores"] > min_score
-        if label:
-            keep &= up[label] == 0
-        return up[f"{prefix}/final_boxes"][keep], up[f"{prefix}/final_scores"][keep]
-
-    # The export error: the ONNX file against the upstream model, on the upstream tensors. For the final quantity, the
-    # upstream decode of the ONNX outputs against the upstream finals, in model-input pixels.
+    The first result is the largest raw difference of each output, over the candidates of the NMS. The second is the largest
+    difference of the final rows, in model-input pixels: the upstream decode of the ONNX outputs against the upstream finals.
+    """
+    decode, up = model.sidecar.object.decode, state.up
     raw_error, limit = {"boxes": 0.0, "scores": 0.0}, {"box": 0.0, "score": 0.0}
-    upstream_rows = {k: final(k, f"{k}/final_labels") for k in keys}
-    for i, (k, geometry) in enumerate(zip(keys, state.geometries, strict=True)):
+    for i, (k, geometry) in enumerate(zip(state.keys, state.geometries, strict=True)):
         candidate = up[f"{k}/raw_scores"] > decode.nms.score_threshold
         for name in raw_error:
             gap = np.abs(state.exported[precision][name][i] - up[f"{k}/raw_{name}"])
             raw_error[name] = float(np.maximum(raw_error[name], gap[candidate].max(initial=0)))  # max() of Python drops a NaN
-        boxes, scores, _ = differences(final(f"{precision}/{k}"), upstream_rows[k])
+        boxes, scores, _ = differences(final_rows(up, f"{precision}/{k}", decode.min_score), upstream_rows[k])
         to_model = np.array([geometry.values["n_w"] / geometry.src_w, geometry.values["n_h"] / geometry.src_h] * 2)
         limit = {"box": float(np.maximum(limit["box"], (boxes * to_model).max(initial=0))), "score": float(np.maximum(limit["score"], scores.max(initial=0)))}
+    return raw_error, limit
+
+
+def final_rows(up: dict[str, np.ndarray], prefix: str, min_score: float, label: str | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """The upstream rows above ``min_score``. The other labels of the upstream model are not in the export."""
+    keep = up[f"{prefix}/final_scores"] > np.float32(min_score)
+    if label:
+        keep &= up[label] == 0
+    return up[f"{prefix}/final_boxes"][keep], up[f"{prefix}/final_scores"][keep]
+
+
+def compare(model: HostModel, size: str, precision: str, state: State, frames: dict, rng) -> Comparison:
+    decode, up, keys = model.sidecar.object.decode, state.up, state.keys
+    upstream_rows = {k: final_rows(up, k, decode.min_score, f"{k}/final_labels") for k in keys}
+    raw_error, limit = export_error(model, precision, state, upstream_rows)
+    # ``limit`` grows with the export error, so it cannot find a wrong export. The fixed raw limit does, for the fp32 file.
+    # checks.fp16 compares the fp16 file with the fp32 file.
+    exact = precision == "fp16" or all(raw_error[name] <= RAW_LIMIT[precision][name] for name in raw_error)
 
     raw, _ = model.run(size, precision, "cpu", state.tensors)
     detector = model.detector(size, precision, "cpu")
-    arrays, report, passed = {}, {}, finite(raw, state.exported[precision], up)
+    all_finite = finite(raw, state.exported[precision], up)
+    arrays, report, passed = {}, {}, all_finite and exact
     for i, (k, tensor, geometry) in enumerate(zip(keys, state.tensors, state.geometries, strict=True)):
         order = np.argsort(-raw["scores"][i], kind="stable")
         rest = order[TOP_ROWS:]
@@ -94,4 +106,4 @@ def compare(model: HostModel, size: str, precision: str, state: State, frames: d
                      "max_box_diff_src_px": float(box_gap.max(initial=0)), "box_tolerance_src_px": box_tolerance,
                      "max_score_diff": float(score_gap.max(initial=0)), "unpaired_scores": alone}
     detector.close()
-    return Comparison(arrays, RAW_LIMIT[precision], limit, passed, {"finite": finite(raw, state.exported[precision], up), "raw_export_error": raw_error, "images": report})
+    return Comparison(arrays, RAW_LIMIT[precision], limit, passed, {"finite": all_finite, "raw_export_error": raw_error, "images": report})

@@ -24,7 +24,7 @@ from openmmlab_exporter import lineage
 from openmmlab_exporter.export import container
 from openmmlab_exporter.export.container import CONTAINERS, image_ref
 from openmmlab_exporter.families import FAMILIES
-from openmmlab_exporter.repo import sha256
+from openmmlab_exporter.repo import REPO, sha256
 
 BATCHES = (1, 2, 3, 6)
 FP16_SETTINGS = {"keep_io_types": True}
@@ -129,9 +129,17 @@ def differing(first: list[Path], second: list[Path]) -> list[str]:
     return [a.name for a, b in zip(first, second, strict=True) if sha256(a) != sha256(b)]
 
 
+def wrong_checkpoints(families=FAMILIES) -> list[str]:
+    """The checkpoints in ``weights/`` whose SHA-256 is not that of the adapter. The lineage names the SHA-256 of the adapter."""
+    values = {v["checkpoint"]: v["sha256"] for f in families for v in fam.adapter(f).SIZES.values()}
+    return [name for name, digest in values.items() if sha256(REPO / "weights" / name) != digest]
+
+
 def main(root: Path, scratch: Path, families=FAMILIES) -> None:
     if scratch.exists():
         sys.exit(f"the scratch folder must not exist: {scratch}")
+    if wrong := wrong_checkpoints(families):
+        sys.exit(f"these files of weights/ do not have the SHA-256 of their adapter: {wrong}")
     checked = scratch / "second"
     first, second = export_all(scratch / "first", families), export_all(checked, families)
     if bad := differing(first, second):

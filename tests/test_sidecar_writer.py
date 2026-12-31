@@ -83,10 +83,13 @@ def test_a_batch_that_cannot_be_published_stops_before_the_first_file(tmp_path) 
 
 @pytest.mark.parametrize("name", FAMILIES)
 def test_the_tracked_fields_file_is_the_output_of_the_code(name: str, monkeypatch) -> None:
+    """The start of an external path names the folder of this clone, so the test compares the part from ``exports/``."""
     tracked = json.loads((REPO / f"handover/model-{name}.fields.json").read_text(encoding="utf-8"))
     monkeypatch.setattr(fields, "head", lambda *_: "a commit")
     monkeypatch.setattr(fields, "specs", lambda: None)
-    data = fields.fields(adapter(name), sidecar_values(name).SECTIONS, REPO / "exports", "describes", "converts")
+    for item in tracked["external"]:
+        item["path"] = item["path"][item["path"].index("exports/"):]
+    data = fields.fields(adapter(name), sidecar_values(name).SECTIONS, REPO / "exports", "describes", "converts", REPO, "a commit")
     assert data == {**tracked, "source_commit": "a commit", "spec_commit": "a commit"}
 
 

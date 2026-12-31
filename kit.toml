@@ -38,7 +38,7 @@ target_branch = "main"  # The branch that PRs target. --new ranks the entry IDs 
 # allowed_term_urls = ["https://models.example.org/project-models/"]  # Reviewed public addresses that the term check skips.
 
 [check_links]
-# doc_paths = ["specs/", "notes/"]  # The docs that the link check covers: a folder ends with /, else a file.
+doc_paths = ["README.md"]  # Default: ["specs/", "notes/"]. The docs that the link check covers: a folder ends with /, else a file.
 # skipped_folders = ["specs/records/"]  # Folders of frozen copies. Their README.md is still checked.
 
 [check_references]

@@ -87,10 +87,11 @@ the commit of the code. The docstring of each module gives its limits and all it
 | `parity.run <family> exports <coco> <work folder> handover` | Compares each size with the original library in the container |
 | `checks.fp16 overflow <family> exports <coco>` | Finds a value that is too large for an fp16 file |
 | `checks.fp16 gpu <family> exports <coco> cuda,trt-rtx 601` | Compares fp16 with fp32 on a GPU, and counts the inputs that fp16 loses |
+| `checks.fp16 fp32 <family> exports <coco> trt-rtx,cuda,directml 100` | Compares each fp32 file on a GPU with the same file on the CPU |
 | `checks.score_map fit <family> exports <images> <labels> cuda` | Fits the score maps of the keypoint models |
 | `checks.score_map check <family> exports <images> <labels> cuda` | Compares the published score maps on fp16 and fp32 |
 | `checks.graph exports <family> <size>` | Compares the graph of each size with one size |
-| `sidecar.fields exports handover <verdict> <batch verdict>` | Writes the fields files of the payload |
+| `sidecar.fields exports handover <verdict> <batch verdict> <skellytracker>` | Writes the fields files of the payload |
 
 The scripts in [`decisions/scripts/`](decisions/scripts) made the evidence of the decided entries. They do not
 change, and no step runs them.

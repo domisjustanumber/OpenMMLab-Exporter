@@ -1,7 +1,8 @@
-"""The two fp16 checks before the hand-over, for the published files of one family.
+"""The checks of the fp16 files and of the fp32 files on a GPU before the hand-over, for the published files of one family.
 
     uv run python -m openmmlab_exporter.checks.fp16 overflow <family> <export root> <coco folder> [<size> ...]
     uv run python -m openmmlab_exporter.checks.fp16 gpu <family> <export root> <coco folder> <eps> <count> [<size> ...]
+    uv run python -m openmmlab_exporter.checks.fp16 fp32 <family> <export root> <coco folder> <eps> <count> [<size> ...]
 
 ``overflow`` (skellyspecs ADR-D5SZ) runs the fp32 file on the CPU EP, with the graph optimization off, on
 the parity items. It gives the largest value of each tensor that is float16 in the fp16 file. The limit is
@@ -15,6 +16,10 @@ is 0.05 or smaller, and at most 10% of the detections and at most 10% of the key
 inputs (skellyspecs ADR-A1C0), the count is 0. An input is lost when each fp32 value on the CPU EP is finite
 for it, and the fp16 file on the EP gives a value that is not finite.
 
+``fp32`` is the same comparison for the fp32 file on each EP, against the same file on the CPU EP (skellyspecs
+ADR-JVH3). The limits are the same. Each batch must hold different inputs, because a fault can be in the later
+slots only. Choose ``<count>`` so that the number of inputs is a multiple of the batch size.
+
 Each command prints one JSON line for each size (and EP). It exits with 1 when a file does not pass.
 """
 
@@ -22,6 +27,8 @@ from __future__ import annotations
 
 import json
 import sys
+from functools import cache
+from itertools import combinations
 from pathlib import Path
 
 import cv2
@@ -76,9 +83,9 @@ def twins(full: onnx.ModelProto, half: onnx.ModelProto) -> dict[str, str | None]
 
 
 def largest(model: onnx.ModelProto, tensors: np.ndarray, wanted: set[str]) -> dict[str, float]:
-    """The largest absolute value of each wanted tensor over all inputs. The model has the batch size 3."""
+    """The largest absolute value of each wanted tensor over all inputs."""
     top = {i.name: float(np.abs(onnx.numpy_helper.to_array(i)).max(initial=0)) for i in model.graph.initializer if i.name in wanted}
-    feed = model.graph.input[0].name
+    feed, batch = model.graph.input[0].name, model.graph.input[0].type.tensor_type.shape.dim[0].dim_value
     if feed in wanted:
         top[feed] = float(np.abs(tensors).max())
     probe, have = onnx.ModelProto(), {o.name for o in model.graph.output}
@@ -89,9 +96,9 @@ def largest(model: onnx.ModelProto, tensors: np.ndarray, wanted: set[str]) -> di
     options.log_severity_level = 4
     session = ort.InferenceSession(probe.SerializeToString(), options, providers=["CPUExecutionProvider"])
     outputs = [o.name for o in session.get_outputs() if o.name in wanted]
-    for i in range(0, len(tensors), 3):
-        batch = tensors[np.arange(i, i + 3) % len(tensors)]
-        for name, value in zip(outputs, session.run(outputs, {feed: batch}), strict=True):
+    for i in range(0, len(tensors), batch):
+        part = tensors[np.arange(i, i + batch) % len(tensors)]
+        for name, value in zip(outputs, session.run(outputs, {feed: part}), strict=True):
             top[name] = float(np.maximum(top.get(name, 0.0), np.abs(value).max(initial=0)))  # max() of Python drops a NaN
     return top
 
@@ -159,34 +166,39 @@ def compare_rows(model: HostModel, full: dict, half: dict, shape) -> dict:
             "shares": {"detections": (failed + single, len(scores) + single), "keypoints": (0, 0)}}
 
 
-def gpu(model: HostModel, size: str, tensors: np.ndarray, ep: str) -> dict:
-    full, _ = model.run(size, "fp32", ep, tensors)
-    half, cpu_nodes = model.run(size, "fp16", ep, tensors)
+def gpu(model: HostModel, size: str, tensors: np.ndarray, ep: str, precision: str, on_cpu) -> dict:
+    """``on_cpu()`` gives the outputs of the fp32 file on the CPU EP."""
+    full = on_cpu() if precision == "fp32" else model.run(size, "fp32", ep, tensors)[0]
+    half, cpu_nodes = model.run(size, precision, ep, tensors)
     shape = tensors.shape[2:]
     found = compare_keypoints(model, size, full, half, shape) if model.top_down else compare_rows(model, full, half, shape)
-    bad, lost_inputs = lost(half, lambda: model.run(size, "fp32", "cpu", tensors)[0])
+    bad, lost_inputs = lost(half, on_cpu)
     passes = verdict(found["pairs"], found["score_means"], found["shares"]) and lost_inputs == 0
-    return {"fp16_cpu_nodes": cpu_nodes, **found, "not_finite": bad, "lost": lost_inputs, "passes": passes}
+    return {"cpu_nodes": cpu_nodes, **found, "not_finite": bad, "lost": lost_inputs, "passes": passes}
 
 
 def main(mode: str, family: str, root: str, coco: str, *rest: str) -> bool:
     model = HostModel(Path(root), family)
-    items, checks = parity_items(Path(coco), model.top_down), {"": overflow}
-    if mode == "gpu":
+    items, eps, batch = parity_items(Path(coco), model.top_down), "", model.sidecar.batching.batch
+    if mode != "overflow":
         eps, count, *rest = rest
         items += coco_items(Path(coco), int(count), model.top_down)
-        checks = {ep: lambda *args, ep=ep: gpu(*args, ep) for ep in eps.split(",")}
+    if mode == "fp32" and len(items) % batch:
+        sys.exit(f"{len(items)} inputs do not fill each batch of {batch}. Choose another count.")
     passed = True
     for size in rest or model.adapter.SIZES:
         tensors, _ = model.preprocess(size, items)
-        for ep, check in checks.items():
-            found = check(model, size, tensors)
+        if mode == "fp32" and any(np.array_equal(a, b) for i in range(0, len(tensors), batch) for a, b in combinations(tensors[i:i + batch], 2)):
+            sys.exit(f"{size}: a batch has two equal inputs.")
+        on_cpu = cache(lambda size=size, tensors=tensors: model.run(size, "fp32", "cpu", tensors)[0])
+        for ep in eps.split(","):
+            found = gpu(model, size, tensors, ep, "fp32" if mode == "fp32" else "fp16", on_cpu) if ep else overflow(model, size, tensors)
             passed &= found["passes"]
             print(json.dumps({"size": size, **({"ep": ep} if ep else {}), "inputs": len(items), **found}), flush=True)
     return passed
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] not in (["overflow"], ["gpu"]):
+    if sys.argv[1:2] not in (["overflow"], ["gpu"], ["fp32"]):
         sys.exit(__doc__)
     sys.exit(not main(*sys.argv[1:]))

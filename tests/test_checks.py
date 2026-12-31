@@ -120,6 +120,9 @@ def test_step_9() -> None:
     gone = np.zeros(raw.shape, bool)
     gone[:, 0] = True
     assert step(np.where(gone, 9.0, raw), ~gone)["p99"] == 0
+    # A point whose fp16 score is not finite is in no limit, so its count fails the file.
+    nan = step(np.where(gone, np.nan, raw), ~gone)
+    assert nan["lost"] == 50 and nan["p99"] == 0 and not nan["passes"] and same["lost"] == 0
 
 
 def test_the_labelled_persons_and_their_groups() -> None:

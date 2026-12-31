@@ -5,6 +5,7 @@ from __future__ import annotations
 import functools
 import hashlib
 import json
+import shutil
 import subprocess
 import tomllib
 from pathlib import Path
@@ -12,6 +13,8 @@ from pathlib import Path
 import yaml
 
 REPO = Path(__file__).resolve().parents[1]
+# The code that makes an output: the package, the networks that it shares with the plugin, and the Dockerfile of the export image.
+CODE = ("openmmlab_exporter", "plugin/openmmlab_plugin", "docker")
 PYPROJECT = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))
 
 
@@ -25,6 +28,16 @@ def write_text(path: Path, text: str) -> None:
 
 def write_json(path: Path, data) -> None:
     write_text(path, json.dumps(data, indent=2) + "\n")
+
+
+def replace_folder(new: Path, target: Path) -> None:
+    """Put the complete folder ``new`` in the place of ``target``. When a file of ``target`` is open, ``target`` does not change."""
+    old = target.with_name(target.name + ".old")
+    if target.exists():
+        shutil.rmtree(old, ignore_errors=True)
+        target.rename(old)
+    new.rename(target)
+    shutil.rmtree(old, ignore_errors=True)
 
 
 class Quoted(str):
@@ -56,8 +69,8 @@ def head(repo: Path = REPO) -> str:
 
 def head_of_clean_code() -> str:
     """The HEAD commit, for a record that names the code that ran. The code must not differ from it."""
-    if changed := _git(REPO, "status", "--porcelain", "--", "openmmlab_exporter"):
-        raise SystemExit(f"commit the package first, because the output names the commit of the code that runs:\n{changed}")
+    if changed := _git(REPO, "status", "--porcelain", "--", *CODE):
+        raise SystemExit(f"commit the code first, because the output names the commit of the code that runs:\n{changed}")
     return head()
 
 
