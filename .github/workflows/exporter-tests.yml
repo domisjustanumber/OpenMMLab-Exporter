@@ -24,4 +24,6 @@ jobs:
       - run: uv sync --locked
       # The launcher fails in CI when it does not find the pinned skellyspecs commit.
       - run: uv run --no-sync python tests/test_skellyspecs.py fetch
+      # tests/test_plugin.py starts the plugin in its own environment, with Python 3.11 and torch for the CPU.
+      - run: uv sync --project plugin --frozen --no-dev --python 3.11
       - run: uv run --no-sync pytest tests

@@ -37,6 +37,7 @@ These entries are `accepted`.
 | [QJM4](entries/QJM4-the-converter-plugin.md) | `plugin/` converts RTMPose, RTMW and YOLOX checkpoints of a user for FreeMoCap: own environment, no code of the file runs, copied score map | accepted |
 | [58GP](entries/58GP-onnx-runtime-in-the-plugin.md) | The plugin has `onnxruntime==1.30.0` for its self-check, with `protobuf` 3.20.3; the exporter environment still has no ONNX Runtime | accepted |
 | [7MDD](entries/7MDD-checks-that-a-wrong-file-could-pass.md) | Stricter checks: raw limit of a detector, lost points, clean code with the networks, checkpoint hashes, and fp32 on a GPU against the CPU | accepted |
+| [B355](entries/B355-a-safer-plugin-reader-and-the-shared-kit.md) | Plugin 0.1.1: reads only the network parts, stricter comparison, fp16 file, shared kit, Linux, tests in its own environment | accepted |
 
 ### Proposed
 

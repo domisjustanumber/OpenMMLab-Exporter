@@ -3,7 +3,7 @@
 
 [project]
 name = "freemocap-openmmlab-plugin"
-version = "0.1.0"
+version = "0.1.1"
 description = "Converts RTMPose, RTMW and YOLOX checkpoints of the user for FreeMoCap"
 license = "AGPL-3.0-or-later"
 requires-python = "==3.11.*"
@@ -32,8 +32,11 @@ summary = "Brings in RTMPose, RTMW and YOLOX models that you trained with MMPose
 interface = "2.1.0-alpha.1"
 module = "openmmlab_plugin"
 # Only a system that passed the test host is in this list.
-systems = ["windows-x86_64"]
+systems = ["windows-x86_64", "linux-x86_64"]
 writes = { sidecar = "2.0.0-alpha.2", pipeline = "2.0.0-alpha.3" }
+
+[tool.freemocap.pack]
+include = ["../LICENSE"]
 
 [tool.uv]
 # FreeMoCap starts the module from this folder. An installed project would hold the full path of the folder, and not start after a move.
@@ -54,7 +57,7 @@ url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
 [tool.uv.sources]
-freemocap-plugin-kit = { path = "freemocap_plugin_kit-0.1.0.dev0-py3-none-any.whl" }
+freemocap-plugin-kit = { path = "freemocap_plugin_kit-0.1.0.dev1-py3-none-any.whl" }
 torch = { index = "pytorch-cpu", marker = "sys_platform != 'darwin'" }
 torchvision = { index = "pytorch-cpu", marker = "sys_platform != 'darwin'" }
 # The index of mmcv has no hashes, so `uv.lock` gets the hash of each file from a direct link.

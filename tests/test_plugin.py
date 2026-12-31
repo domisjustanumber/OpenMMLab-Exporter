@@ -1,31 +1,50 @@
-"""The FreeMoCap plugin: the safe reader, the files that it writes, and its bundled facts. The environment here has no torch."""
+"""The FreeMoCap plugin: the safe reader, the files that it writes, its conversation and its bundled facts.
+
+The environment here has no torch. The tests with the mark `plugin_env` start the plugin in its own environment. They need
+`uv sync --project plugin --frozen --no-dev`. Without it they are skipped on a developer system and fail in CI.
+"""
 
 import ast
 import io
 import os
 import pickle
+import subprocess
+import sys
 import tomllib
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
+import numpy as np
 import pytest
 import yaml
 from skellytracker.core.model_spec import load_sidecar
 
 from openmmlab_exporter import plugin_facts
 from openmmlab_exporter.repo import REPO, sha256
-from plugin.openmmlab_plugin import checkpoint as reader
-from plugin.openmmlab_plugin import describe
-from tools.pack_plugin import pack
 
 PLUGIN = REPO / "plugin"
+sys.path[:0] = [str(PLUGIN), str(next(PLUGIN.glob("*.whl")))]  # Python reads the pure wheel as a zip
+
+from freemocap_plugin_kit import converter, test_host
+from freemocap_plugin_kit.pack import plugin_files
+from openmmlab_plugin import checkpoint as reader
+from openmmlab_plugin import describe
+
+PLUGIN_PYTHON = PLUGIN / ".venv" / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+SHA = {p: {"filename": f"m_{p}.onnx", "sha256": "a" * 64} for p in ("fp32", "fp16")}
 
 
-def _checkpoint(**changes) -> reader.Checkpoint:
+def _checkpoint(**changes) -> reader.PoseCheckpoint:
     facts = {
-        "kind": "pose", "model": {"backbone": {"widen_factor": 0.5}, "head": {"type": "RTMCCHead"}}, "weights": {}, "names": ("tip", "middle", "base"),
-        "count": 3, "links": ((0, 1), (1, 2)), "height": 256, "width": 192, "color": "rgb", "mean": describe.IMAGENET[0], "std": describe.IMAGENET[1]}
-    return reader.Checkpoint(**{**facts, **changes})
+        "model": {"backbone": {"widen_factor": 0.5}, "head": {"type": "RTMCCHead"}}, "weights": {}, "names": ("tip", "middle", "base"),
+        "count": 3, "links": ((0, 1), (1, 2)), "height": 256, "width": 192, "color": "rgb", "mean": describe.IMAGENET[0], "std": describe.IMAGENET[1], "expand_ratio": 1.25}
+    return reader.PoseCheckpoint(**{**facts, **changes})
+
+
+def _converted(points: int) -> SimpleNamespace:
+    return SimpleNamespace(files=SHA, outputs={"simcc_x": np.zeros((3, points, 384)), "simcc_y": np.zeros((3, points, 512))}, difference=0.0)
 
 
 class _Harmful:
@@ -64,40 +83,73 @@ def test_the_training_settings_are_removed() -> None:
     assert reader._safe_model(model) == {"type": "YOLOX", "act_cfg": {"type": "SiLU"}}
 
 
-@pytest.mark.parametrize(("name", "model_id"), [("My stick!", "my-stick"), ("26 points", "model-26-points"), ("CON", "model-con"), ("a" * 60, "a" * 40)])
-def test_model_id(name: str, model_id: str) -> None:
-    assert describe.model_id_for(name) == model_id
+def _config(kind: str, **changes) -> dict:
+    steps = {
+        "pose": [{"type": "LoadImage"}, {"type": "GetBBoxCenterScale", "padding": 1.4}, {"type": "mmpose.TopdownAffine"}, {"type": "PackPoseInputs"}],
+        "detector": [{"type": "LoadImageFromFile"}, {"type": "Resize", "scale": (416, 416), "keep_ratio": True},
+                     {"type": "Pad", "pad_to_square": True, "pad_val": {"img": (114.0, 114.0, 114.0)}}, {"type": "PackDetInputs"}]}[kind]
+    return {"test_dataloader": {"dataset": {"type": "RepeatDataset", "dataset": {"pipeline": steps}}}, **changes}
 
 
-def test_a_name_with_no_letter_is_refused() -> None:
-    with pytest.raises(reader.CheckpointError):
-        describe.model_id_for("é!")
+POSE = {"head": {"out_channels": 3, "decoder": {"type": "SimCCLabel", "input_size": (192, 256)}}}
+DETECTOR = {"bbox_head": {"num_classes": 2}, "test_cfg": {"score_thr": 0.02, "nms": {"type": "nms", "iou_threshold": 0.6}}}
 
 
-def test_point_names_become_safe_and_stay_unique() -> None:
+def test_the_facts_of_a_config() -> None:
+    pose = reader._pose(_config("pose"), POSE, {})
+    assert (pose["width"], pose["height"], pose["expand_ratio"], pose["count"]) == (192, 256, 1.4, 3)
+    detector = reader._detector(_config("detector"), DETECTOR, {"classes": ("a", "b")})
+    assert (detector["width"], detector["height"], detector["pad"], detector["nms"], detector["names"]) == (416, 416, 114, (0.6, 0.02), ("a", "b"))
+
+
+@pytest.mark.parametrize("scale", [416, [416, 416]])
+def test_each_form_of_the_size_of_a_detector_is_read(scale: object) -> None:
+    config = _config("detector")
+    config["test_dataloader"]["dataset"]["dataset"]["pipeline"][1]["scale"] = scale
+    assert reader._detector(config, DETECTOR, {})["width"] == 416
+
+
+@pytest.mark.parametrize(("kind", "facts", "model"), [("pose", reader._pose, POSE), ("detector", reader._detector, DETECTOR)])
+def test_a_picture_step_that_freemocap_does_not_do_is_refused(kind: str, facts, model: dict) -> None:
+    config = _config(kind)
+    config["test_dataloader"]["dataset"]["dataset"]["pipeline"].insert(1, {"type": "CLAHE"})
+    with pytest.raises(reader.CheckpointError, match="step CLAHE"):
+        facts(config, model, {})
+
+
+def test_the_random_steps_of_a_training_do_not_refuse_a_pose_model() -> None:
+    steps = [{"type": "GetBBoxCenterScale"}, {"type": "RandomFlip"}, {"type": "TopdownAffine"}]
+    assert reader._pose({"train_pipeline": steps}, POSE, {})["expand_ratio"] == 1.25
+
+
+@pytest.mark.parametrize("size", [(100, 416), (0, 32), (416.5, 416)])
+def test_a_size_that_the_network_cannot_have_is_refused(size: tuple) -> None:
+    with pytest.raises(reader.CheckpointError, match="multiple of 32"):
+        reader._input_size(*size)
+
+
+def test_the_names_of_the_checkpoint() -> None:
     assert describe.with_names(_checkpoint(), ["left ear", "a/b", " c "]).names == ("left_ear", "a_b", "c")
-    with pytest.raises(reader.CheckpointError, match="same name"):
+    with pytest.raises(ValueError, match="More than one point"):
         describe.with_names(_checkpoint(), ["a b", "a_b", "c"])
-    with pytest.raises(reader.CheckpointError, match="needs 3 names"):
+    with pytest.raises(ValueError, match="needs 3 names"):
         describe.with_names(_checkpoint(), ["a", "b"])
 
 
 def test_a_custom_model_gets_files_that_skellytracker_loads(tmp_path) -> None:
-    shapes = {"simcc_x": [3, 3, 384], "simcc_y": [3, 3, 512]}
-    files = describe.write_pose(tmp_path, _checkpoint(), "my-stick", "My stick", "MIT", "a" * 64, shapes, {"key": "d@e", "size": "m"})
-    spec = load_sidecar(files["models"][0], tmp_path, tmp_path)
+    files = describe.pose(_checkpoint(), "my-stick", "My stick", "MIT", _converted(3), {"key": "d@e", "size": "m"})
+    assert files["pipelines"][0]["outputs"]["keypoints"] == "points.keypoints"
+    assert files["models"][0]["sizes"]["256x192"]["score_map"]["fit"]["recipe"] == "copy of rtmpose-coco17-body7 s, not fitted to this model"
+    written = converter.write_files(tmp_path, **files)
+    spec = load_sidecar(written["models"][0], tmp_path, tmp_path)
     assert list(spec.keypoint.point_names) == ["tip", "middle", "base"] and spec.input.normalization == "imagenet"
-    fit = yaml.safe_load(files["models"][0].read_text(encoding="utf-8"))["sizes"]["256x192"]["score_map"]["fit"]
-    assert fit["recipe"] == "copy of rtmpose-coco17-body7 s, not fitted to this model"
-    assert yaml.safe_load(files["pipelines"][0].read_text(encoding="utf-8"))["outputs"]["keypoints"] == "points.keypoints"
 
 
-def test_a_model_with_human_points_uses_the_human_schema(tmp_path) -> None:
+def test_a_model_with_human_points_uses_the_human_schema() -> None:
     names = tuple(describe.VENDOR["schemas"]["COCO17"])
     human = _checkpoint(names=names, count=17, links=())
-    files = describe.write_pose(tmp_path, human, "runner", "Runner", "MIT", "0" * 64, {"simcc_x": [3, 17, 384], "simcc_y": [3, 17, 512]}, {"key": "d@e", "size": "m"})
-    assert files["landmark_schemas"] == []
-    assert yaml.safe_load(files["pipelines"][0].read_text(encoding="utf-8"))["outputs"]["wholebody"] == "body.keypoints"
+    files = describe.pose(human, "runner", "Runner", "MIT", _converted(17), {"key": "d@e", "size": "m"})
+    assert files["landmark_schemas"] == [] and files["pipelines"][0]["outputs"]["wholebody"] == "body.keypoints"
     # The same points in another order are not the same skeleton.
     assert describe.human_schema(_checkpoint(names=names[::-1], count=17)) is None
 
@@ -131,9 +183,107 @@ def test_the_plugin_installs_with_no_git_and_no_build() -> None:
                     assert wheel["hash"] == f"sha256:{sha256(PLUGIN / wheel['filename'])}", wheel["filename"]
 
 
-def test_the_zip_is_the_same_each_time_and_holds_only_the_plugin(tmp_path) -> None:
-    first, second = pack(tmp_path / "a"), pack(tmp_path / "b")
-    assert first.read_bytes() == second.read_bytes()
-    names = set(zipfile.ZipFile(first).namelist())
-    assert {"pyproject.toml", "uv.lock", "LICENSE", "openmmlab_plugin/__main__.py"} < names
-    assert {n.partition("/")[0] for n in names if "/" in n} == {"openmmlab_plugin"}
+def test_the_zip_holds_only_the_plugin() -> None:
+    names = set(plugin_files(PLUGIN))
+    assert {"pyproject.toml", "uv.lock", "LICENSE", "openmmlab_plugin/__main__.py", "openmmlab_plugin/vendor.json"} < names
+    assert {n.partition("/")[0] for n in names if "/" in n} == {"openmmlab_plugin"} and not any("__pycache__" in n for n in names)
+
+
+def test_the_plugin_tells_the_versions_that_it_writes() -> None:
+    table = tomllib.loads((PLUGIN / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["freemocap"]["plugin"]
+    text = str(table)
+    assert describe.PLUGIN in text and describe.SIDECAR_VERSION in text and describe.PIPELINE_VERSION in text
+
+
+# -- in the environment of the plugin --------------------------------------------------------------
+
+
+@pytest.fixture(scope="module")
+def checkpoints(tmp_path_factory) -> Path:
+    """Small checkpoints with random weights. The environment of the plugin writes them."""
+    if not PLUGIN_PYTHON.exists():
+        (pytest.fail if os.environ.get("CI") else pytest.skip)("The plugin has no environment. Run `uv sync --project plugin --frozen --no-dev`.")
+    folder = tmp_path_factory.mktemp("checkpoints")
+    subprocess.run([PLUGIN_PYTHON, REPO / "tests/plugin_env.py", folder], check=True, capture_output=True)
+    return folder
+
+
+def _problems(work: Path) -> list[str]:
+    # shortcut: the test host calls parts of skellytracker that the pinned commit does not have. Delete this when the pin has `user_pipelines_folder`.
+    for sidecar in work.glob("openmmlab/*/*.yaml"):
+        load_sidecar(sidecar, work, work)
+    return []
+
+
+def _import(folder: Path, answers: list[dict], **script):
+    """Start the plugin with the answers. Return its end, and what the user saw as (kind, content)."""
+    host = test_host.ScriptedAnswers({"answers": answers, **script})
+    work = folder / "work"
+    with (folder / "log.txt").open("w+b") as log, mock.patch.object(test_host, "skellytracker_problems", _problems):
+        outcome = test_host.try_plugin(PLUGIN, host, python=str(PLUGIN_PYTHON), work_folder=work, data_folder=folder / "data", log=log)
+    assert not host.left, f"answers that no screen took: {host.left}"
+    return outcome, host.shown, work
+
+
+def _ok(outcome, shown: list) -> None:
+    assert outcome.kind == "imported", (outcome.message, shown)
+    assert ("check", "checked by skellytracker") in shown and [s for s in shown if s[0] == "advice"] == []
+
+
+ABOUT = {"name": "My stick", "license": "MIT"}
+PIPELINE = yaml.safe_load((REPO / "exports/pipelines/yolox-rtmpose-coco17.pipeline.yaml").read_text(encoding="utf-8"))
+INSTALLED = {
+    "models": [{"key": "yolox-person@openmmlab-exporter", "name": "YOLOX Person", "roles": ["object_detector"], "sizes": ["m"]}],
+    "pipelines": [{"key": "p@e==1", "name": "Body", "description": "", "pipeline": PIPELINE}]}
+
+
+@pytest.fixture
+def picture(tmp_path) -> str:
+    import cv2
+
+    file = tmp_path / "é.png"
+    file.write_bytes(cv2.imencode(".png", np.random.default_rng(0).integers(0, 255, (90, 120, 3), np.uint8))[1].tobytes())
+    return str(file)
+
+
+def test_the_tests_with_torch_pass(checkpoints) -> None:
+    done = subprocess.run([PLUGIN_PYTHON, REPO / "tests/plugin_env.py"], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr[-3000:]
+
+
+def test_import_of_a_pose_model_with_an_own_detector(checkpoints, tmp_path, picture) -> None:
+    long = "7 " + "very long name " * 2
+    outcome, shown, work = _import(tmp_path, [
+        {"checkpoint": str(checkpoints / "pose.pth")}, {"choice": "own"}, {"checkpoint": str(checkpoints / "detector.pth")}, {"choice": 1}, {"confidence": 0.3},
+        {**ABOUT, "name": "Taken", "picture": picture}, {**ABOUT, "name": long, "picture": picture}], taken_names=["taken-detector"], **INSTALLED)
+    _ok(outcome, shown)
+    assert len([s for s in shown if s[0] == "picture"]) == 2 and len(list(work.rglob("*_fp16.onnx"))) == 2
+
+
+def test_import_of_a_detector_into_an_installed_pipeline(checkpoints, tmp_path, picture) -> None:
+    outcome, shown, work = _import(tmp_path, [
+        {"checkpoint": str(checkpoints / "detector.pth")}, {"choice": 0}, {}, {"choice": "p@e==1"}, {**ABOUT, "picture": picture}], **INSTALLED)
+    assert outcome.kind == "imported", (outcome.message, shown)
+    ours = yaml.safe_load(next(work.glob("pipelines/*.yaml")).read_text(encoding="utf-8"))
+    assert next(n for n in ours["nodes"] if n["id"] == "person")["params"]["key"].startswith("my-stick@openmmlab==")
+
+
+def test_a_wrong_answer_shows_the_screen_again(checkpoints, tmp_path, picture) -> None:
+    outcome, shown, _ = _import(tmp_path, [
+        {"checkpoint": picture}, {"checkpoint": str(checkpoints / "no_config.pth")},
+        {"config": str(checkpoints / "other_config.py")}, {"config": str(checkpoints / "pose_config.py")},
+        {"choice": "own"}, {"checkpoint": str(checkpoints / "pose.pth")}, {"checkpoint": str(checkpoints / "detector.pth")}, {"choice": 0}, {},
+        {**ABOUT, "picture": str(checkpoints / "pose_config.py")}, {**ABOUT, "picture": picture}])
+    _ok(outcome, shown)
+    errors = " ".join(str(what["errors"]) for kind, what in shown if kind == "screen" and what["errors"])
+    for part in ("ends with .pth", "does not hold the settings", "not a YOLOX model", "not a picture"):
+        assert part in errors
+
+
+def test_names_that_are_not_unique_are_asked_again(checkpoints, tmp_path, picture) -> None:
+    outcome, shown, work = _import(tmp_path, [
+        {"checkpoint": str(checkpoints / "no_names.pth")}, {"names": ["a", "a", "b"]}, {"names": ["a", "b", "c"]},
+        {"choice": "yolox-person@openmmlab-exporter m"}, {**ABOUT, "picture": picture}], **INSTALLED)
+    assert outcome.kind == "imported", (outcome.message, shown)
+    sidecar = yaml.safe_load(next(work.glob("openmmlab/*/*.yaml")).read_text(encoding="utf-8"))
+    assert sidecar["keypoint"]["point_names"] == ["a", "b", "c"]

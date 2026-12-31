@@ -99,7 +99,7 @@ change, and no step runs them.
 ## Convert your own model for FreeMoCap
 
 [`plugin/`](plugin) is a plugin for FreeMoCap. It converts a `.pth` file of RTMPose, RTMW or YOLOX that you
-trained with MMPose 1 or MMDetection 3. It is tested on Windows only: see the
+trained with MMPose 1 or MMDetection 3. It is tested on Windows and on Linux, not on a Mac: see the
 [open work](decisions/open-work.md).
 
 ## Licence
