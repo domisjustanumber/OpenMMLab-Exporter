@@ -35,6 +35,18 @@ any issues it finds"; no PR).
 
 No published file changes. The tests in `tests/` have a made case for each item from 1 to 6.
 
+Item 7 ran one time, on 2026-12-31, on the 25 b3 fp32 files, on `trt-rtx`, `cuda` and `directml` of an NVIDIA GeForce RTX 3070 with
+ONNX Runtime 1.30.0: `uv run python -m openmmlab_exporter.checks.fp16 fp32 <family> exports <coco> trt-rtx,cuda,directml 100`.
+Each of the 75 comparisons passed, with 117 images for a detector and 153 persons for a point model. No node ran on the CPU EP, and no
+input was lost. The largest values of a family and EP, in the order of the limits 0.05 and 10 %:
+
+| Family | `trt-rtx` | `cuda` | `directml` |
+|---|---|---|---|
+| `yolox-person` | 0.00036, 0.30 % | 0.000097, 0.46 % | 9.3e-08, 0 % |
+| `rtmpose-coco17-body7` | 0.0013, 0.88 % | 0.0011, 0.69 % | 1.2e-06, 0 % |
+| `rtmpose-halpe26` | 0.0018, 1.08 % | 0.0018, 0.98 % | 1.5e-06, 0 % |
+| `rtmw-wholebody133` | 0.0012, 1.01 % | 0.0012, 0.98 % | 5.5e-07, 0 % |
+
 ## Alternatives rejected
 
 - The raw limit also for fp16: the recorded raw error of the scores is up to 0.015, with a limit of 0.002, and the files pass
